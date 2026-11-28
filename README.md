@@ -5,7 +5,7 @@ A design-led prototype that turns a messy project into a story you can present: 
 ## Use it
 
 1. On GitHub click **Code → Download ZIP**, then unzip it. Keep the whole folder together: `index.html` needs the `assets/` folder next to it. Copied on its own, the app still runs but Lumi's animation and the icons are missing.
-2. Double-click `index.html` (tested in Chrome). Drafts stay in your browser. With no key connected, nothing leaves it. Once you connect a key, what you write is sent to the provider (Claude, OpenAI or Gemini) that handles that feature.
+2. Double-click `index.html` (tested in Chrome). Drafts stay in your browser, with one exception: without a Gemini key, voice input uses your browser's built-in speech recognition, and Chrome sends that audio to its own service. Once you connect a key, what you write and any images you add are sent to the provider (Claude, OpenAI or Gemini) that handles that feature.
 3. No key yet? The sample project runs without one. To write with AI, open **Settings** and paste your own Claude key; OpenAI and Gemini keys are optional. Lumi calls the providers straight from the page. No Lumi server sits in between, and the local `server/` only serves the files.
 
 **Keys and double-click.** A page opened as a file does not keep keys: close the tab and you paste them again. To keep them, install [Node.js](https://nodejs.org), run `node server` in this folder and open http://127.0.0.1:4317. Keys are then saved in that browser only.
