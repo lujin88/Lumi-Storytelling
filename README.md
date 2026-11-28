@@ -2,7 +2,15 @@
 
 A design-led prototype that turns a messy project into a story you can present: notes in, a story, slides, a script and follow-up answers out.
 
-**Open `index.html` in a browser.** It is one self-contained file. Drafts stay in your browser; nothing is uploaded.
+## Use it
+
+1. On GitHub click **Code → Download ZIP**, then unzip it. Keep the whole folder together: `index.html` needs the `assets/` folder next to it. Copied on its own, the app still runs but Lumi's animation and the icons are missing.
+2. Double-click `index.html` (tested in Chrome). Drafts stay in your browser; nothing is uploaded.
+3. Open **Settings** and paste your own Claude key (required). OpenAI and Gemini keys are optional. Lumi calls the three providers straight from the page; no server is involved.
+
+**Keys and double-click.** A page opened as a file does not keep keys: close the tab and you paste them again. To keep them, install [Node.js](https://nodejs.org), run `node server` in this folder and open http://127.0.0.1:4317. Keys are then saved in that browser only.
+
+Checked on a fresh ZIP of `main` (2026-11-28): the page loads from `file://`, all three providers answer a key check from `file://` (a made-up key gets a readable 401 or 400, not a network block), steps 1 to 5 run on the sample project, and Download gives a ZIP with the presentation, script, outline, design system and project data. Not checked: a real key (so no real story generation), Safari, Firefox, Windows.
 
 ## The five steps
 1. **Gather**: what it's for, who's listening, how long, and your notes.
