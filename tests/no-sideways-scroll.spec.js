@@ -11,6 +11,7 @@ const CASES = [
   { page: 'dump', widths: [721, 1280] },
   { page: 'story', widths: [320, 390, 721, 1280] },
   { page: 'build', widths: [320, 390, 721, 1280] },
+  { page: 'defend', widths: [320, 390, 720, 721, 1280] },
   // 1512 is a 14-inch MacBook's default width; Lumi's media box there is wider than its stage.
   { page: 'publish', widths: [390, 1280, 1512, 1900] },
 ];
@@ -47,5 +48,26 @@ for (const lang of ['zh', 'en']) {
       expect(box.right, `right at ${width}px`).toBeLessThanOrEqual(width);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
     }
+  });
+
+  test(`Follow-ups evidence mark fits on narrow screens and Help matches Download (${lang})`, async ({ page }) => {
+    await openApp(page, { storage: { 'lumi-workbench-v1': JSON.stringify({ lang }) } });
+    await fillStepOne(page, NOTES);
+    await page.locator('#sidebar [data-page="defend"]').evaluate((el) => el.click());
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 850 });
+      const mark = page.locator('#content .q-card summary .ev-mark').first();
+      await expect(mark).toBeVisible();
+      const box = await mark.evaluate((el) => el.getBoundingClientRect().toJSON());
+      expect(box.left, `mark left at ${width}px`).toBeGreaterThanOrEqual(0);
+      expect(box.right, `mark right at ${width}px`).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    }
+    await page.locator('#sidebar [data-page="support"]').evaluate((el) => el.click());
+    const shareFaq = page.locator('.faq-list details').nth(4);
+    await shareFaq.locator('summary').click();
+    const answer = await shareFaq.locator('.faq-a p').textContent();
+    expect(answer).not.toMatch(/四步|four GitHub Pages steps/i);
+    expect(answer).toContain(lang === 'zh' ? '查看 GitHub Pages 步骤' : 'GitHub Pages steps');
   });
 }
