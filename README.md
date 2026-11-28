@@ -5,8 +5,8 @@ A design-led prototype that turns a messy project into a story you can present: 
 ## Use it
 
 1. On GitHub click **Code → Download ZIP**, then unzip it. Keep the whole folder together: `index.html` needs the `assets/` folder next to it. Copied on its own, the app still runs but Lumi's animation and the icons are missing.
-2. Double-click `index.html` (tested in Chrome). Drafts stay in your browser; nothing is uploaded.
-3. Open **Settings** and paste your own Claude key (required). OpenAI and Gemini keys are optional. Lumi calls the three providers straight from the page; no server is involved.
+2. Double-click `index.html` (tested in Chrome). Drafts stay in your browser. With no key connected, nothing leaves it. Once you connect a key, what you write is sent to the provider (Claude, OpenAI or Gemini) that handles that feature.
+3. No key yet? The sample project runs without one. To write with AI, open **Settings** and paste your own Claude key; OpenAI and Gemini keys are optional. Lumi calls the providers straight from the page. No Lumi server sits in between, and the local `server/` only serves the files.
 
 **Keys and double-click.** A page opened as a file does not keep keys: close the tab and you paste them again. To keep them, install [Node.js](https://nodejs.org), run `node server` in this folder and open http://127.0.0.1:4317. Keys are then saved in that browser only.
 
@@ -28,7 +28,7 @@ Checked on a fresh ZIP of `main` (2026-11-28): the page loads from `file://`, al
 | `docs/product-specs/prd.md` | The PRD |
 | `AGENTS.md` | How agents work in this repo |
 
-AI features use your own keys (Claude required; OpenAI and Gemini optional), set in Settings and kept in your browser. Keys are saved only when Lumi is opened over http(s); opened as a file, they last until the page closes.
+AI features use your own keys (a Claude key to write with AI; OpenAI and Gemini optional), set in Settings and kept in your browser. Keys are saved only when Lumi is opened over http(s); opened as a file, they last until the page closes.
 
 ## Hosted version (static, bring your own key)
 
