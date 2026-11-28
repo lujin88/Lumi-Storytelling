@@ -50,7 +50,7 @@ test('b: step 3 warns when the script is far shorter than the chosen duration', 
   const info = await page.evaluate(() => { go('build'); return talkCheck(); });
   expect(info.short).toBe(true);
   expect(info.minutes).toBeLessThan(info.target);
-  await expect(page.locator('#content')).toContainText(/讲稿只够|估算/);
+  await expect(page.locator('#content')).toContainText(/讲稿约/);
 });
 
 test('c: reframe and challenge titles carry the turn, not a label or half of it', async ({ page }) => {
