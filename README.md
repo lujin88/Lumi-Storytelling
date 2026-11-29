@@ -2,7 +2,15 @@
 
 A design-led prototype that turns a messy project into a story you can present: notes in, a story, slides, a script and follow-up answers out.
 
-**Open `index.html` in a browser.** It is one self-contained file. Drafts stay in your browser; nothing is uploaded.
+## Use it
+
+1. On GitHub click **Code → Download ZIP**, then unzip it. Keep the whole folder together: `index.html` needs the `assets/` folder next to it. Copied on its own, the app still runs but Lumi's animation and the icons are missing.
+2. Double-click `index.html` (tested in Chrome). Drafts stay in your browser, with one exception: without a Gemini key, voice input uses your browser's built-in speech recognition, and Chrome sends that audio to its own service. Once you connect a key, what you write and any images you add are sent to the provider (Claude, OpenAI or Gemini) that handles that feature.
+3. No key yet? The sample project runs without one. To write with AI, open **Settings** and paste your own Claude key; OpenAI and Gemini keys are optional. Lumi calls the providers straight from the page. No Lumi server sits in between, and the local `server/` only serves the files.
+
+**Keys and double-click.** A page opened as a file does not keep keys: close the tab and you paste them again. To keep them, install [Node.js](https://nodejs.org), run `node server` in this folder and open http://127.0.0.1:4317. Keys are then saved in that browser only.
+
+Checked on a fresh ZIP of `main` (2026-11-28): the page loads from `file://`, all three providers answer a key check from `file://` (a made-up key gets a readable 401 or 400, not a network block), steps 1 to 5 run on the sample project, and Download gives a ZIP with the presentation, script, outline, design system and project data. Not checked: a real key (so no real story generation), Safari, Firefox, Windows.
 
 ## The five steps
 1. **Gather**: what it's for, who's listening, how long, and your notes.
@@ -20,7 +28,7 @@ A design-led prototype that turns a messy project into a story you can present: 
 | `docs/product-specs/prd.md` | The PRD |
 | `AGENTS.md` | How agents work in this repo |
 
-AI features use your own keys (Claude required; OpenAI and Gemini optional), set in Settings and kept in your browser. Keys are saved only when Lumi is opened over http(s); opened as a file, they last until the page closes.
+AI features use your own keys (a Claude key to write with AI; OpenAI and Gemini optional), set in Settings and kept in your browser. Keys are saved only when Lumi is opened over http(s); opened as a file, they last until the page closes.
 
 ## Hosted version (static, bring your own key)
 
