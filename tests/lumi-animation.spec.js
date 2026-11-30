@@ -47,6 +47,12 @@ test('leaving step 1 stops the wave; coming back starts it again', async ({ page
 
 test('a wave clip made after the loop began joins it at the right place', async ({ page }) => {
   await openApp(page);
+  // Wait for the initial wave handover to settle (img hidden via display:none and lumiAnim.pending cleared)
+  // before removing the <video>; removing it while a handover for the same clip is pending makes apply() return early.
+  await expect.poll(() => page.evaluate(() => {
+    const img = document.querySelector('img.intro-lumi');
+    return !!img && img.style.display === 'none' && !lumiAnim.pending.has(img);
+  })).toBe(true);
   // Pretend the wave started 9.5 s ago and its <video> is gone, so the next apply() makes a new one.
   await page.evaluate(() => { document.querySelectorAll('video[data-lumi-video]').forEach((v) => v.remove()); document.querySelector('img.intro-lumi').style.display = ''; lumiAnim.starts.wave = performance.now() - 9500; lumiAnim.apply(); });
   const video = page.locator(WAVE);
