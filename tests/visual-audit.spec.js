@@ -140,3 +140,45 @@ for (const style of ['empty', 'guizang', 'zara']) {
     expect(colors.dark).toEqual(colors.light);
   });
 }
+
+// Lu #27111 (row 19): all CSS font sizes and rendered text sizes across every step are even px.
+test('row 19: CSS and rendered pages use only even px font sizes and zero sideways scroll at 390px', async ({ page }) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
+  const styleBlock = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+  const cssOdd = [];
+  const re = /(?:font-size\s*:\s*|font\s*:\s*(?:[a-z0-9\s-]+\s+)?|--fs-\d+\s*:\s*)(\d+(?:\.\d+)?)\s*px|var\(--fs-(\d+)\)/gi;
+  let m;
+  while ((m = re.exec(styleBlock)) !== null) {
+    const v = parseFloat(m[1] || m[2]);
+    if (!Number.isInteger(v) || v % 2 !== 0) cssOdd.push(m[0]);
+  }
+  expect(cssOdd, 'odd px font-size declarations in <style>').toEqual([]);
+
+  for (const w of [1512, 390]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    const errors = await openApp(page);
+    await page.evaluate(() => { if (!state.sample) loadSample(); });
+    for (const p of ['dump', 'story', 'build', 'defend', 'publish', 'settings', 'support']) {
+      await page.evaluate((step) => go(step), p);
+      const { overflow, odd } = await page.evaluate(() => {
+        const oddEls = [];
+        for (const el of document.querySelectorAll('body *')) {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          const px = parseFloat(cs.fontSize);
+          if (px > 0 && (Math.abs(px - Math.round(px)) > 0.01 || Math.round(px) % 2 !== 0)) {
+            oddEls.push(`${el.tagName.toLowerCase()}.${el.className}:${cs.fontSize}`);
+          }
+        }
+        return { overflow: document.documentElement.scrollWidth - innerWidth, odd: [...new Set(oddEls)] };
+      });
+      expect(odd, `${w}px ${p} rendered odd font sizes`).toEqual([]);
+      expect(overflow, `${w}px ${p} sideways scroll`).toBe(0);
+    }
+    expect(errors).toEqual([]);
+  }
+});
