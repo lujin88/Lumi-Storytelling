@@ -238,3 +238,38 @@ test('row 21: exported presentation HTML and design-system docs/previews use eve
   await exportPage.close();
   expect(errors).toEqual([]);
 });
+
+// Lu #27111 (row 23, visualqa #27448): every component preview page renders only even integer px font sizes (catches invalid `font: ... inherit` shorthands falling back to 13.333px Arial and UA `<small>` 11.667px).
+test('row 23: all design-system component previews render even integer px font sizes', async ({ page }) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const compsDir = path.join(root, 'design-system', 'components');
+  const previews = fs.readdirSync(compsDir)
+    .map((d) => path.join(compsDir, d, 'preview.html'))
+    .filter((f) => fs.existsSync(f));
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const bad = [];
+  for (const file of previews) {
+    await page.goto('file://' + file, { waitUntil: 'load' });
+    const hits = await page.evaluate(() => {
+      const out = [];
+      for (const el of document.querySelectorAll('body *')) {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+          || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName);
+        if (!hasText) continue;
+        const px = parseFloat(cs.fontSize);
+        if (px > 0 && (Math.abs(px - Math.round(px)) > 0.01 || Math.round(px) % 2 !== 0)) {
+          out.push(`${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''}:${cs.fontSize}`);
+        }
+      }
+      return [...new Set(out)];
+    });
+    for (const h of hits) bad.push(`${path.relative(root, file)} -> ${h}`);
+  }
+  expect(bad, 'non-even rendered font sizes in component previews').toEqual([]);
+});
