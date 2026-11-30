@@ -182,3 +182,59 @@ test('row 19: CSS and rendered pages use only even px font sizes and zero sidewa
     expect(errors).toEqual([]);
   }
 });
+
+// Lu #27111 (row 21 + design-system): exported presentation HTML and design-system docs/previews use only even integer px font sizes.
+test('row 21: exported presentation HTML and design-system docs/previews use even integer px font sizes at every width', async ({ page }) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const oddFontRe = /(?:font-size\s*:\s*|font\s*:\s*(?:[a-z0-9\s-]+\s+)?)(\d+(?:\.\d+)?)px/gi;
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(d, e.name);
+    return e.isDirectory() ? walk(p) : [p];
+  });
+  const dsOdd = [];
+  for (const f of walk(path.join(root, 'design-system'))) {
+    const rel = path.relative(root, f);
+    const txt = fs.readFileSync(f, 'utf8');
+    if (f.endsWith('preview.html')) {
+      let m; oddFontRe.lastIndex = 0;
+      while ((m = oddFontRe.exec(txt)) !== null) {
+        const v = parseFloat(m[1]);
+        if (!Number.isInteger(v) || v % 2 !== 0) dsOdd.push(`${rel}:${m[0]}`);
+      }
+    } else if (f.endsWith('README.md')) {
+      for (const m of txt.matchAll(/\b(11|13|15|17|19|23|25)px\b/g)) {
+        dsOdd.push(`${rel}:${m[0]}`);
+      }
+    }
+  }
+  expect(dsOdd, 'odd px font sizes in design-system docs/previews').toEqual([]);
+
+  const errors = await openApp(page);
+  const exported = await page.evaluate(() => { if (!state.sample) loadSample(); return presentationHTML(); });
+  expect(exported).not.toMatch(/clamp\(/);
+  const exportPage = await page.context().newPage();
+  await exportPage.setContent(exported, { waitUntil: 'load' });
+  for (const w of [390, 800, 850, 900, 1000, 1150, 1200, 1512, 1905]) {
+    await exportPage.setViewportSize({ width: w, height: 900 });
+    const { overflow, odd } = await exportPage.evaluate(() => {
+      const oddEls = [];
+      for (const el of document.querySelectorAll('body *')) {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        const px = parseFloat(cs.fontSize);
+        if (px > 0 && (Math.abs(px - Math.round(px)) > 0.01 || Math.round(px) % 2 !== 0)) {
+          oddEls.push(`${el.tagName.toLowerCase()}.${el.className}:${cs.fontSize}`);
+        }
+      }
+      return { overflow: document.documentElement.scrollWidth - innerWidth, odd: [...new Set(oddEls)] };
+    });
+    expect(odd, `${w}px exported presentation odd/fractional font sizes`).toEqual([]);
+    expect(overflow, `${w}px exported presentation sideways scroll`).toBe(0);
+  }
+  await exportPage.close();
+  expect(errors).toEqual([]);
+});

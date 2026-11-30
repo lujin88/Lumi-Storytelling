@@ -36,7 +36,7 @@ Never use white-on-track, a grey fill or an ink border for selection; those read
 
 **Single vs multi select.** Single choice = rectangular ChoiceCard or segment (`r-control` 6px), no mark. Multi choice = Tag (`r-tag` 12px: softer than a card, squarer than a pill) with a trailing 16px ring; selected = `surface` circle with an `action-line` ring and an `action-line` check (same colour as the tag border), never a filled dark circle. Custom entries add a trailing ×. See ChoiceCard and Tag. Tag and ChoiceCard share the same borders: 1px `line` at rest, 1px `action-line` when selected.
 
-**Type.** System sans for everything in the UI, list numbers and the story score included. Georgia appears only inside slide thumbnails and exported slides. A 1.25 ratio from the 14px body: 12, 13, 14, 16, 20, 24, 32. Page titles 24/600, the intro headline 32/600. Weights 400 / 500 / 600; 700 only for the wordmark. Headings use 600 with no extra tracking.
+**Type.** System sans for everything in the UI, list numbers and the story score included. Georgia appears only inside slide thumbnails and exported slides. Even sizes from the 14px body: 12, 14, 16, 20, 24, 32. Page titles 24/600, the intro headline 32/600. Weights 400 / 500 / 600; 700 only for the wordmark. Headings use 600 with no extra tracking.
 
 **Spacing.** 4px base: `s-1`…`s-8` = 4, 8, 12, 16, 24, 32, 48, 64. Controls are `control-h` (40px) tall; the composer and its CTA are `composer-h` (48px).
 
@@ -67,14 +67,14 @@ Lumi the mascot appears on the intro, in the story score face, on the step 5 fil
 7. **Row grid.** Every numbered list (story rows, three things, follow-up questions, slides, help) uses one grid: 16px inner padding, a 24px number column (centered), 12px gap, then text. Part heads use the same grid, so the part circle sits over the row numbers and the part title lines up with the row text.
 8. **Checkboxes follow the selected pattern**: 18px, 4px radius, `line` border; checked = `action-bg` fill, `action-line` border and check. Never the browser's black checkbox. The row around a checked box stays unfilled; keyboard focus uses `:focus-visible`. See `SelectionState`.
 9. **Two surfaces, never mixed.** *Panel* = `sunken` fill, no border (guidance box, file card on step 5). *Outlined card* = `paper` fill (same as the page) + 1px `line` border (StoryScore). Don't give a panel a border or an outlined card a fill.
-10. **Guidance boxes**: a `sunken` panel with a 13px/550 lead line ("写清这四点，Lumi 就能帮你起草：") and the prompts as a list with `action-line` dots.
+10. **Guidance boxes**: a `sunken` panel with a 14px/550 lead line ("写清这四点，Lumi 就能帮你起草：") and the prompts as a list with `action-line` dots.
 11. **Missing connections point to the fix.** A missing-key or missing-provider message uses ConnectionPrompt. The whole prompt opens Settings at the matching provider row; that row is scrolled into view, focused and highlighted, with its setup help beside the key field. Help repeats the same provider guidance and links to the same row. Never leave the user at the top of Settings to find the service themselves.
 
 Motion values and reduced-motion behavior live in [`motion.md`](motion.md). Component-specific motion lives with the component; StoryScore is the first example.
 
 ## Sections
 
-A page with two jobs shows two sections, each with a 13px/600 label and an optional muted count ("故事分镜 6 页"), separated by `s-7` (48px). Secondary explanations live behind an ⓘ at the end of the page intro, not as footnotes.
+A page with two jobs shows two sections, each with a 14px/600 label and an optional muted count ("故事分镜 6 页"), separated by `s-7` (48px). Secondary explanations live behind an ⓘ at the end of the page intro, not as footnotes.
 
 ## Layout
 
