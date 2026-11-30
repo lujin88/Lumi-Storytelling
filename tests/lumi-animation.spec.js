@@ -1115,3 +1115,43 @@ test('the download page Lumi is 60% of its first 673px size from 1272px up', asy
     expect(await still.evaluate((el) => [el.offsetWidth, el.offsetHeight]), `${w}px`).toEqual([404, 407]);
   }
 });
+
+// Lu #27100: on step 5, top-align the preview card with the file checklist and let the bottom copy span the full card width.
+test('step 5 aligns the preview card to the top of the file list and spans bottom text across the full card width', async ({ page }) => {
+  for (const w of [1905, 1512, 1280]) {
+    await page.setViewportSize({ width: w, height: 1000 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
+    const list = await page.locator('.dl-card .pkg-list').boundingBox();
+    const body = await page.locator('.dl-card .pub-body').boundingBox();
+    const preview = await page.locator('.dl-card .dl-preview').boundingBox();
+    const openWork = await page.locator('.dl-card .open-work').boundingBox();
+    const gh = await page.locator('.dl-card .gh-link').boundingBox();
+    const card = await page.locator('.dl-card').boundingBox();
+    const stage = await page.locator('.dl-stage').boundingBox();
+    expect(Math.abs(preview.y - list.y), `${w}px preview top aligns with checklist top`).toBeLessThanOrEqual(1);
+    expect(gh.width, `${w}px gh-link wider than left column`).toBeGreaterThan(body.width + 100);
+    expect(Math.abs((gh.x + gh.width) - (preview.x + preview.width)), `${w}px gh-link right aligns with preview right`).toBeLessThanOrEqual(1);
+    expect(Math.abs(openWork.width - gh.width), `${w}px open-work matches full card inner width`).toBeLessThanOrEqual(1);
+    expect(stage.x, `${w}px Lumi stage clears download card`).toBeGreaterThanOrEqual(card.x + card.width);
+    const sizes = await page.evaluate(() => [
+      parseFloat(getComputedStyle(document.querySelector('.dl-card .open-work')).fontSize),
+      parseFloat(getComputedStyle(document.querySelector('.dl-card .gh-link')).fontSize),
+      parseFloat(getComputedStyle(document.querySelector('.dl-card .pkg-note')).fontSize),
+    ]);
+    for (const s of sizes) expect(s % 2, `${w}px even font-size (${s}px)`).toBe(0);
+    expect(await sidewaysScroll(page), `${w}px sideways scroll`).toBe(0);
+  }
+  for (const w of [1000, 900, 721, 390]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
+    const gh = await page.locator('.dl-card .gh-link').boundingBox();
+    const card = await page.locator('.dl-card').boundingBox();
+    expect(gh.x, `${w}px gh-link inside card left`).toBeGreaterThanOrEqual(card.x);
+    expect(gh.x + gh.width, `${w}px gh-link inside card right`).toBeLessThanOrEqual(card.x + card.width + 1);
+    expect(await sidewaysScroll(page), `${w}px sideways scroll`).toBe(0);
+  }
+});
