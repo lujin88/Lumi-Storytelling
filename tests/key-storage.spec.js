@@ -40,22 +40,6 @@ test('file://: keys and token saved by older versions are wiped on load', async 
   expect(errors).toEqual([]);
 });
 
-test('file://: a verified GitHub token is not saved', async ({ page }) => {
-  const errors = await openApp(page);
-  // The local service answers the token check; nothing reaches GitHub.
-  await page.route('http://127.0.0.1:4317/api/github/test', (route) =>
-    route.fulfill({ json: { account: { login: 'tester' } } }));
-  await page.click('[data-action="loadSample"]');
-  await page.click('#sidebar [data-page="publish"]');
-  // No button opens this dialog on main today; open it the way the handler would.
-  await page.evaluate(() => /** @type {any} */ (window).githubConnectModal());
-  await page.fill('#githubToken', TOKEN);
-  await page.click('[data-action="startGithubAuth"]');
-  await expect(page.locator('#modal')).not.toBeVisible();
-  expect(await stored(page, 'lumi-github-token-v1')).toBeNull();
-  expect(errors).toEqual([]);
-});
-
 test('http: a typed key and the GitHub token survive a reload', async ({ page }) => {
   const errors = await openApp(page, { http: true, storage: { 'lumi-github-token-v1': TOKEN } });
   await typeClaudeKey(page);
@@ -68,13 +52,40 @@ test('http: a typed key and the GitHub token survive a reload', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('githubIntegrationMarkdown matches README: no /api route, Step 5 only downloads', async ({ page }) => {
+test('dead GitHub publish helpers are removed and design-system docs/previews use even px font sizes', async ({ page }) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const removed = ['Request', 'ConnectModal', 'IntegrationMarkdown'].map((s) => 'github' + s);
   const errors = await openApp(page);
-  const md = await page.evaluate(() => /** @type {any} */ (window).githubIntegrationMarkdown());
-  expect(md).not.toMatch(/local service performs real GitHub publishing/i);
-  expect(md).not.toMatch(/Publishing runs only after the user clicks Publish/i);
-  expect(md).toContain('Neither the hosted version nor the local `server/` has an `/api` route');
-  expect(md).toContain('Step 5 only offers downloads');
-  expect(md).toContain('nothing is sent to GitHub');
+  const defined = await page.evaluate((names) => names.filter((n) => typeof window[n] !== 'undefined'), removed);
+  expect(defined).toEqual([]);
+  for (const rel of ['index.html', 'README.md', 'docs/plans/tech-debt-tracker.md']) {
+    const txt = fs.readFileSync(path.join(root, rel), 'utf8');
+    for (const sym of removed) expect(txt, `${rel} contains ${sym}`).not.toContain(sym);
+  }
+  const oddFontRe = /(?:font-size\s*:\s*|font\s*:\s*(?:[a-z0-9\s-]+\s+)?)(\d+(?:\.\d+)?)px/gi;
+  const dsDir = path.join(root, 'design-system');
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(d, e.name);
+    return e.isDirectory() ? walk(p) : [p];
+  });
+  const oddHits = [];
+  for (const f of walk(dsDir)) {
+    const rel = path.relative(root, f);
+    const txt = fs.readFileSync(f, 'utf8');
+    if (f.endsWith('preview.html')) {
+      let m; oddFontRe.lastIndex = 0;
+      while ((m = oddFontRe.exec(txt)) !== null) {
+        const v = parseFloat(m[1]);
+        if (!Number.isInteger(v) || v % 2 !== 0) oddHits.push(`${rel}:${m[0]}`);
+      }
+    } else if (f.endsWith('README.md')) {
+      for (const m of txt.matchAll(/\b(11|13|15|17|19|23|25)px\b/g)) {
+        oddHits.push(`${rel}:${m[0]}`);
+      }
+    }
+  }
+  expect(oddHits, 'odd px font sizes in design-system docs/previews').toEqual([]);
   expect(errors).toEqual([]);
 });
