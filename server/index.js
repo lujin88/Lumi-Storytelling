@@ -15,7 +15,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const DEFAULT_PORT = 4317; // index.html: LOCAL_API
+const DEFAULT_PORT = 4317;
 const STATIC_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.webm': 'video/webm',
