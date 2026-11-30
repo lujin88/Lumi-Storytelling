@@ -1731,20 +1731,13 @@ function designSystemMarkdown(){const source={empty:t('Lumi 简洁模板','Lumi 
 function zipBlob(files){const enc=new TextEncoder(),table=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;table[n]=c>>>0}const crc32=b=>{let c=0xffffffff;for(const x of b)c=table[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0},parts=[],central=[];let offset=0,centralSize=0;for(const [name,text] of Object.entries(files)){const nb=enc.encode(name),db=enc.encode(text),crc=crc32(db),local=new Uint8Array(30+nb.length),lv=new DataView(local.buffer);lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint32(14,crc,true);lv.setUint32(18,db.length,true);lv.setUint32(22,db.length,true);lv.setUint16(26,nb.length,true);local.set(nb,30);parts.push(local,db);const cd=new Uint8Array(46+nb.length),cv=new DataView(cd.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint32(16,crc,true);cv.setUint32(20,db.length,true);cv.setUint32(24,db.length,true);cv.setUint16(28,nb.length,true);cv.setUint32(42,offset,true);cd.set(nb,46);central.push(cd);centralSize+=cd.length;offset+=local.length+db.length}const end=new Uint8Array(22),ev=new DataView(end.buffer),count=central.length;ev.setUint32(0,0x06054b50,true);ev.setUint16(8,count,true);ev.setUint16(10,count,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);return new Blob([...parts,...central,end],{type:'application/zip'})}
 function githubIntegrationMarkdown(){return `# Lumi GitHub publishing
 
-Lumi's local service performs real GitHub publishing. A fine-grained personal access token is verified through GitHub and stored only in this browser. It is excluded from the server disk, Lumi projects, HTML exports and ZIP packages.
+Lumi does not publish to GitHub for you. Neither the hosted version nor the local \`server/\` has an \`/api\` route: \`server/\` only serves the static files (\`index.html\` and \`assets/\`). Step 5 only offers downloads, and nothing is sent to GitHub.
 
-## Required token permissions
+To host your story online, download \`index.html\` from Step 5 and upload it to GitHub Pages or another web host yourself.
 
-- Select only the destination repository
-- Repository permissions: Contents — Read and write
-- Pages and Administration are needed only for automatic Pages configuration
+## Legacy client code (unused)
 
-## Local endpoints
-
-- POST /api/github/test
-- POST /api/github/publish
-
-Existing files are read first so updates include their current SHA. Publishing runs only after the user clicks Publish.
+The page still contains GitHub publish code (\`githubRequest\`, calling \`POST /api/github/test\` and \`POST /api/github/publish\`) that has no server behind it, and no button on Step 5 reaches it. Keys and tokens entered in the browser are excluded from Lumi projects, HTML exports and ZIP packages.
 
 Official documentation:
 - https://docs.github.com/en/rest/repos/contents
