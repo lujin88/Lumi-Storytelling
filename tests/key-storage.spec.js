@@ -67,3 +67,14 @@ test('http: a typed key and the GitHub token survive a reload', async ({ page })
   expect(await stored(page, 'lumi-github-token-v1')).toBe(TOKEN);
   expect(errors).toEqual([]);
 });
+
+test('githubIntegrationMarkdown matches README: no /api route, Step 5 only downloads', async ({ page }) => {
+  const errors = await openApp(page);
+  const md = await page.evaluate(() => /** @type {any} */ (window).githubIntegrationMarkdown());
+  expect(md).not.toMatch(/local service performs real GitHub publishing/i);
+  expect(md).not.toMatch(/Publishing runs only after the user clicks Publish/i);
+  expect(md).toContain('Neither the hosted version nor the local `server/` has an `/api` route');
+  expect(md).toContain('Step 5 only offers downloads');
+  expect(md).toContain('nothing is sent to GitHub');
+  expect(errors).toEqual([]);
+});
