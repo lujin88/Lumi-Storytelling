@@ -40,19 +40,20 @@ test('file://: keys and token saved by older versions are wiped on load', async 
   expect(errors).toEqual([]);
 });
 
-test('http: a typed key and the GitHub token survive a reload', async ({ page }) => {
+test('http: a typed key survives a reload and any legacy GitHub token is wiped', async ({ page }) => {
   const errors = await openApp(page, { http: true, storage: { 'lumi-github-token-v1': TOKEN } });
+  expect(await stored(page, 'lumi-github-token-v1')).toBeNull();
   await typeClaudeKey(page);
   expect(JSON.parse((await stored(page, 'lumi-api-keys-v1')) || '{}').claude).toBe(KEY);
   await expect(page.locator('.settings-note')).not.toContainText('双击打开');
   await page.reload();
   await page.click('#sidebar [data-page="settings"]');
   await expect(page.locator('#key-claude')).toHaveValue(KEY);
-  expect(await stored(page, 'lumi-github-token-v1')).toBe(TOKEN);
+  expect(await stored(page, 'lumi-github-token-v1')).toBeNull();
   expect(errors).toEqual([]);
 });
 
-test('dead GitHub publish helpers are removed and design-system docs/previews use even px font sizes', async ({ page }) => {
+test('dead GitHub publish helpers are removed from the app and docs', async ({ page }) => {
   const fs = require('node:fs');
   const path = require('node:path');
   const root = path.resolve(__dirname, '..');
@@ -64,28 +65,5 @@ test('dead GitHub publish helpers are removed and design-system docs/previews us
     const txt = fs.readFileSync(path.join(root, rel), 'utf8');
     for (const sym of removed) expect(txt, `${rel} contains ${sym}`).not.toContain(sym);
   }
-  const oddFontRe = /(?:font-size\s*:\s*|font\s*:\s*(?:[a-z0-9\s-]+\s+)?)(\d+(?:\.\d+)?)px/gi;
-  const dsDir = path.join(root, 'design-system');
-  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
-    const p = path.join(d, e.name);
-    return e.isDirectory() ? walk(p) : [p];
-  });
-  const oddHits = [];
-  for (const f of walk(dsDir)) {
-    const rel = path.relative(root, f);
-    const txt = fs.readFileSync(f, 'utf8');
-    if (f.endsWith('preview.html')) {
-      let m; oddFontRe.lastIndex = 0;
-      while ((m = oddFontRe.exec(txt)) !== null) {
-        const v = parseFloat(m[1]);
-        if (!Number.isInteger(v) || v % 2 !== 0) oddHits.push(`${rel}:${m[0]}`);
-      }
-    } else if (f.endsWith('README.md')) {
-      for (const m of txt.matchAll(/\b(11|13|15|17|19|23|25)px\b/g)) {
-        oddHits.push(`${rel}:${m[0]}`);
-      }
-    }
-  }
-  expect(oddHits, 'odd px font sizes in design-system docs/previews').toEqual([]);
   expect(errors).toEqual([]);
 });

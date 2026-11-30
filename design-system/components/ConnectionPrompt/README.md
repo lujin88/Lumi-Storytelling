@@ -7,7 +7,7 @@ An inline route from a missing or degraded AI connection to the exact place that
 - **Concept:** a calm handoff from the interrupted task to the exact repair point. The prompt, target row and help read as one path instead of three separate messages.
 - **Mood:** specific, calm, reassuring, local.
 - **Palette:** blocked text uses `danger` #9d4b49; degraded text uses `muted` #677181; the target row uses `action-bg` #e7ecf3 with an `action-ink` #526787 leading bar; focus uses `blue` #7e8fae. No provider brand colours.
-- **Type:** system sans; prompt and help at 14px/500, provider name at 14px/600, supporting copy at 12px/500.
+- **Type:** system sans; prompt and help at 13px/500, provider name at 14px/600, supporting copy at 12px/500.
 - **Shape and imagery:** existing 6px controls and 8px content radius; no illustration, provider logo or new icon style.
 
 ## When to show it
@@ -19,7 +19,7 @@ An inline route from a missing or degraded AI connection to the exact place that
 ## Anatomy
 
 - The whole prompt is one internal-navigation button/link, so clicking the message or trailing action has the same result.
-- 16px leading icon, `s-2` gap, 14px text, then a trailing text-link label. No fill, border or shadow. Minimum hit height 44px on touch layouts.
+- 16px leading icon, `s-2` gap, 13px text, then a trailing text-link label. No fill, border or shadow. Minimum hit height 44px on touch layouts.
 - The Settings row keeps its existing `Connect` / `连接` action beside the key field. It is an outlined secondary button; help is the text link below it. Do not tell the user to choose Connect unless that control is visible in the same highlighted region.
 - Keep the provider name visible in the sentence and the action. Final Chinese and English strings belong to UX Copy; the design keys are `connection.blocked`, `connection.degraded`, `connection.open-settings`, `connection.get-key`, `connection.paste-key` and `help.connect-provider`.
 - Do not put a generic "Open Settings" prompt beside several providers. Each instance carries exactly one provider id.

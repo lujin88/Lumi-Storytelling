@@ -70,7 +70,7 @@ test('download excludes saved API keys and GitHub token', async ({ page }) => {
     },
   });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('lumi-api-keys-v1'))).toContain(keyMarkers.gemini);
-  expect(await page.evaluate(() => localStorage.getItem('lumi-github-token-v1'))).toBe(githubMarker);
+  expect(await page.evaluate(() => localStorage.getItem('lumi-github-token-v1'))).toBeNull();
   await page.click('[data-action="loadSample"]');
   await page.click('#sidebar [data-page="publish"]');
   const [download] = await Promise.all([

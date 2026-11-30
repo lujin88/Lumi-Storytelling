@@ -69,9 +69,9 @@ No new tokens are introduced.
 
 Typography stays on the system sans stack:
 
-- format title: 14px/600;
-- prompt body and format instruction: 14px/1.6/400;
-- status line: 14px/1.4/400;
+- format title: 13px/600;
+- prompt body and format instruction: 13px/1.6/400;
+- status line: 13px/1.4/400;
 - button: the shared 14px/500, 40px-high secondary button.
 
 The prompt text is prose, so do not render it in monospace. The selectable prompt is a `<pre>` or equivalent text region with `white-space: pre-wrap`, `surface`, a 1px `line` border, `r-control`, `s-3` padding and a minimum height of 112px. It may grow to 192px; after that it scrolls internally. Do not truncate it.
