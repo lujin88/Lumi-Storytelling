@@ -1,0 +1,118 @@
+// @ts-check
+// Row 6: anonymous usage data and voluntary feedback (Lu #22489 A). PostHog is mocked with a page route;
+// every other request is blocked by openApp. Rules under test: nothing is sent without a key and a Yes,
+// events carry no story text or keys, and the note and story leave only after the user ticks the box.
+const { test, expect } = require('@playwright/test');
+const { openApp } = require('./helpers');
+
+const PH = 'https://eu.i.posthog.com/**';
+const FAKE_KEY = 'FAKE-POSTHOG-KEY-FOR-TEST-ONLY';
+
+/** Open the page with (or without) an analytics key and collect what is sent to PostHog. */
+async function open(page, { key = FAKE_KEY, consent = null } = {}) {
+  const sent = [];
+  await page.route(PH, (route) => {
+    sent.push(JSON.parse(route.request().postData() || '{}'));
+    return route.fulfill({ status: 200, body: '{}' });
+  });
+  await page.addInitScript(({ key, consent }) => {
+    if (key) window.LUMI_ANALYTICS_KEY = key;
+    if (consent && !sessionStorage.getItem('__c')) { localStorage.setItem('lumi-usage-v1', consent); sessionStorage.setItem('__c', '1'); }
+  }, { key, consent });
+  const errors = await openApp(page);
+  return { sent, errors };
+}
+const events = (sent) => sent.map((b) => b.event);
+
+test('without a PostHog key there is no banner and nothing is sent', async ({ page }) => {
+  const { sent, errors } = await open(page, { key: '' });
+  await expect(page.locator('#anBar')).toHaveCount(0);
+  await page.evaluate(() => go('settings'));
+  await expect(page.locator('.an-note')).toHaveCount(0);
+  expect(sent).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('nothing is sent before the user says Allow, and No keeps it that way', async ({ page }) => {
+  const { sent } = await open(page);
+  await expect(page.locator('#anBar')).toBeVisible();
+  await page.evaluate(() => go('settings'));
+  expect(sent).toEqual([]);
+  await page.click('#anBar [data-action="anNo"]');
+  await expect(page.locator('#anBar')).toHaveCount(0);
+  await page.evaluate(() => go('story'));
+  expect(sent).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('lumi-usage-v1'))).toBe('no');
+  expect(await page.evaluate(() => localStorage.getItem('lumi-anon-v1'))).toBeNull();
+});
+
+test('after Allow, steps are recorded with no story text and no keys', async ({ page }) => {
+  const { sent } = await open(page);
+  await page.fill('#guideText', 'SECRET-STORY-TEXT-123 about a client');
+  await page.click('#anBar [data-action="anYes"]');
+  await page.evaluate(() => { state.keys.claude = 'sk-ant-FAKEKEY1234567890'; go('settings'); });
+  await page.evaluate(() => go('story'));
+  await expect.poll(() => events(sent)).toEqual(expect.arrayContaining(['lumi_step_view']));
+  const steps = sent.filter((b) => b.event === 'lumi_step_view').map((b) => b.properties.step);
+  expect(steps).toEqual(expect.arrayContaining(['dump', 'settings', 'story']));
+  const wire = JSON.stringify(sent);
+  expect(wire).not.toContain('SECRET-STORY-TEXT-123');
+  expect(wire).not.toContain('sk-ant-FAKEKEY1234567890');
+  expect(wire).toContain(FAKE_KEY); // the project key is the only secret-looking value, and it is the public PostHog one
+  for (const b of sent) {
+    expect(b.properties.$process_person_profile).toBe(false);
+    expect(Object.keys(b.properties).filter((k) => !k.startsWith('$'))).toEqual(
+      expect.not.arrayContaining(['story', 'comment', 'brief', 'notes']));
+  }
+});
+
+test('an AI error is recorded with the provider and kind only', async ({ page }) => {
+  const { sent } = await open(page, { consent: 'yes' });
+  await page.evaluate(() => { try { throw aiFail('claude', 'rate'); } catch (e) { /* the event is sent when the error is made */ } });
+  await expect.poll(() => events(sent)).toContain('lumi_error');
+  const e = sent.find((b) => b.event === 'lumi_error').properties;
+  expect(e.provider).toBe('claude');
+  expect(e.kind).toBe('rate');
+});
+
+test('feedback: the vote goes alone; note and story go only after the box is ticked', async ({ page }) => {
+  const { sent } = await open(page, { consent: 'yes' });
+  await page.click('[data-action="firstRunSample"]');
+  await page.evaluate(() => go('story'));
+  await page.click('[data-action="scoreToggle"]');
+  await page.click('[data-action="fbVote:up"]');
+  await page.fill('#fbNote', 'MY-NOTE-ABC');
+  await page.click('[data-action="fbSend"]');
+  await expect(page.locator('.sc-fb-done')).toBeVisible();
+  let fb = sent.filter((b) => b.event === 'lumi_feedback');
+  expect(fb).toHaveLength(1);
+  expect(fb[0].properties.vote).toBe('up');
+  expect(fb[0].properties.bucket).toMatch(/^(0-3|4-6|7-8|9-10)$/);
+  expect(fb[0].properties.comment).toBeUndefined();
+  expect(fb[0].properties.story).toBeUndefined();
+
+  // Second round, box ticked.
+  await page.evaluate(() => { state.fb = null; render(); });
+  await page.click('[data-action="scoreToggle"]').catch(() => {});
+  if (!(await page.locator('.sc-fb').count())) await page.click('[data-action="scoreToggle"]');
+  await page.click('[data-action="fbVote:down"]');
+  await page.fill('#fbNote', 'MY-NOTE-ABC');
+  await page.check('#fbShare');
+  await page.click('[data-action="fbSend"]');
+  fb = sent.filter((b) => b.event === 'lumi_feedback');
+  expect(fb).toHaveLength(2);
+  expect(fb[1].properties.comment).toBe('MY-NOTE-ABC');
+  expect(typeof fb[1].properties.story).toBe('string');
+});
+
+test('Settings can turn it off again and removes the anonymous id', async ({ page }) => {
+  const { sent } = await open(page, { consent: 'yes' });
+  await page.evaluate(() => go('settings'));
+  await expect(page.locator('.an-note')).toContainText(/On|已开启/);
+  await page.click('.an-note [data-action="anToggle"]');
+  expect(await page.evaluate(() => localStorage.getItem('lumi-usage-v1'))).toBe('no');
+  expect(await page.evaluate(() => localStorage.getItem('lumi-anon-v1'))).toBeNull();
+  const n = sent.length;
+  await page.evaluate(() => go('story'));
+  expect(sent.length).toBe(n);
+});
