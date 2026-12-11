@@ -99,8 +99,8 @@ test('feedback: the vote goes alone; note and story go only after the box is tic
   await page.fill('#fbNote', 'MY-NOTE-ABC');
   await page.check('#fbShare');
   await page.click('[data-action="fbSend"]');
+  await expect.poll(() => sent.filter((b) => b.event === 'lumi_feedback').length).toBe(2);
   fb = sent.filter((b) => b.event === 'lumi_feedback');
-  expect(fb).toHaveLength(2);
   expect(fb[1].properties.comment).toBe('MY-NOTE-ABC');
   expect(typeof fb[1].properties.story).toBe('string');
 });
@@ -115,4 +115,46 @@ test('Settings can turn it off again and removes the anonymous id', async ({ pag
   const n = sent.length;
   await page.evaluate(() => go('story'));
   expect(sent.length).toBe(n);
+});
+
+test('switching to another tab is not a leave; closing the page is', async ({ page }) => {
+  const { sent } = await open(page, { consent: 'yes' });
+  await expect.poll(() => events(sent).includes('lumi_step_view')).toBe(true);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(300);
+  expect(events(sent)).not.toContain('lumi_leave');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect.poll(() => events(sent).filter((e) => e === 'lumi_leave').length).toBe(1);
+});
+
+for (const [width, height] of [[1905, 964], [1512, 900], [390, 844]]) {
+  test(`the banner shares the composer's left edge and sits above it at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await expect(page.locator('#anBar')).toBeVisible();
+    const m = await page.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const bar = r('#anBar .an-bar'), comp = r('#footer .composer'), foot = r('#footer');
+      return { barLeft: Math.round(bar.left), compLeft: Math.round(comp.left), barBottom: Math.round(bar.bottom), footTop: Math.round(foot.top) };
+    });
+    expect(m.barLeft).toBe(m.compLeft);
+    if (width > 720) expect(m.barBottom).toBeLessThanOrEqual(m.footTop);
+  });
+}
+
+test('at 390 the banner scrolls with the page, so it never covers the choices', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await expect(page.locator('#anBar')).toBeVisible();
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('#anBar')).position)).toBe('static');
+  const bar = await page.evaluate(() => document.querySelector('#anBar').getBoundingClientRect().bottom);
+  const firstChoice = await page.evaluate(() => document.querySelector('#content .page .choice-row, #content .page button')?.getBoundingClientRect().top);
+  expect(bar).toBeLessThanOrEqual(firstChoice + 1);
 });
