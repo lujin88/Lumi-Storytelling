@@ -134,19 +134,52 @@ test('switching to another tab is not a leave; closing the page is', async ({ pa
   await expect.poll(() => events(sent).filter((e) => e === 'lumi_leave').length).toBe(1);
 });
 
-for (const [width, height] of [[1905, 964], [1512, 900], [1512, 850], [390, 844]]) {
-  test(`the banner shares the composer's left edge and never covers the page at ${width}x${height}`, async ({ page }) => {
+// Layout: the banner must never move or cover the first screen (visualqa #31464, #31503).
+// Desktop: it lives in the sidebar. Phone: it is the last thing in the page. So the heading,
+// the choices and the upload guide sit exactly where they do without a banner.
+const firstScreen = async (page) => { await page.waitForTimeout(700); return page.evaluate(() => {
+  const r = (el) => el && Math.round(el.getBoundingClientRect().top);
+  return { h1: r(document.querySelector('#content h1')), firstBtn: r(document.querySelector('#content .page button')), page: r(document.querySelector('#content .page')) };
+}); };
+
+for (const [width, height] of [[1905, 964], [1512, 900], [1512, 850], [1440, 900], [390, 844]]) {
+  test(`the banner does not move or cover the first screen at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    await open(page, { key: '' });
+    const without = await firstScreen(page);
     await open(page);
     await expect(page.locator('#anBar')).toBeVisible();
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector('#anBar')).position)).toBe('static');
+    expect(await firstScreen(page)).toEqual(without);
     const m = await page.evaluate(() => {
-      const r = (s) => document.querySelector(s).getBoundingClientRect();
-      const bar = r('#anBar .an-bar'), comp = r('#footer .composer');
-      const next = document.querySelector('#anBar').nextElementSibling.getBoundingClientRect();
-      return { barLeft: Math.round(bar.left), compLeft: Math.round(comp.left), barBottom: bar.bottom, nextTop: next.top };
+      const bar = document.querySelector('#anBar .an-bar').getBoundingClientRect();
+      const foot = document.querySelector('#footer').getBoundingClientRect();
+      const host = document.querySelector('#anBar').parentElement.id;
+      return { host, barBottom: bar.bottom, barTop: bar.top, footTop: foot.top, vw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
     });
-    expect(m.barLeft).toBe(m.compLeft);
-    expect(m.barBottom).toBeLessThanOrEqual(m.nextTop + 1);
+    expect(m.host).toBe(width > 720 ? 'sidebar' : 'content');
+    expect(m.vw).toBeLessThanOrEqual(m.cw);
+    if (width > 720) {
+      const nav = await page.evaluate(() => ({ barTop: document.querySelector('#anBar').getBoundingClientRect().top, navBottom: [...document.querySelectorAll('#sidebar .nav:not(.bottomnav)')].pop().getBoundingClientRect().bottom, helpTop: document.querySelector('#sidebar .bottomnav').getBoundingClientRect().top, barBottom: document.querySelector('#anBar').getBoundingClientRect().bottom }));
+      expect(nav.barTop).toBeGreaterThanOrEqual(nav.navBottom);
+      expect(nav.barBottom).toBeLessThanOrEqual(nav.helpTop);
+    }
   });
 }
+
+test('answering the banner does not move the heading', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 850 });
+  await open(page);
+  const before = await firstScreen(page);
+  await page.click('#anBar [data-action="anNo"]');
+  await expect(page.locator('#anBar')).toHaveCount(0);
+  expect(await firstScreen(page)).toEqual(before);
+});
+
+test('the banner follows the viewport between phone and desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 850 });
+  await open(page);
+  await expect(page.locator('#sidebar #anBar')).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#content #anBar')).toHaveCount(1);
+  await expect(page.locator('#anBar')).toHaveCount(1);
+});
