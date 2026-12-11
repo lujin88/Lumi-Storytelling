@@ -183,3 +183,46 @@ test('the banner follows the viewport between phone and desktop', async ({ page 
   await expect(page.locator('#content #anBar')).toHaveCount(1);
   await expect(page.locator('#anBar')).toHaveCount(1);
 });
+
+test('phone banner buttons are at least 44px tall and 44px wide, and fit the screen (PM #31532)', async ({ page }) => {
+  for (const w of [390, 360]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    await open(page);
+    const r = await page.evaluate(() => [...document.querySelectorAll('#anBar .an-actions button')].map((b) => { const q = b.getBoundingClientRect(); return { h: q.height, w: q.width, right: q.right }; }));
+    expect(r.length).toBe(2);
+    for (const b of r) { expect(b.h).toBeGreaterThanOrEqual(44); expect(b.w).toBeGreaterThanOrEqual(44); expect(b.right).toBeLessThanOrEqual(w); }
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(o).toBeLessThanOrEqual(0);
+  }
+});
+
+for (const [w, h, lang] of [[1093, 520, 'zh'], [1280, 560, 'en'], [1280, 600, 'en'], [1280, 639, 'en'], [1280, 700, 'en'], [1093, 640, 'en']]) {
+  test(`short desktop window ${w}x${h} ${lang}: banner is fully visible and reachable (QA #31535)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page);
+    await page.evaluate((l) => { state.lang = l; shell(); render(); }, lang);
+    await expect(page.locator('#anBar')).toHaveCount(1);
+    expect(await page.evaluate(() => state.lang)).toBe(lang);
+    const m = await page.evaluate(() => {
+      const host = document.querySelector('#anBar').parentElement.id;
+      const bar = document.querySelector('#anBar .an-bar');
+      const cut = bar.scrollHeight > bar.clientHeight + 1 || document.querySelector('#anBar').scrollHeight > document.querySelector('#anBar').clientHeight + 1;
+      const side = document.querySelector('#sidebar');
+      return { host, cut, sideOver: side.scrollHeight - side.clientHeight, lang: document.documentElement.lang };
+    });
+    expect(m.cut).toBe(false);
+    expect(m.sideOver).toBeLessThanOrEqual(0);
+    if (h < 640) expect(m.host).toBe('content'); else expect(m.host).toBe('sidebar');
+    if (m.host === 'sidebar') {
+      const b = await page.evaluate(() => { const x = document.querySelector('#anBar').getBoundingClientRect(); return { top: x.top, bottom: x.bottom, help: document.querySelector('#sidebar .bottomnav').getBoundingClientRect().top, vh: innerHeight }; });
+      expect(b.bottom).toBeLessThanOrEqual(b.help);
+      expect(b.bottom).toBeLessThanOrEqual(b.vh);
+    } else {
+      await page.locator('#anBar [data-action="anYes"]').scrollIntoViewIfNeeded();
+      await expect(page.locator('#anBar [data-action="anYes"]')).toBeVisible();
+      await page.locator('#anBar [data-action="anNo"]').click();
+      await expect(page.locator('#anBar')).toHaveCount(0);
+    }
+  });
+}
+
