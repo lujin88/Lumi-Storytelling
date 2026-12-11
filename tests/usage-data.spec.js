@@ -134,27 +134,19 @@ test('switching to another tab is not a leave; closing the page is', async ({ pa
   await expect.poll(() => events(sent).filter((e) => e === 'lumi_leave').length).toBe(1);
 });
 
-for (const [width, height] of [[1905, 964], [1512, 900], [390, 844]]) {
-  test(`the banner shares the composer's left edge and sits above it at ${width}px`, async ({ page }) => {
+for (const [width, height] of [[1905, 964], [1512, 900], [1512, 850], [390, 844]]) {
+  test(`the banner shares the composer's left edge and never covers the page at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     await expect(page.locator('#anBar')).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('#anBar')).position)).toBe('static');
     const m = await page.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
-      const bar = r('#anBar .an-bar'), comp = r('#footer .composer'), foot = r('#footer');
-      return { barLeft: Math.round(bar.left), compLeft: Math.round(comp.left), barBottom: Math.round(bar.bottom), footTop: Math.round(foot.top) };
+      const bar = r('#anBar .an-bar'), comp = r('#footer .composer');
+      const next = document.querySelector('#anBar').nextElementSibling.getBoundingClientRect();
+      return { barLeft: Math.round(bar.left), compLeft: Math.round(comp.left), barBottom: bar.bottom, nextTop: next.top };
     });
     expect(m.barLeft).toBe(m.compLeft);
-    if (width > 720) expect(m.barBottom).toBeLessThanOrEqual(m.footTop);
+    expect(m.barBottom).toBeLessThanOrEqual(m.nextTop + 1);
   });
 }
-
-test('at 390 the banner scrolls with the page, so it never covers the choices', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page);
-  await expect(page.locator('#anBar')).toBeVisible();
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('#anBar')).position)).toBe('static');
-  const bar = await page.evaluate(() => document.querySelector('#anBar').getBoundingClientRect().bottom);
-  const firstChoice = await page.evaluate(() => document.querySelector('#content .page .choice-row, #content .page button')?.getBoundingClientRect().top);
-  expect(bar).toBeLessThanOrEqual(firstChoice + 1);
-});
