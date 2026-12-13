@@ -1173,6 +1173,11 @@ test('no reply Lumi can give makes the bubble grow or moves the content below it
           const top = () => { const n = [...document.querySelectorAll('#content .page > *')].find((e) => !e.matches('.heading-guide, .first-run, .connect-prompt') && !['absolute', 'fixed'].includes(getComputedStyle(e).position)); return n ? n.getBoundingClientRect().top + scrollY : 0; };
           const h = () => document.querySelector('.guide-bubble').getBoundingClientRect().height;
           const out = [];
+          const b = document.querySelector('.guide-bubble'), kept = b.style.minHeight;
+          b.style.minHeight = '';
+          const natural = b.getBoundingClientRect().height;
+          b.style.minHeight = kept;
+          out.push({ text: 'resting bubble vs title-only height', dh: h() - natural, dt: 0 });
           for (const text of guideReplies(pageName)) {
             state.say = null; paintGuide();
             const h0 = h(), t0 = top();
