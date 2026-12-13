@@ -50,7 +50,7 @@ Material Symbols Outlined, weight 400, 16–20px, inheriting text color. Filled 
 
 ## Mascot
 
-Lumi the mascot appears on the intro, in the story score face, on the step 5 file card and in empty states (the coach bubble avatar returns if CoachBubble does). Never on the map page, never next to a scene card.
+Lumi the mascot is part of the process: on each of the five steps she sits in one fixed place (see "Guide Lumi" below), and she also appears in the story score face and in empty states. Never on the map page, never next to a scene card.
 
 ## Interaction rules
 
@@ -80,14 +80,12 @@ A page with two jobs shows two sections, each with a 14px/600 label and an optio
 
 Sidebar `side` 232px: logo and the 中/EN toggle on one row, then 40px nav rows. No top bar on desktop; downloads live in step 5. Content padding `s-6` top, `gutter` sides. Composer fixed at the bottom on the same gutter. Under 720px the sidebar hides, the footer stacks and the CTA goes full width at 48px.
 
-### Step 1 content + Lumi
+### Guide Lumi (Lu #31889, #31892, 2026-12-13; replaces "Step 1 content + Lumi", Option A of 2026-10-27)
 
-Lu selected Option A on 2026-10-27 (Buzz event `c0f7e99e`): keep the setup questions stacked at the left and place Lumi on the right edge of the same 960px rail used by the material section. The comparison renders remain as decision history in [`docs/research/design-handoff/README.md`](../docs/research/design-handoff/README.md); Options B and C are not implementation alternatives.
+Lumi is part of the process, not a picture beside it. Reference: Duolingo desktop, where the owl is in one place on every question and her speech bubble carries the question. On each of the five steps she sits at the top left of the content column: a 72px avatar (48px at 720px and below) and a bubble to its right. **The bubble is the page title**: the page's `h1` (24px/600, 32px on step 1 and 26px on a phone) with the sub line below it. Do not add a second Lumi on a step: the step 1 right-hand Lumi and the step 5 stage are gone.
 
-At reviewed desktop widths of 1280px and above, the setup area is a 960px grid with `408px minmax(0, 1fr) 256px` columns. Questions occupy column 1 and Lumi occupies column 3. Lumi is 256×245px, its right edge is exactly the material rail's right edge, and it is vertically centred on the question block (`用在哪` / `Use case` label to the last row), per bar.md. Its bottom must remain above the material section. Preserve the media aspect ratio with `object-fit: contain`; do not crop or shift the figure inside its box.
-
-At 1905px the rail is x=296–1256 and Lumi is x=1000–1256. At 1280px the rail is x=272–1232 and Lumi is x=976–1232. At both widths the questions remain 408px wide. These measurements come from the selected Option A renders linked above; visual QA checks the shared top and right anchors rather than hard-coding viewport coordinates.
-
-When the 960px rail no longer fits, keep Option A's anchors and reduce the art before changing the layout: Lumi is 192px wide from 1001–1279px and 150px wide from 721–1000px. Use `minmax(0, 408px) minmax(24px, 1fr) auto` columns so the question column can shrink and its controls can wrap inside the column while Lumi stays in the rightmost column. Set Lumi to `justify-self: end` and `align-self: start`; its top remains aligned with the first setup label and its right edge remains aligned with the responsive material rail. If the question block is shorter than the nominal figure height, reduce Lumi further rather than cropping it or letting it enter the material section. These widths restore the responsive scale rules from commit `2f5f14d`.
-
-At 720px and below, Step 1 becomes one column: Lumi hides, the three purpose choices stack full width, and the four duration choices stay in one equal-width row. The material section and composer use the `gutter` edges, so at 390px their x coordinates are 16–374.
+- **Fixed place**: the avatar's visible figure starts on the content edge (each still has a different transparent margin, `GUIDE_PAD` in `index.html` cancels it, so the bubble starts at the same x on every step); its top is the heading's top. Only the pose changes per step (still: `POSE`; step 1 waves, step 5 cheers, both from the existing clips).
+- **Bubble**: page fill, 1px `line` border, `r-surface` corners, a 10px tail on the left. No shadow, no fill colour. Max width 720px (`w-text`), wraps inside the column.
+- **Reply**: a choice or an answer swaps the bubble text for one reply line (24px/600, 20px on a phone) with `lumiSay(text)`; the title stays in the DOM, visually hidden, for screen readers. The reply is a `role="status"` line. The bubble keeps the height it had with the title (no layout jump), Lumi does the `jump` motion once, and after 7 s, or on leaving the step, the title comes back. Replies today: step 1 purpose, length and material saved; step 2 each answered question (`n/6`); step 3 template and outline/full script; step 4 each answered follow-up; step 5 after the package is built. Replies state what happened or what Lumi will do with the choice, in one short line, not a compliment.
+- **Phone**: 48px avatar, bubble beside it, no horizontal scroll.
+- Clip rules (motion.md) are unchanged: still under reduced motion, one clip at a time.
