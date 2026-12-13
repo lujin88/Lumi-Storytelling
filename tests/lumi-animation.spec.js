@@ -107,6 +107,8 @@ test.describe('phone width', () => {
     expect(await lumiState(page)).toBe('wave');
     const video = page.locator(WAVE);
     await expect(video).toBeVisible();
+    // Measure the settled box, not a frame of the page's arrive animation (it scales the content, so the box was 47.x px on a slow run).
+    await page.waitForFunction(() => !document.getAnimations().some((x) => x.effect?.target?.closest?.('#content')));
     const box = await video.boundingBox();
     expect([box.width, box.height]).toEqual([48, 48]);
     await expect(page.locator('img.intro-lumi[data-lumi]')).toBeHidden();
@@ -1155,5 +1157,36 @@ test('step 5 aligns the preview card to the top of the file list and spans botto
     expect(gh.x, `${w}px gh-link inside card left`).toBeGreaterThanOrEqual(card.x);
     expect(gh.x + gh.width, `${w}px gh-link inside card right`).toBeLessThanOrEqual(card.x + card.width + 1);
     expect(await sidewaysScroll(page), `${w}px sideways scroll`).toBe(0);
+  }
+});
+
+test('no reply Lumi can give makes the bubble grow or moves the content below it, on any step, width or language (QA #31973)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const lang of ['zh', 'en']) {
+    for (const w of [390, 600, 800, 1001, 1440]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await openApp(page);
+      await page.evaluate((l) => { if (!state.sample) loadSample(); state.lang = l; }, lang);
+      for (const pg of ['dump', 'story', 'build', 'defend', 'publish']) {
+        const rows = await page.evaluate((pageName) => {
+          go(pageName);
+          const top = () => { const n = [...document.querySelectorAll('#content .page > *')].find((e) => !e.matches('.heading-guide, .first-run, .connect-prompt') && !['absolute', 'fixed'].includes(getComputedStyle(e).position)); return n ? n.getBoundingClientRect().top + scrollY : 0; };
+          const h = () => document.querySelector('.guide-bubble').getBoundingClientRect().height;
+          const out = [];
+          for (const text of guideReplies(pageName)) {
+            state.say = null; paintGuide();
+            const h0 = h(), t0 = top();
+            lumiSay(text);
+            out.push({ text, dh: h() - h0, dt: top() - t0 });
+          }
+          return out;
+        }, pg);
+        expect(rows.length, `${lang} ${w} ${pg} has replies`).toBeGreaterThan(0);
+        for (const r of rows) {
+          expect(Math.abs(r.dh), `${lang} ${w} ${pg} bubble height: ${r.text}`).toBeLessThanOrEqual(0.5);
+          expect(Math.abs(r.dt), `${lang} ${w} ${pg} content below: ${r.text}`).toBeLessThanOrEqual(0.5);
+        }
+      }
+    }
   }
 });
