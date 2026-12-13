@@ -210,3 +210,14 @@ test('the CSP adds PostHog EU to connect-src and nothing else', () => {
   const connect = csp.split(';').map((s) => s.trim()).find((s) => s.startsWith('connect-src')).split(/\s+/).slice(1);
   expect(connect).toEqual(["'self'", 'data:', 'blob:', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'https://eu.i.posthog.com']);
 });
+
+test('the notice and Settings say that a note sent from a score card also leaves (zh and en)', async ({ page }) => {
+  await open(page);
+  await expect(notice(page)).toContainText('点「发送」');
+  await expect(notice(page)).toContainText('勾选了，才附上故事');
+  await page.evaluate(() => { state.lang = 'en'; go('settings'); });
+  const sec = page.locator('section.usage-note');
+  await expect(sec).toContainText('Only if you press Send on a score card is your note sent');
+  await expect(sec).toContainText('your story only if you tick the box');
+  await expect(sec).not.toContainText('never records what you write');
+});
