@@ -214,10 +214,62 @@ test('the CSP adds PostHog EU to connect-src and nothing else', () => {
 test('the notice and Settings say that a note sent from a score card also leaves (zh and en)', async ({ page }) => {
   await open(page);
   await expect(notice(page)).toContainText('点「发送」');
-  await expect(notice(page)).toContainText('勾选了，才附上故事');
+  await expect(notice(page)).toContainText('勾选了，才附上你填的回答');
+  await expect(notice(page)).toContainText('PostHog 欧盟服务器');
   await page.evaluate(() => { state.lang = 'en'; go('settings'); });
   const sec = page.locator('section.usage-note');
   await expect(sec).toContainText('Only if you press Send on a score card is your note sent');
-  await expect(sec).toContainText('your story only if you tick the box');
+  await expect(sec).toContainText('the answers you filled in only if you tick the box');
   await expect(sec).not.toContainText('never records what you write');
+});
+
+test('Allow and No thanks look the same, Details opens Settings, the card is paper not filled', async ({ page }) => {
+  await open(page);
+  const allow = notice(page).locator('[data-action="usageConsent:yes"]');
+  const no = notice(page).locator('[data-action="usageConsent:no"]');
+  expect(await allow.evaluate((e) => e.className)).toBe(await no.evaluate((e) => e.className));
+  const [a, b] = await Promise.all([allow.boundingBox(), no.boundingBox()]);
+  expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+  expect(await notice(page).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+  await notice(page).locator('[data-action="settings"]').click();
+  await expect(page.locator('section.usage-note')).toBeVisible();
+});
+
+test('the story is only the answers the person filled in, never text lifted from the notes', async ({ page }) => {
+  const { sent } = await open(page, { storage: { 'lumi-usage-consent-v1': 'yes' } });
+  await page.evaluate(() => { state.found[FOUNDATION[0].id] = { text: 'MY-OWN-ANSWER-77' }; });
+  await reviewedScore(page);
+  // make sure the notes would otherwise fill other questions from the brief
+  const fromNotes = await page.evaluate(() => { state.brief = 'NOTES-SENTENCE the risk and cost were high. NOTES-SENTENCE it was hard and people pushed back. NOTES-SENTENCE the real problem turned out to be root cause.'; state.claudeScore.key = storyKey(); render(); return FOUNDATION.some((f) => foundationValue(f).src === 'brief'); });
+  expect(fromNotes).toBe(true);
+  await page.locator('[data-action="fbVote:up"]').click();
+  await page.locator('#fbStory').check();
+  await page.locator('[data-action="fbSend"]').click();
+  await settle(page);
+  const note = sent.find((e) => e.event === 'lumi_feedback_note');
+  expect(note.properties.story).toBe('MY-OWN-ANSWER-77');
+  expect(JSON.stringify(sent)).not.toContain('NOTES-SENTENCE');
+});
+
+test('the note is capped at 280 characters', async ({ page }) => {
+  const { sent } = await open(page, { storage: { 'lumi-usage-consent-v1': 'yes' } });
+  await reviewedScore(page);
+  await page.locator('[data-action="fbVote:down"]').click();
+  expect(await page.locator('#fbText').getAttribute('maxlength')).toBe('280');
+  await page.evaluate(() => { document.querySelector('#fbText').value = 'x'.repeat(400); });
+  await page.locator('[data-action="fbSend"]').click();
+  await settle(page);
+  expect(sent.find((e) => e.event === 'lumi_feedback_note').properties.comment.length).toBe(280);
+});
+
+test('a chosen vote uses the action colour and border, not bold', async ({ page }) => {
+  await open(page, { storage: { 'lumi-usage-consent-v1': 'yes' } });
+  await reviewedScore(page);
+  await page.locator('[data-action="fbVote:up"]').click();
+  const up = page.locator('[data-action="fbVote:up"]'), down = page.locator('[data-action="fbVote:down"]');
+  const css = (l) => l.evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, bd: c.borderTopColor, fw: c.fontWeight }; });
+  const [u, d] = [await css(up), await css(down)];
+  expect(u.fw).toBe(d.fw);
+  expect(u.bg).not.toBe(d.bg);
+  expect(u.bd).not.toBe(d.bd);
 });
