@@ -1163,7 +1163,7 @@ test('step 5 aligns the preview card to the top of the file list and spans botto
 test('no reply Lumi can give makes the bubble grow or moves the content below it, on any step, width or language (QA #31973)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const lang of ['zh', 'en']) {
-    for (const w of [320, 390, 600, 800, 1001, 1440]) {
+    for (const w of [320, 360, 390, 600, 800, 1001, 1440]) {
       await page.setViewportSize({ width: w, height: 900 });
       await openApp(page);
       await page.evaluate((l) => { if (!state.sample) loadSample(); state.lang = l; }, lang);
