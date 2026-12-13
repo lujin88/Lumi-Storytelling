@@ -1653,11 +1653,11 @@ let sayTimer=0;
 function lumiReply(k,a,b){switch(k){
 case 'purpose':return {interview:t('好，面试。我会挑最能证明你的那个案例。','Interview it is. I’ll pick the case that proves you best.'),report:t('好，汇报。结论先说，细节放后面。','A report, then. Conclusion first, details after.'),portfolio:t('好，作品集。让读者几分钟就看懂你做了什么。','Portfolio. Readers should get what you did in a few minutes.')}[a]
 case 'duration':return t(`${a} 分钟，我会按这个长度来排页数。`,`${a} minutes. I’ll size the slides to fit.`)
-case 'saved':return t(`收到 ${a} 字材料。${b?'点「下一步」，我们去找故事。':'再选一下用在哪。'}`,`Got ${a} characters. ${b?'Press Next and we’ll find the story.':'Now pick what it’s for.'}`)
+case 'saved':return t(`收到 ${a} 字材料。${b?'点「下一步」，我们去找故事。':'再选一下用在哪。'}`,`Got ${a} characters. ${b?'Press Next.':'Pick what it’s for.'}`)
 case 'story':return a>=b?t('都答完了，点下一步。','All six done. Press Next.'):t(`已答 ${a}/${b}，还差 ${b-a} 个。`,`${a} of ${b} answered, ${b-a} to go.`)
-case 'script':return a==='full'?t('逐字稿，点一下就能改。','Full script. Click to edit.'):t('要点版，讲时你来展开。','Outline. You expand it live.')
-case 'template':return t('换好了，预览已更新。','Switched. Preview updated.')
-case 'defend':return t(`记下了，已经答了 ${a} 个追问。`,`Noted. ${a} follow-up${a===1?'':'s'} answered.`)
+case 'script':return a==='full'?t('逐字稿，点击可改。','Full script shown.'):t('要点版，讲时展开。','Outline shown.')
+case 'template':return t('换好了，预览已更新。','Template switched.')
+case 'defend':return t(`已答 ${a} 个追问。`,`${a} follow-up${a===1?'':'s'} answered.`)
 case 'packed':return a===1?t('打包好了。','Packed and ready.'):t(`打包好了，共 ${a} 个。`,`Packed ${a} files.`)}return ''}
 function guideReplies(pg){return {dump:[...['interview','report','portfolio'].map(x=>lumiReply('purpose',x)),lumiReply('duration','30'),lumiReply('saved',99999,true),lumiReply('saved',99999,false)],story:[lumiReply('story',6,6),lumiReply('story',5,6)],build:[lumiReply('script','full'),lumiReply('script','outline'),lumiReply('template')],defend:[lumiReply('defend',10)],publish:[lumiReply('packed',1),lumiReply('packed',99)]}[pg]||[]}
 /* The bubble is as tall as the longest reply it can show, so a reply never makes it grow and the content below never moves (QA #31973). */
