@@ -214,12 +214,14 @@ test('the CSP adds PostHog EU to connect-src and nothing else', () => {
 test('the notice and Settings say that a note sent from a score card also leaves (zh and en)', async ({ page }) => {
   await open(page);
   await expect(notice(page)).toContainText('点「发送」');
+  await expect(notice(page)).toContainText('准／不准');
   await expect(notice(page)).toContainText('勾选了，才附上你填的回答');
   await expect(notice(page)).toContainText('PostHog 欧盟服务器');
   await page.evaluate(() => { state.lang = 'en'; go('settings'); });
   const sec = page.locator('section.usage-note');
-  await expect(sec).toContainText('Only if you press Send on a score card is your note sent');
+  await expect(sec).toContainText('Only if you press Send is your note sent');
   await expect(sec).toContainText('the answers you filled in only if you tick the box');
+  await expect(sec).toContainText('Choosing Fair or Off under the score sends that choice and the score band');
   await expect(sec).not.toContainText('never records what you write');
 });
 
@@ -272,4 +274,34 @@ test('a chosen vote uses the action colour and border, not bold', async ({ page 
   expect(u.fw).toBe(d.fw);
   expect(u.bg).not.toBe(d.bg);
   expect(u.bd).not.toBe(d.bd);
+});
+
+for (const w of [390, 800, 1440]) {
+  test(`the feedback row sits outside the score card, right under it, with no buttons inside the card (${w}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 900 });
+    await open(page, { storage: { 'lumi-usage-consent-v1': 'yes' } });
+    await reviewedScore(page);
+    await page.locator('[data-action="fbVote:up"]').click();
+    const r = await page.evaluate(() => {
+      const card = document.querySelector('.score-card'), fb = document.querySelector('.sc-fb');
+      const c = card.getBoundingClientRect(), f = fb.getBoundingClientRect();
+      return { inside: card.contains(fb), gap: Math.round(f.top - c.bottom), left: Math.round(f.left - c.left), width: Math.round(f.width - c.width),
+        cardButtons: [...card.querySelectorAll('button')].map((b) => b.className).filter((n) => !/sc-head|text-link|sc-connect/.test(n)) };
+    });
+    expect(r.inside).toBe(false);
+    expect(r.gap).toBeGreaterThanOrEqual(0);
+    expect(r.gap).toBeLessThanOrEqual(12);
+    expect(r.left).toBe(0);
+    expect(r.width).toBe(0);
+    expect(r.cardButtons).toEqual([]);
+  });
+}
+
+test('clicking inside the feedback row does not close the score card', async ({ page }) => {
+  await open(page, { storage: { 'lumi-usage-consent-v1': 'yes' } });
+  await reviewedScore(page);
+  await page.locator('[data-action="fbVote:down"]').click();
+  await page.locator('#fbText').click();
+  await expect(page.locator('.score-card.open')).toHaveCount(1);
+  await expect(page.locator('.sc-fb')).toBeVisible();
 });
