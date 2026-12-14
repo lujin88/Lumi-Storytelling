@@ -216,7 +216,7 @@ test('the short notice names what is recorded, the vote and PostHog EU; the long
   const n = notice(page);
   await expect(n).toContainText('帮 Lumi 变好？');
   await expect(n).toContainText('准／不准');
-  await expect(n).toContainText('不记你写的内容、密钥和姓名');
+  await expect(n).toContainText('不会自动记你写的内容、密钥和姓名');
   await expect(n).toContainText('PostHog（欧盟）');
   await expect(n).not.toContainText('点「发送」');
   expect((await n.innerText()).replace(/\s/g, '').length).toBeLessThanOrEqual(75);
@@ -224,9 +224,12 @@ test('the short notice names what is recorded, the vote and PostHog EU; the long
   await expect(n).toContainText('Received by PostHog (EU)');
   await expect(n).toContainText('Fair/Off vote');
   expect((await n.innerText()).split(/\s+/).length).toBeLessThanOrEqual(45);
+  const bw = await n.locator('.secondary').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().width)));
+  expect(bw[0]).toBe(bw[1]);
   await page.evaluate(() => { go('settings'); });
   const sec = page.locator('section.usage-note');
   await expect(sec).toContainText('Usage data:');
+  await expect(sec).toContainText(/Usage data: (On|Off)\./);
   await expect(sec).not.toContainText('Only if you press Send');
   await sec.locator('[data-action="usageMore"]').click();
   await expect(sec).toContainText('Only if you press Send is your note sent');
@@ -244,11 +247,11 @@ test('the feedback box says on the spot what Send and the tick send (zh and en)'
   await page.locator('[data-action="fbVote:down"]').click();
   const fb = page.locator('.sc-fb');
   await expect(fb).toContainText('点「发送」才会发出这句话，最多 280 字');
-  await expect(fb).toContainText('同时附上我填的回答（最多 4000 字）');
+  await expect(fb).toContainText('同时附上我填的回答（最多 4000 字；PostHog 欧盟接收）');
   await expect(fb).toContainText('不勾就不发。请别写别人的姓名或联系方式');
   await page.evaluate(() => { state.lang = 'en'; render(); });
   await expect(fb).toContainText('Sent only when you press Send. Up to 280 characters.');
-  await expect(fb).toContainText('Also attach the answers I filled in (up to 4000 characters)');
+  await expect(fb).toContainText('Also attach the answers I filled in (up to 4000 characters; received by PostHog, EU)');
   await expect(fb).toContainText('Not sent unless ticked.');
 });
 
