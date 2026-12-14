@@ -14,7 +14,7 @@ Lu #31410「很 context heavy」：条上只留三样法务要的——自动只
 | key | 中 | EN |
 |---|---|---|
 | an.title | 帮 Lumi 变好？ | Help improve Lumi? |
-| an.body | 只记你用到哪一步、哪里出错、对评分点的「准／不准」。不记你写的内容、密钥和姓名。由 PostHog（欧盟）接收。 | We record only the step you reach, where errors happen and your Fair/Off vote on a score. Not your writing, keys or name. Received by PostHog (EU). |
+| an.body | 只记你用到哪一步、哪里出错、对评分点的「准／不准」。不会自动记你写的内容、密钥和姓名。由 PostHog（欧盟）接收。 | We record only the step you reach, where errors happen and your Fair/Off vote on a score. Your writing, keys and name are not recorded automatically. Received by PostHog (EU). |
 | an.yes / an.no | 允许 / 不用了 | Allow / No thanks |
 | an.more | 详情 | Details |
 
@@ -35,10 +35,10 @@ Lu #31410「很 context heavy」：条上只留三样法务要的——自动只
 |---|---|---|
 | 输入框 | 一句话说明（选填） | One line of detail (optional) |
 | 输入框下小字 | 点「发送」才会发出这句话，最多 280 字。 | Sent only when you press Send. Up to 280 characters. |
-| 勾选 | 同时附上我填的回答（最多 4000 字） | Also attach the answers I filled in (up to 4000 characters) |
+| 勾选 | 同时附上我填的回答（最多 4000 字；PostHog 欧盟接收） | Also attach the answers I filled in (up to 4000 characters; received by PostHog, EU) |
 | 勾选下小字 | 不勾就不发。请别写别人的姓名或联系方式。 | Not sent unless ticked. Please leave out other people’s names and contact details. |
 
-- 收件方不重复：条上已写 PostHog（欧盟）；若法务要求勾选处也写，加在勾选行末「（PostHog 欧盟）」，待法务定。
+- 收件方：勾选行也写 PostHog 欧盟（legal #32079：这是唯一发自由文本的地方）。
 - 笔记上限 280（原稿 500 已改，对齐 #112）。
 
 ## 四、隐私说明页（新页，中英两个版本，同一个 URL 用语言切换）
@@ -58,7 +58,7 @@ EN: Not recorded automatically: your API keys, your name, your notes and story t
 
 **4. 例外：你主动勾选的反馈**
 中：点「准」或「不准」的那一刻，这个选择和评分大概多少就会发出。之后你可以写一句说明，点「发送」才发出（最多 280 字）；再勾选「同时附上我填的回答」，才会附上你自己填的回答（最多 4000 字），不会附上你的原始笔记。别写别人的姓名或联系方式。不勾选就不发。
-EN: After you rate a score “Yes” or “No”, you can tick “Also send my note and this story’s answers”. If you do, your note (up to 280 characters) and the story answers (up to 4000 characters) are sent. Please leave out other people’s names and contact details. If you don’t tick it, they are not sent.
+EN: The moment you choose “Yes” or “No” on a score, that choice and the rough score band are sent. You can then write one line and press “Send” (up to 280 characters), which is the only time it is sent. If you also tick “Also attach the answers I filled in”, the answers you filled in are attached (up to 4000 characters); your raw notes are not. Please leave out other people’s names and contact details. If you don’t tick it, the answers are not sent.
 
 **5. 谁收集、存在哪、存多久**
 中：收集者：待确认。数据发给 PostHog，存在欧盟的服务器（eu.i.posthog.com）。保存时间：待确认。
