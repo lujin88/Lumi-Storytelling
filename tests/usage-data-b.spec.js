@@ -161,9 +161,9 @@ test('Settings shows the state and can stop recording, which removes the id', as
   const { sent } = await open(page, { storage: { 'lumi-usage-consent-v1': 'yes', 'lumi-usage-id-v1': 'abc' } });
   await page.evaluate(() => go('settings'));
   const sec = page.locator('section.usage-note');
-  await expect(sec).toContainText('已允许');
+  await expect(sec).toContainText('已开启');
   await sec.locator('[data-action="usageConsent:no"]').click();
-  await expect(sec).toContainText('未允许');
+  await expect(sec).toContainText('已关闭');
   expect(await consent(page)).toBe('no');
   expect(await page.evaluate(() => localStorage.getItem('lumi-usage-id-v1'))).toBeNull();
   const before = sent.length;
@@ -171,7 +171,7 @@ test('Settings shows the state and can stop recording, which removes the id', as
   await settle(page);
   expect(sent.length).toBe(before);
   await sec.locator('[data-action="usageConsent:yes"]').click();
-  await expect(sec).toContainText('已允许');
+  await expect(sec).toContainText('已开启');
 });
 
 test('the notice does not move the first screen and does not overflow, desktop and phone', async ({ browser }) => {
@@ -211,18 +211,45 @@ test('the CSP adds PostHog EU to connect-src and nothing else', () => {
   expect(connect).toEqual(["'self'", 'data:', 'blob:', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'https://eu.i.posthog.com']);
 });
 
-test('the notice and Settings say that a note sent from a score card also leaves (zh and en)', async ({ page }) => {
+test('the short notice names what is recorded, the vote and PostHog EU; the long list sits behind Details (zh and en)', async ({ page }) => {
   await open(page);
-  await expect(notice(page)).toContainText('点「发送」');
-  await expect(notice(page)).toContainText('准／不准');
-  await expect(notice(page)).toContainText('勾选了，才附上你填的回答');
-  await expect(notice(page)).toContainText('PostHog 欧盟服务器');
-  await page.evaluate(() => { state.lang = 'en'; go('settings'); });
+  const n = notice(page);
+  await expect(n).toContainText('帮 Lumi 变好？');
+  await expect(n).toContainText('准／不准');
+  await expect(n).toContainText('不记你写的内容、密钥和姓名');
+  await expect(n).toContainText('PostHog（欧盟）');
+  await expect(n).not.toContainText('点「发送」');
+  expect((await n.innerText()).replace(/\s/g, '').length).toBeLessThanOrEqual(75);
+  await page.evaluate(() => { state.lang = 'en'; render(); });
+  await expect(n).toContainText('Received by PostHog (EU)');
+  await expect(n).toContainText('Fair/Off vote');
+  expect((await n.innerText()).split(/\s+/).length).toBeLessThanOrEqual(45);
+  await page.evaluate(() => { go('settings'); });
   const sec = page.locator('section.usage-note');
+  await expect(sec).toContainText('Usage data:');
+  await expect(sec).not.toContainText('Only if you press Send');
+  await sec.locator('[data-action="usageMore"]').click();
   await expect(sec).toContainText('Only if you press Send is your note sent');
   await expect(sec).toContainText('the answers you filled in only if you tick the box');
   await expect(sec).toContainText('Choosing Fair or Off under the score sends that choice and the score band');
-  await expect(sec).not.toContainText('never records what you write');
+  await sec.locator('[data-action="usageMore"]').click();
+  await expect(sec).not.toContainText('Only if you press Send');
+});
+
+test('the feedback box says on the spot what Send and the tick send (zh and en)', async ({ page }) => {
+  await open(page, { storage: { 'lumi-usage-consent-v1': 'yes', 'lumi-usage-id-v1': 'abc' } });
+  await reviewedScore(page);
+  await page.evaluate(() => render());
+  await settle(page);
+  await page.locator('[data-action="fbVote:down"]').click();
+  const fb = page.locator('.sc-fb');
+  await expect(fb).toContainText('点「发送」才会发出这句话，最多 280 字');
+  await expect(fb).toContainText('同时附上我填的回答（最多 4000 字）');
+  await expect(fb).toContainText('不勾就不发。请别写别人的姓名或联系方式');
+  await page.evaluate(() => { state.lang = 'en'; render(); });
+  await expect(fb).toContainText('Sent only when you press Send. Up to 280 characters.');
+  await expect(fb).toContainText('Also attach the answers I filled in (up to 4000 characters)');
+  await expect(fb).toContainText('Not sent unless ticked.');
 });
 
 test('Allow and No thanks look the same, Details opens Settings, the card is paper not filled', async ({ page }) => {
@@ -233,8 +260,9 @@ test('Allow and No thanks look the same, Details opens Settings, the card is pap
   const [a, b] = await Promise.all([allow.boundingBox(), no.boundingBox()]);
   expect(Math.abs(a.height - b.height)).toBeLessThan(1);
   expect(await notice(page).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
-  await notice(page).locator('[data-action="settings"]').click();
+  await notice(page).locator('[data-action="usageDetails"]').click();
   await expect(page.locator('section.usage-note')).toBeVisible();
+  await expect(page.locator('#usageMore')).toContainText('PostHog');
 });
 
 test('the story is only the answers the person filled in, never text lifted from the notes', async ({ page }) => {
