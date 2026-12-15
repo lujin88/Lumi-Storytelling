@@ -21,4 +21,5 @@ With Claude connected, step 2 and step 4 also call Claude (task 15); without it 
 - Event handling is delegated: `data-action="name:arg"` on elements, one handler on `document`.
 - All UI text goes through `t(zh, en)`.
 - Keys live in `localStorage` only; they are excluded from downloads and project ZIPs.
+- Usage data (optional): off unless the page sets `window.LUMI_ANALYTICS_KEY`. With a key, nothing is sent before the visitor allows it (`lumi-usage-consent-v1`, id in `lumi-usage-id-v1`). Events go by `sendBeacon` to `eu.i.posthog.com`, limited to the fields in `USAGE_FIELDS`; the score card's optional note and the answers the visitor filled in leave only when they press Send (answers only with the tick). See README, Usage data.
 - Later CSS overrides earlier CSS; new rules are appended before `</style>`. Pending: consolidate into layers.
