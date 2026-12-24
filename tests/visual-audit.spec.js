@@ -22,6 +22,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     await page.clock.install({ time });
     const errors = await openApp(page);
     await page.click('#sidebar [data-page="story"]');
+    await page.click('[data-action="lessonAll"]');
     await page.click('[data-action="three:1"]');
     await page.keyboard.press('Escape');
     const current = page.locator('#content .foundation-item.current');
@@ -44,6 +45,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     const errors = await openApp(page);
     await page.click('[data-action="loadSample"]');
     await page.click('#sidebar [data-page="story"]');
+    await page.click('[data-action="lessonAll"]');
     await page.click('[data-action="three:1"]');
     await page.keyboard.press('Escape');
     const kept = await page.evaluate(() => {
@@ -126,6 +128,7 @@ for (const style of ['empty', 'guizang', 'zara']) {
       const errors = await openApp(page);
       await page.click('[data-action="firstRunSample"]');
       await page.click('#sidebar [data-page="build"]');
+      if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
       await page.selectOption('[data-style-pick]', style);
       await page.locator('#content .deck-thumb').nth(1).click();
       const zoom = page.locator('.modal .deck-zoom');

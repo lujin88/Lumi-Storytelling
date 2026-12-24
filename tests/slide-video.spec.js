@@ -16,6 +16,7 @@ async function openBuild(page) {
   await page.click('[data-action="loadSample"]');
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
   return errors;
 }
 
@@ -31,6 +32,7 @@ async function reloadToBuild(page) {
   await page.reload();
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
 }
 
 const rowVideo = (page, i) => page.locator(`#content .deck-row[data-deck="${i}"] .slide-video`);
@@ -84,8 +86,11 @@ test('a video on the user\'s own slides is kept while the sample is open', async
   const errors = await openApp(page);
   await page.fill('#guideText', 'A redesign of the onboarding flow for a banking app.');
   await page.press('#guideText', 'Enter');
+  await page.click('[data-action="purpose:interview"]');
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
+  if (await page.locator('[data-action="lessonSkip"]').count()) await page.click('[data-action="lessonSkip"]');
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
   await uploadOn(page, 1);
   const id = await page.evaluate(() => state.scenes[1].video);
   await page.click('#sidebar [data-page="dump"]');

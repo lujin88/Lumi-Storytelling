@@ -30,7 +30,9 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     await page.click('[data-action="loadSample"]');
     await page.evaluate(() => { state.slidesDrafted = null; slidesTried = null; });
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect(page.locator('.page-build')).toBeVisible();
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
 
     const scenes = await page.evaluate(() => getScenes().map((s, i) => ({
       job: s.job,
@@ -132,6 +134,7 @@ test.describe('with key: all three providers draft slides & script and guard num
     await page.click('[data-action="loadSample"]');
     await page.evaluate(() => { state.slidesDrafted = null; slidesTried = null; });
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect.poll(() => page.evaluate(() => state.slidesDrafted !== null)).toBe(true);
 
     expect(seen).toHaveLength(1);
@@ -163,6 +166,7 @@ test.describe('with key: all three providers draft slides & script and guard num
     await page.click('[data-action="loadSample"]');
     await page.evaluate(() => { state.slidesDrafted = null; slidesTried = null; });
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect.poll(() => openaiCalls).toBe(1);
     await expect(page.locator('#content .deck-title').first()).toHaveText(ex.modelOutput.slides[0].title);
 
@@ -183,6 +187,7 @@ test.describe('with key: all three providers draft slides & script and guard num
     });
     await page.click('#sidebar [data-page="story"]');
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect.poll(() => geminiCalls).toBe(1);
     await expect(page.locator('#content .deck-title').nth(4)).toHaveText('四周试点从三天缩到四小时');
   });
@@ -208,6 +213,7 @@ test.describe('with key: all three providers draft slides & script and guard num
       sc[0].userEdited = true;
     });
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect.poll(() => calls).toBe(1);
     await expect.poll(() => page.evaluate(() => getScenes()[1].zh)).toBe(ex.modelOutput.slides[1].title);
 
@@ -219,6 +225,7 @@ test.describe('with key: all three providers draft slides & script and guard num
     await title1.evaluate((el) => { el.innerText = '手改的第 2 页标题'; el.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.click('#sidebar [data-page="story"]');
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     expect(calls).toBe(1);
     expect(await page.evaluate(() => [getScenes()[0].zh, getScenes()[1].zh])).toEqual(['我自己手改的第 1 页标题', '手改的第 2 页标题']);
 

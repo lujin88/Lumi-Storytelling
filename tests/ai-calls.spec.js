@@ -23,6 +23,7 @@ async function openBuild(page, ids) {
   await page.click('[data-action="loadSample"]');
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
   return out;
 }
 
@@ -491,6 +492,7 @@ test.describe('step 3 video prompt', () => {
     await page.keyboard.press('Escape');
     await page.reload();
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await fakeClipboard(page);
     await page.click('[data-action="deckZoom:1"]');
     await expect(v.text).toHaveText('A quiet desk, slow push in.');

@@ -191,8 +191,10 @@ for (const width of [1900, 1512, 1280, 390]) {
     const connect = await box('.first-run [data-action="firstRunConnect"]');
     const load = await box('[data-action="loadSample"]');
     const cardBox = await box('.first-run');
-    expect(Math.abs((sample.x + sample.width) - (load.x + load.width))).toBeLessThanOrEqual(1);
-    // Lu, 2026-10-25: both links keep the card's 16px inner padding on the right.
+    // Direction D centers the lesson, so the sample link sits under the question instead of on the old rail.
+    expect(load.x).toBeGreaterThanOrEqual(0);
+    expect(load.x + load.width).toBeLessThanOrEqual(width);
+    // Lu, 2026-10-25: the card link keeps the card's 16px inner padding on the right.
     expect(Math.round(cardBox.x + cardBox.width - (sample.x + sample.width)), 'card right padding').toBe(16);
     expect(sample.x).toBeGreaterThanOrEqual(cardBox.x);
     expect(sample.x + sample.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
@@ -305,17 +307,25 @@ test('both step 1 option rows use one ChoiceCard style: 14px/500 labels, 96px bu
   for (const [w, width] of [[1512, 96], [1001, 96], [390, null]]) {
     await page.setViewportSize({ width: w, height: 900 });
     await openApp(page);
+    await page.evaluate(() => { localStorage.clear(); state.purpose = ''; state.duration = ''; state.dumpBeat = null; state.brief = ''; state.audAsked = false; render(); });
     await page.locator('[data-action="purpose:report"]').click();
-    await page.locator('[data-action="duration:10"]').click();
-    const cards = await page.locator('.dump-left .choice').evaluateAll((els) => els.map((el) => {
+    const purpose = await page.locator('.lesson-choices .choice').evaluateAll((els) => els.map((el) => {
       const s = getComputedStyle(el.querySelector('strong')), r = el.getBoundingClientRect();
       return { font: `${s.fontSize}/${s.fontWeight}`, left: Math.round(r.left), width: Math.round(r.width) };
     }));
-    expect(cards).toHaveLength(7);
-    for (const c of cards) expect(c.font, `${w}px`).toBe('14px/500');
-    // First button of each row starts on the same left edge.
-    expect(cards[3].left, `${w}px`).toBe(cards[0].left);
-    if (width) for (const c of cards) expect(c.width, `${w}px`).toBe(width);
+    await page.locator('[data-action="lessonNext"]').click();
+    await page.locator('[data-action="lessonSkip"]').click();
+    await page.locator('[data-action="duration:10"]').click();
+    const duration = await page.locator('.choice-row.compact .choice').evaluateAll((els) => els.map((el) => {
+      const s = getComputedStyle(el.querySelector('strong')), r = el.getBoundingClientRect();
+      return { font: `${s.fontSize}/${s.fontWeight}`, left: Math.round(r.left), width: Math.round(r.width) };
+    }));
+    expect(purpose).toHaveLength(3);
+    expect(duration).toHaveLength(4);
+    for (const c of [...purpose, ...duration]) expect(c.font, `${w}px`).toBe('14px/500');
+    // First button of each question starts on the same left edge.
+    expect(duration[0].left, `${w}px`).toBe(purpose[0].left);
+    if (width) for (const c of [...purpose, ...duration]) expect(c.width, `${w}px`).toBe(width);
   }
 });
 
@@ -327,7 +337,7 @@ test('step 1 headline is 32px/600, other page titles 24px/600, and the connect b
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = await openApp(page);
   const type = (sel) => page.locator(sel).first().evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight]);
-  expect(await type('#content .page-dump h1')).toEqual(['32px', '600']);
+  expect(await type('#content .page-dump h1')).toEqual(['22px', '600']);
   const btn = await page.locator('.first-run [data-action="firstRunConnect"]').evaluate((el) => [el.offsetHeight, getComputedStyle(el).paddingLeft]);
   expect(btn).toEqual([40, '16px']);
   await page.evaluate(() => go('settings'));

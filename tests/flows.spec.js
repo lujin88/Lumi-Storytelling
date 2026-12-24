@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne, storyScore } = require('./helpers');
+const { openApp, fillStepOne, showAll, storyScore } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -16,10 +16,10 @@ test('loads with five steps and no page errors', async ({ page }) => {
 
 test('language toggle switches the UI to English', async ({ page }) => {
   await openApp(page);
-  await expect(page.locator('#content h1')).toContainText('把你的项目');
+  await expect(page.locator('#content h1')).toContainText('这次用在哪');
   await page.locator('#sidebar [data-action="lang:en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#content h1')).not.toContainText('把你的项目');
+  await expect(page.locator('#content h1')).not.toContainText('这次用在哪');
 });
 
 test('step 1 needs notes and a purpose before Next', async ({ page }) => {
@@ -38,6 +38,7 @@ test('notes survive a reload', async ({ page }) => {
   await fillStepOne(page, NOTES);
   await page.reload();
   await page.click('#sidebar [data-page="story"]');
+  await showAll(page);
   await expect(page.locator('ol.foundation').first()).toContainText('产品经理反对');
 });
 
@@ -47,6 +48,7 @@ test('answering a story question raises the score', async ({ page }) => {
   await page.click('#footer [data-action="next"]');
   const before = await storyScore(page);
   // Question 02 (reframe) is empty in NOTES; an "以为…其实…" answer fills the turning point.
+  await showAll(page);
   await page.click('[data-action="focus:reframe"]');
   await page.fill('#guideText', '大家以为是效率问题，其实是团队不信任自动生成的结论。');
   await page.press('#guideText', 'Enter');
@@ -100,6 +102,7 @@ test('follow-up rows use the same row format as the story questions', async ({ p
     ];
     state.focus = null; state.editing = null; render();
   });
+  await showAll(page);
   const fuRow = page.locator('ol.fu-list > li').first();
   await expect(fuRow).toBeVisible();
   await expect(fuRow.locator('.f-num')).toHaveText('01');
@@ -135,10 +138,12 @@ async function storyWithFollowups(page) {
     state.three = ['', '', ''];
     state.focus = null; state.editing = null; render();
   });
+  await showAll(page);
 }
 
 test('clicking any row opens the editor in that row, in all three groups', async ({ page }) => {
   await storyWithFollowups(page);
+  await showAll(page);
   // Empty and answered rows alike: story question, follow-up, "three things".
   for (const action of ['focus:reframe', 'focus:stake', 'fuFocus:0', 'fuFocus:1', 'three:0', 'three:2']) {
     const row = page.locator(`[data-action="${action}"]`);
@@ -159,6 +164,7 @@ test('switching from one row editor to another keeps the new editor open and its
     state.found.stake = { text: '推迟了一个季度。' };
     render();
   });
+  await showAll(page);
   await page.click('[data-action="focus:reframe"]');
   await expect(page.locator('[data-action="focus:reframe"] .inline-edit')).toBeFocused();
   await page.keyboard.type('改');
@@ -174,6 +180,7 @@ test('switching from one row editor to another keeps the new editor open and its
 
 test('text typed in a row and then in the composer lands in that same row, in all three groups', async ({ page }) => {
   await storyWithFollowups(page);
+  await showAll(page);
   const cases = [
     ['fuFocus:0', () => state.followups[0].text, () => [state.followups[1].text, state.followups[2].text]],
     ['three:1', () => state.three[1], () => [state.three[0], state.three[2]]],
@@ -273,6 +280,7 @@ test('an answered row moved to the composer is not copied when the selection cha
 test('a step 4 answer edited in its row and continued in the composer is written once', async ({ page }) => {
   await storyWithFollowups(page);
   await page.evaluate(() => { state.defend = { 0: 'ANS' }; go('defend'); });
+  await showAll(page);
   await page.evaluate(() => { document.querySelector('details.q-card[data-def="0"]').open = true; });
   await page.click('[data-action="defEdit:0"]');
   await page.keyboard.type(' more');
@@ -388,6 +396,7 @@ test('Enter that confirms an input method does not add the custom audience yet',
   await openApp(page);
   await page.click('[data-action="loadSample"]');
   await page.click('#sidebar [data-page="dump"]');
+  await page.evaluate(() => { state.dumpBeat = 'audience'; render(); });
   const field = page.locator('#audNew');
   await field.fill('设计总监');
   const before = await page.evaluate(() => JSON.stringify(audCustom()));

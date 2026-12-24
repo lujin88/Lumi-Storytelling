@@ -82,6 +82,12 @@ async function fillStepOne(page, notes) {
   await page.click('[data-action="purpose:interview"]');
 }
 
+/** Open the full list behind the one-question lesson, when a test still checks every row. */
+async function showAll(page) {
+  const all = page.locator('#content [data-action="lessonAll"]');
+  if (await all.count()) await all.click();
+}
+
 /** Current story score or completeness as a number, read from the score card ("8/10" or "6/6"). */
 async function storyScore(page) {
   const text = await page.locator('.sc-head').innerText();
@@ -134,4 +140,4 @@ function fulfillClaude(route, output) {
   return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: claudeSSE(JSON.stringify(output)) });
 }
 
-module.exports = { APP_URL, HTTP_APP_URL, KEYS, CLAUDE, openApp, openWithKeys, fillStepOne, storyScore, claudeSSE, fulfillClaude };
+module.exports = { APP_URL, HTTP_APP_URL, KEYS, CLAUDE, openApp, openWithKeys, fillStepOne, showAll, storyScore, claudeSSE, fulfillClaude };

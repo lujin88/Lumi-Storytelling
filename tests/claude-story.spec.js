@@ -42,7 +42,8 @@ test.describe('step 2 drafts', () => {
     const r = await rows(page);
     for (const [id, text] of Object.entries(ex.expect.drafted)) expect(r[id]).toEqual({ text, src: 'brief' });
     for (const id of ex.expect.missing) expect(r[id]).toEqual({ text: '', src: 'missing' });
-    await expect(page.locator('.foundation-item').first().locator('.f-status')).toHaveText('初稿');
+    await page.click('[data-action="lessonAll"]');
+    await expect(page.locator('.foundation-item .f-status.brief').first()).toHaveText('初稿');
     expect(seen).toHaveLength(1);
     const { body, headers, input } = seen[0];
     expect(headers['x-api-key']).toBe(KEYS.claude);
@@ -338,6 +339,7 @@ test.describe('step 4 drafts', () => {
     // Questions Claude didn't answer stay empty: the step 2 answer is not a reply to the follow-up (research #25525).
     expect(await page.evaluate(() => (state.defend[1] || '').trim())).toBe('');
     expect(await page.evaluate(() => [0, 4].map((i) => state.defIsDraft[i]))).toEqual([true, true]);
+    await page.evaluate(() => { state.defendOpen = 4; render(); });
     await expect(page.locator('.q-card[data-def="4"] .def-ans')).toContainText('效率提升了 [待补]%');
     expect(seen).toHaveLength(1);
     const { body, input } = seen[0];
@@ -537,10 +539,11 @@ test.describe('busy line and cancel', () => {
     await markComposer(page);
     await fulfillClaude(pending, ex.modelOutput);
     await expect.poll(() => page.evaluate(() => state.defend[4])).toBe(ex.expect.answers['4']);
-    await expect(page.locator('.q-card[data-def="4"] .def-ans')).toContainText('效率提升了 [待补]%');
     await composerKept(page);
     await page.keyboard.type('，接着写');
     await expect(page.locator('#guideText')).toHaveValue('先回答第一问，接着写');
+    await page.evaluate(() => { state.defendOpen = 4; render(); });
+    await expect(page.locator('.q-card[data-def="4"] .def-ans')).toContainText('效率提升了 [待补]%');
     expect(errors).toEqual([]);
   });
 
@@ -575,7 +578,7 @@ test.describe('busy line and cancel', () => {
     await answer(REVIEWED);
     await expect.poll(() => page.evaluate(() => state.storyReviewPass)).toBe(true);
     // The follow-up is on the page; the composer was left alone and still answers the open row.
-    await expect(page.locator('#content .fu-head')).toBeVisible();
+    await expect(page.locator('#content .lesson-progress')).toContainText(/追问|故事问题/);
     expect(await page.evaluate(() => state.focus)).toBe('challenge');
     await composerKept(page);
     await page.keyboard.type('继续');
@@ -597,7 +600,7 @@ test.describe('busy line and cancel', () => {
     await markComposer(page);
     await answer(REVIEWED);
     await expect.poll(() => page.evaluate(() => state.storyReviewPass)).toBe(true);
-    await expect(page.locator('#content .fu-head')).toBeVisible();
+    expect(await page.evaluate(() => (state.followups || []).length)).toBeGreaterThan(0);
     expect(await page.evaluate(() => state.focus)).toBe(null);
     await composerKept(page);
     await page.keyboard.type('继续');
