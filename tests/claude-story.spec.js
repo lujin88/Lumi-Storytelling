@@ -204,7 +204,7 @@ test.describe('step 2 review and score', () => {
     await page.evaluate(() => { state.lang = 'en'; render(); });
     expect(await label()).toBe('Completeness');
     // A row left empty: Next asks first; after "continue with gaps" Claude reviews, and that row still says missing.
-    await page.evaluate(() => { state.lang = 'zh'; state.found.challenge.text = ''; state.storyReviewPass = false; render(); });
+    await page.evaluate(() => { state.lang = 'zh'; state.found.challenge.text = ''; state.storyReviewPass = false; state.threeFocus = null; state.focus = 'challenge'; render(); });
     await page.click('#footer [data-action="next"]');
     await expect(page.locator('#modal h2')).toHaveText('还有 1 项没回答');
     await page.click('#modal [data-action="continueGaps"]');
