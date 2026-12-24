@@ -45,6 +45,9 @@ With `prefers-reduced-motion: reduce`, disable `face-idle` and `face-react`. The
 
 The component preview is the geometry reference. It includes the `low`, `good` and `top` faces at rest, plus the worst idle and score-rise extremes. Visual QA checks those five reference poses before approving implementation; the live animation must stay inside the same envelope.
 
+## Feedback row (only when usage data is on)
+Outside the card, directly below it (its own bordered `paper` box, wrapped with the card in `.score-wrap`; no buttons inside the card), an opened Claude-reviewed score can show "Is this score fair?" with two choice buttons. A chosen vote uses `action-bg` + 1px `action-line`, not bold. After a vote a note box (max 280 characters) and an unticked box for the answers the person filled in appear; only Send sends them. Without a `LUMI_ANALYTICS_KEY` the row does not exist.
+
 ## Don't
 - Don't fill the card with `sunken` or `soft`: it must read as part of the page, set apart by the outline.
 - Don't add a primary or secondary button inside it.
