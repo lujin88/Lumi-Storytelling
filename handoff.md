@@ -2,34 +2,35 @@
 
 Project manager writes this. Current state only, one page max. Lu's decisions go in `decisions.md`.
 
-State as of 2026-10-28 11:30 UTC, main `ef9e56c`. All work goes through PRs; PRs need the `verify` check (#74). Lu tests only at `http://127.0.0.1:4317`.
+State as of 2026-12-24, main `8685e4b` (#112, merged 2026-12-15). Nothing is live: the app runs only on `http://127.0.0.1:4317`, there has been no deploy, and Lu tests only at that address. All work goes through PRs, and every PR needs the `verify` check (#74). The project was idle from 2026-12-15 to 2026-12-24. This page was last updated on 2026-10-28.
 
 ## 现在在做什么
-- QA: merge #73 (step 5 export copy, QA and visual passed on `7eb7fb6`) once `verify` runs; #72 follows it.
-- Developer, in order: #29 (Claude drafting) merges main again (conflicts after the Lumi stack merged), then QA re-review and visual re-check of step 2 focus, then QA merges. Then #72: 390px wide modal padding to `s-4` (visual review 2026-10-28 08:24 on `2a5bdf2`), visual re-check, merge.
-- Developer, after that, each a new PR from main: 390px toast covers the input (light and dark screenshots, visual re-check) → cheer "play once, pause, replay" for WebM only, pause from `motion-delay-cheer-replay`, `lumi-animation.spec.js:97-104` updated, WebP keeps looping until #58 → fix the `lumi-animation.spec.js:181` timing flake (10 reruns under load) plus a test for "one current row after review with a Claude key".
-- Developer, later: "停用" copy in code (`gone.check` / `gone.model` / `gone.only-model`, per `docs/product-specs/copy/provider-errors.md`); #72 follow-ups after #72 merges (clear the step 5 export error when a video is removed or replaced; test for the RangeError → too-large branch).
-- Motion designer: #58 needs the frame-0 still for cheer and the WebP duration in the manifest (WebP loop count 1 is done in `dbcd3fe`). Merge order: cheer PR → #58.
-- Visual designer: dark mode A / B is up (#75). After Lu picks, step 2 "full-body Lumi vs current" draft on current main, then dark contrast fixes in the chosen direction.
+- Row 15 (#111): Lumi has a fixed place on every step, and her speech bubble is the page title. main was merged in on 2026-12-24 (`2a54ff3`, keeps #112's analytics and feedback). verify passes with 306/306 tests. It waits for Lu to merge because it rewrites `bar.md` mechanism 2.
+- Lumi redesign intent (Lu, decisions 2026-12-24): Lumi should be the guide at the centre of every step, as the character is in Duolingo, not patches in scattered spots. Whether #111 delivers this is under review. Options go to Lu separately, and no new redesign has started.
+- Nobody else is working. Dark mode D, the analytics legal items and the full-site sign-off have no owner (see 下一步).
 
 ## 等 Lu 决定的事
-1. #75 dark mode: pick A ("夜间纸张", designer's pick) or B ("蓝图工作台"). Blocks the step 2 draft and the dark contrast fixes.
-2. Team instructions in Buzz Desktop are out of date (Jimeng `server/`, clip status). PM proposed the new text on 2026-10-28; waits for Lu's OK.
-3. Step 2 full-body Lumi: pass or change, once the draft is up. Head tilt, thinking and jump clips wait for it.
-4. `bar.md` v2 (`research/bar-md-v2` `d2fce3a`, local only; #50 holds v1). The full-site acceptance needs it.
-5. Native-speaker review: 18 lines plus #73's 5 lines in `docs/product-specs/copy/native-review-2026-10-27.md`.
-6. Close #64 (superseded by the 2026-10-27 "no video provider" decision) and #35 (replaced by #57, #45 and the new step 2 draft); PM to confirm the rest of #35 is covered before asking.
+1. Merge #111, including its `bar.md` mechanism 2 change.
+2. Analytics (row 6): whether to add a PostHog key at all. If yes, legal's conditions come first (legal review of #109, 2026-12-11):
+   - a privacy page, linked from the consent notice's "Details" link. The text exists only in #110, and the app does not have the page yet.
+   - IP dropping switched on in the PostHog project (the option name is still to be confirmed).
+   - a DPA with PostHog Inc. (SCC or DPF). Legal suggests asking a lawyer.
+   - The fourth condition, the "don't write other people's names or contacts" hint on the feedback tick, is done in #112.
+3. #110 (consent, Settings and privacy-page copy): needs a cross-review and a native-speaker review before it merges.
+4. Native-speaker review: 18 lines plus #73's 5 lines in `docs/product-specs/copy/native-review-2026-10-27.md`. Still open since 2026-10-28.
+5. Team instructions in Buzz Desktop are out of date (Jimeng `server/`, clip status). PM proposed new text on 2026-10-28, and it still waits for Lu's OK.
+6. #80 (full-body Lumi on step 2, design only): kept open. #111 does not replace it. #111 uses a 72px avatar on every step, while #80 proposes a 320×360 full-body stage on step 2. It belongs with the Lumi redesign options.
 
 ## 最近完成的
-- 2026-10-28 merged: Lumi stack #38 #39 #41 #44 #45 #61 (main `ef9e56c`; QA and visual passed on each head).
-- 2026-10-28 merged: #60 (V01–V06 visual fixes), #70 (video prompt design), #74 (`verify` check on every PR).
-- 2026-10-28 merged: #46 #56 #57 #49 #54 #37 #51 #52 #62 #63.
-- 2026-10-27 merged: #67 (Jimeng removed; server serves static files only), #43, #69, #55, #68.
-- 2026-10-27 decided: no video provider; cheer plays once, pauses, replays.
+- 2026-12-24: closed the superseded PRs #109 (replaced by #112), #94 (row 5 merged as #86), #50 (`bar.md` v2 #79), #64 ("no video provider" decision) and #35 (replaced by #57, #45 and #80). No branches were deleted, and #28 stays open as an archive.
+- 2026-12-24: main merged into #111. Its conflict with #112 is resolved.
+- 2026-12-15 merged: #112, row 6 version B (opt-in usage data and a feedback box next to the score). Analytics stay off until a key is set.
+- 2026-11-23 to 12-07 merged: rows 7, 9–12, 14, 16–25 (see `docs/plans/rows.md`).
+- 2026-11-25 merged: #86, row 5 (the rule score became a completeness count; the quality score comes from the model only).
 
 ## 下一步
-- After #29 and #72: the site-wide fixes list (dark contrast, 390 overflow, zoom dialog font size, about 6 items), then a full-site visual acceptance against `bar.md`.
-- Release is asked only after that acceptance passes (decisions 2026-10-28).
-- #66 (help FAQ copy): review after #29 merges.
-- #28 stays open as an archive (decisions 2026-10-23).
-- Export size limit (2^29-24) was measured in Chrome 156 only; Safari and Firefox to confirm.
+- **Definition of done** (decisions 2026-10-25 and 2026-10-28): a full-site visual QA, covering the 5 steps, Settings and Help at 1512, 1905 and 390 in light and dark, then a fix batch, then one full-site sign-off against `bar.md`. **This has never been run.** Release is not asked about before it passes, and a deploy still needs Lu's separate OK. The `vercel.json` config is ready.
+- Dark mode D: Lu chose D on 2026-10-28 (decisions; #78 recorded it but never merged). The design handoff is #75. **It is not built**, because main has no D styles. Build D, then the dark contrast fixes, then visual QA in light and dark. This should happen before the full-site QA, or that QA is wasted on the old dark theme.
+- Row tracking: rows are assigned in the `#lumi-storytelling` Buzz threads by Lu's message ids (for example "Lu #31889"). The repo has no tracker of its own, so `docs/plans/rows.md` maps row numbers to PRs from the PR titles. Some row numbers were used twice (15, 16, 17 and 18), so read a row number together with its PR number.
+- Stale: `docs/plans/active/round-1-kickoff.md` (last entry 2026-10-22) and `QUALITY_SCORE.md` (2026-10-22; Accessibility "not audited"). Update or close them before the sign-off.
+- Export size limit (2^29-24) was measured in Chrome 156 only. Safari and Firefox are still to confirm.
