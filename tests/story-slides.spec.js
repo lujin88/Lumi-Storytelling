@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { KEYS, CLAUDE, openApp, openWithKeys, fulfillClaude } = require('./helpers');
+const { KEYS, CLAUDE, openApp, openWithKeys, fulfillClaude, clickSample } = require('./helpers');
 
 const ROOT = path.resolve(__dirname, '..');
 const prompt = (id) => fs.readFileSync(path.join(ROOT, 'prompts', id + '.md'), 'utf8').trim();
@@ -27,7 +27,7 @@ const GEMINI_GEN = 'https://generativelanguage.googleapis.com/v1beta/models/**';
 test.describe('without key: causal order, <=20-char titles, points, and neutral transitions', () => {
   test('sample project builds 6 slides in causal order, every slide has points, and every title is <=20 chars', async ({ page }) => {
     const errors = await openApp(page);
-    await page.click('[data-action="loadSample"]');
+    await clickSample(page);
     await page.evaluate(() => { state.slidesDrafted = null; slidesTried = null; });
     await page.click('#sidebar [data-page="build"]');
     if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
@@ -131,7 +131,7 @@ test.describe('with key: all three providers draft slides & script and guard num
       return fulfillClaude(route, ex.modelOutput);
     });
 
-    await page.click('[data-action="loadSample"]');
+    await clickSample(page);
     await page.evaluate(() => { state.slidesDrafted = null; slidesTried = null; });
     await page.click('#sidebar [data-page="build"]');
     if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
@@ -163,7 +163,7 @@ test.describe('with key: all three providers draft slides & script and guard num
       expect(body.messages[0].content).toBe(prompt('story-slides'));
       return route.fulfill({ json: { choices: [{ message: { content: JSON.stringify(ex.modelOutput) } }] } });
     });
-    await page.click('[data-action="loadSample"]');
+    await clickSample(page);
     await page.evaluate(() => { state.slidesDrafted = null; slidesTried = null; });
     await page.click('#sidebar [data-page="build"]');
     if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
@@ -204,7 +204,7 @@ test.describe('with key: all three providers draft slides & script and guard num
     });
 
     // Enter step 3 before AI runs (simulate user editing slide 0 while offline/before draft)
-    await page.click('[data-action="loadSample"]');
+    await clickSample(page);
     await page.evaluate(() => {
       state.slidesDrafted = null;
       slidesTried = null;

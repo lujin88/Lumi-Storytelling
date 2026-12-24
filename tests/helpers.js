@@ -75,11 +75,36 @@ async function openApp(page, { storage = {}, http = false } = {}) {
   return errors;
 }
 
-/** Step 1: put notes in through the composer and pick a purpose. */
+/** Step 1 shows the composer only on the notes question. Walk there first. */
+async function reachNotes(page) {
+  if (await page.locator('#guideText').count()) return;
+  const purpose = page.locator('[data-action="purpose:interview"]');
+  if (await purpose.count() && await purpose.getAttribute('aria-pressed') !== 'true') await purpose.click();
+  for (let i = 0; i < 8; i++) {
+    if (await page.locator('#guideText').count()) return;
+    const ten = page.locator('[data-action="duration:10"]');
+    if (await ten.count() && await ten.getAttribute('aria-pressed') !== 'true') await ten.click();
+    const next = page.locator('[data-action="lessonNext"]');
+    if (await next.count()) { await next.click(); continue; }
+    const skip = page.locator('[data-action="lessonSkip"]');
+    if (await skip.count()) { await skip.click(); continue; }
+    break;
+  }
+  await page.locator('#guideText').waitFor();
+}
+
+/** Click whichever sample control is on screen. The card link replaces the in-question link while the first-run banner shows. */
+async function clickSample(page) {
+  const banner = page.locator('[data-action="firstRunSample"]');
+  if (await banner.count()) await banner.click();
+  else await page.click('[data-action="loadSample"]');
+}
+
+/** Step 1: answer the setup questions, then put notes in through the composer. */
 async function fillStepOne(page, notes) {
+  await reachNotes(page);
   await page.fill('#guideText', notes);
   await page.press('#guideText', 'Enter');
-  await page.click('[data-action="purpose:interview"]');
 }
 
 /** Open the full list behind the one-question lesson, when a test still checks every row. */
@@ -140,4 +165,4 @@ function fulfillClaude(route, output) {
   return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: claudeSSE(JSON.stringify(output)) });
 }
 
-module.exports = { APP_URL, HTTP_APP_URL, KEYS, CLAUDE, openApp, openWithKeys, fillStepOne, showAll, storyScore, claudeSSE, fulfillClaude };
+module.exports = { APP_URL, HTTP_APP_URL, KEYS, CLAUDE, openApp, openWithKeys, fillStepOne, reachNotes, clickSample, showAll, storyScore, claudeSSE, fulfillClaude };

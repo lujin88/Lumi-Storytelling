@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { KEYS, CLAUDE, openWithKeys, fillStepOne, storyScore, fulfillClaude } = require('./helpers');
+const { KEYS, CLAUDE, openWithKeys, fillStepOne, storyScore, fulfillClaude, clickSample } = require('./helpers');
 
 const ROOT = path.resolve(__dirname, '..');
 const prompt = (id) => fs.readFileSync(path.join(ROOT, 'prompts', id + '.md'), 'utf8').trim();
@@ -26,7 +26,7 @@ const busyLine = (page) => page.locator('#footer #aiStatus');
 
 async function openSample(page, ids = ['claude']) {
   const out = await openWithKeys(page, ids);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   return out;
 }
 

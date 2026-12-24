@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp, clickSample } = require('./helpers');
 
 // Fixes from the 2026-10-27 visual audit (V02-V06). The page turns dark from
 // 19:00 to 07:00 local time (applyTheme), so tests set the clock.
@@ -43,7 +43,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
   for (const [via, review] of reviews) test(`${theme}: Lumi's review (${via}) leaves the follow-up as the only current row`, async ({ page }) => {
     await page.clock.install({ time });
     const errors = await openApp(page);
-    await page.click('[data-action="loadSample"]');
+    await clickSample(page);
     await page.click('#sidebar [data-page="story"]');
     await page.click('[data-action="lessonAll"]');
     await page.click('[data-action="three:1"]');

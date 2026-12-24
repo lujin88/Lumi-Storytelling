@@ -1,7 +1,7 @@
 // @ts-check
 // Mobile fixes from the round-1 visual audit (docs/research/LUMI_VISUAL_AUDIT_2026_10_22.md).
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne } = require('./helpers');
+const { openApp, fillStepOne, clickSample, reachNotes } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -37,6 +37,7 @@ for (const width of [320, 390]) {
   test(`step CTA is 48px tall at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await openApp(page);
+    await reachNotes(page);
     const height = await page.locator('#footer .outside-cta').first().evaluate((el) => el.getBoundingClientRect().height);
     expect(height).toBe(48);
   });
@@ -44,6 +45,7 @@ for (const width of [320, 390]) {
 
 test('desktop step CTA keeps the 40px control height', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   const height = await page.locator('#footer .outside-cta').first().evaluate((el) => el.getBoundingClientRect().height);
   expect(height).toBe(40);
 });
@@ -92,7 +94,7 @@ for (const width of [390, 700, 1440]) {
   test(`steps 1–4 reserve bottom padding for a multi-line composer at ${width}px, and Settings mic row stays 2-col below 900px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openApp(page);
-    await page.click('[data-action="loadSample"]');
+    await clickSample(page);
     for (const step of ['dump', 'story', 'build', 'defend']) {
       await page.evaluate((s) => { go(s); }, step);
       await page.fill('#guideText', '第一行\n第二行\n第三行\n第四行');

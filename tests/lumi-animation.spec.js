@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne } = require('./helpers');
+const { openApp, fillStepOne, clickSample, reachNotes } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -139,7 +139,7 @@ test('the download page plays the cheer clip once, holds frame 0 for 4 s, then p
   // motion-delay-cheer-replay (4000ms), then replays. Two full cycles at 4x speed.
   test.setTimeout(60_000);
   const errors = await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   const video = page.locator('video[data-lumi-video]');
   await expect(video).toHaveAttribute('src', 'assets/lumi/cheer.webm');
@@ -192,7 +192,7 @@ test('the cheer hold reads its token; coming back to the page waits a full hold 
   await openApp(page);
   // A shorter token proves the hold is read from --motion-delay-cheer-replay, not a fixed 4 s.
   await page.evaluate(() => document.documentElement.style.setProperty('--motion-delay-cheer-replay', '1000ms'));
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   const video = page.locator('video[data-lumi-video][src="assets/lumi/cheer.webm"]');
   await expect(video).toBeVisible();
@@ -390,6 +390,7 @@ test('leaving the download page clears the cheer hold timer', async ({ page }) =
 test('Lumi thinks while the user types, then goes back to waving on step 1', async ({ page }) => {
   await openApp(page);
   expect(await lumiState(page)).toBe('wave');
+  await reachNotes(page);
   await page.locator('#guideText').pressSequentially('我重新设计了');
   expect(await lumiState(page)).toBe('think');
   await expect.poll(() => lumiState(page), { timeout: 5000 }).toBe('wave');
@@ -408,6 +409,7 @@ const played = (a, b) => (b.t - a.t + a.d) % a.d;
 
 test('without a think clip, typing keeps the same wave playing', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   await page.evaluate(() => { LUMI_CLIPS.think = null; });
   const video = page.locator(WAVE);
   await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(1);
@@ -429,6 +431,7 @@ test('without a think clip, typing keeps the same wave playing', async ({ page }
 
 test('typing shows the think clip; the wave comes back where it stopped', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   const videos = page.locator('video[data-lumi-video]');
   const wave = await page.locator(WAVE).elementHandle();
   await expect.poll(() => wave.evaluate((v) => v.currentTime)).toBeGreaterThan(1);
@@ -461,6 +464,7 @@ test('typing shows the think clip; the wave comes back where it stopped', async 
 
 test('after a few rounds of typing, a re-render keeps the wave on the same frame', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   const videos = page.locator('video[data-lumi-video]');
   await expect.poll(() => videos.first().evaluate((v) => v.currentTime)).toBeGreaterThan(0.5);
   // Each round hides the wave behind the think clip; Chrome pauses it while it is hidden,
@@ -489,6 +493,7 @@ test('after a few rounds of typing, a re-render keeps the wave on the same frame
 
 test('a re-render on the same page keeps Lumi and does not fade the page in again', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   await expect(page.locator(WAVE)).toBeVisible();
   const before = await page.evaluate(() => {
     const img = document.querySelector('img.intro-lumi'), vs = [...document.querySelectorAll('video[data-lumi-video]')];
@@ -609,6 +614,7 @@ test('going back to the old clip while the new one has no frame cancels the swit
 
 test('after a cancelled switch, typing again shows the think clip once it has a frame', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   await expect(page.locator(WAVE)).toBeVisible();
   await holdFrames(page);
   await page.evaluate(() => lumiAnim.think());
@@ -678,7 +684,7 @@ test('Lumi jumps when the story score rises', async ({ page }) => {
 
 test('Lumi cheers on the download page', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   await expect.poll(() => page.evaluate(() => lumiAnim.state)).toBe('cheer');
   // It stays until the user leaves the page.
@@ -728,7 +734,7 @@ test('reduced motion keeps the still on the download page and loads no cheer cli
   const clipRequests = [];
   page.on('request', (r) => { if (/assets\/lumi\/cheer\.(webm|webp)/.test(r.url())) clipRequests.push(r.url()); });
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   expect(await page.evaluate(() => lumiAnim.state)).toBe('cheer');
   await page.waitForTimeout(500);
@@ -756,7 +762,7 @@ const visibleLumiWidths = (page) => page.$$eval('img[data-lumi]', (els) =>
 
 test('every step shows a loaded Lumi image, not its alt text', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   for (const step of ['dump', 'story', 'build', 'defend', 'publish']) {
     await page.click(`#sidebar [data-page="${step}"]`);
     await expect.poll(() => visibleLumiWidths(page), { message: step }).not.toContainEqual(0);
@@ -770,7 +776,7 @@ test('a clip whose files do not load falls back to the still, on step 1 and the 
   let failed = webpFailed('wave');
   await openApp(page);
   await failed;
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   for (const [step, clip] of [['dump', 'wave'], ['publish', 'cheer']]) {
     if (step === 'publish') failed = webpFailed(clip);
     await page.click(`#sidebar [data-page="${step}"]`);
@@ -1109,18 +1115,20 @@ test('step 5 aligns the preview card to the top of the file list and spans botto
     const list = await page.locator('.dl-card .pkg-list').boundingBox();
     const body = await page.locator('.dl-card .pub-body').boundingBox();
     const preview = await page.locator('.dl-card .dl-preview').boundingBox();
-    const openWork = await page.locator('.dl-card .open-work').boundingBox();
     const gh = await page.locator('.dl-card .gh-link').boundingBox();
     const card = await page.locator('.dl-card').boundingBox();
     const stage = await page.locator('.dl-stage').boundingBox();
     expect(Math.abs(preview.y - list.y), `${w}px preview top aligns with checklist top`).toBeLessThanOrEqual(1);
     expect(gh.width, `${w}px gh-link wider than left column`).toBeGreaterThan(body.width + 100);
     expect(Math.abs((gh.x + gh.width) - (preview.x + preview.width)), `${w}px gh-link right aligns with preview right`).toBeLessThanOrEqual(1);
-    expect(Math.abs(openWork.width - gh.width), `${w}px open-work matches full card inner width`).toBeLessThanOrEqual(1);
+    const inner = await page.locator('.dl-card').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    });
+    expect(Math.abs(gh.width - inner), `${w}px bottom copy spans the card`).toBeLessThanOrEqual(1);
     expect(stage.y + stage.height, `${w}px Lumi stage sits above the download card`).toBeLessThanOrEqual(card.y + 1);
     expect(Math.abs((stage.x + stage.width / 2) - (card.x + card.width / 2)), `${w}px Lumi centered over the card`).toBeLessThanOrEqual(8);
     const sizes = await page.evaluate(() => [
-      parseFloat(getComputedStyle(document.querySelector('.dl-card .open-work')).fontSize),
       parseFloat(getComputedStyle(document.querySelector('.dl-card .gh-link')).fontSize),
       parseFloat(getComputedStyle(document.querySelector('.dl-card .pkg-note')).fontSize),
     ]);

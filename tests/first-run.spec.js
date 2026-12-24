@@ -189,11 +189,9 @@ for (const width of [1900, 1512, 1280, 390]) {
     const box = (sel) => page.locator(sel).boundingBox();
     const sample = await box('.first-run [data-action="firstRunSample"]');
     const connect = await box('.first-run [data-action="firstRunConnect"]');
-    const load = await box('[data-action="loadSample"]');
     const cardBox = await box('.first-run');
-    // Direction D centers the lesson, so the sample link sits under the question instead of on the old rail.
-    expect(load.x).toBeGreaterThanOrEqual(0);
-    expect(load.x + load.width).toBeLessThanOrEqual(width);
+    // While the first-run banner is up, the question does not repeat the sample link.
+    await expect(page.locator('[data-action="loadSample"]')).toHaveCount(0);
     // Lu, 2026-10-25: the card link keeps the card's 16px inner padding on the right.
     expect(Math.round(cardBox.x + cardBox.width - (sample.x + sample.width)), 'card right padding').toBe(16);
     expect(sample.x).toBeGreaterThanOrEqual(cardBox.x);

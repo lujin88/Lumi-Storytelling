@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne, showAll, storyScore } = require('./helpers');
+const { openApp, fillStepOne, showAll, storyScore, clickSample } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -24,9 +24,9 @@ test('language toggle switches the UI to English', async ({ page }) => {
 
 test('step 1 needs notes and a purpose before Next', async ({ page }) => {
   await openApp(page);
-  const next = page.locator('#footer [data-action="next"]');
-  await expect(next).toBeDisabled();
+  await expect(page.locator('#footer [data-action="next"]')).toHaveCount(0);
   await fillStepOne(page, NOTES);
+  const next = page.locator('#footer [data-action="next"]');
   await expect(next).toBeEnabled();
   await next.click();
   await expect(page.locator('#sidebar [data-page="story"]')).toHaveClass(/active/);
@@ -73,7 +73,7 @@ test('download excludes saved API keys and GitHub token', async ({ page }) => {
   });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('lumi-api-keys-v1'))).toContain(keyMarkers.gemini);
   expect(await page.evaluate(() => localStorage.getItem('lumi-github-token-v1'))).toBeNull();
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -342,7 +342,7 @@ const imeKeydown = (page, selector, key) => page.evaluate(([s, k]) => {
 
 test('Enter that confirms an input method does not send the composer', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="story"]');
   const before = await page.evaluate(() => JSON.stringify([state.found, state.answers]));
   await page.click('#guideText');
@@ -354,7 +354,7 @@ test('Enter that confirms an input method does not send the composer', async ({ 
 
 test('Enter or Esc that closes an input method keeps the row editor open with its text', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="story"]');
   const id = await page.evaluate(() => FOUNDATION.find((f) => foundationValue(f).text).id);
   const saved = await page.evaluate((k) => foundationValue(FOUNDATION.find((f) => f.id === k)).text, id);
@@ -371,7 +371,7 @@ test('Enter or Esc that closes an input method keeps the row editor open with it
 
 test('Enter or Esc that closes an input method stays in the slide field', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="build"]');
   const field = page.locator('#content [data-deck-field="title"]').first();
   await field.evaluate((el) => { el.contentEditable = 'true'; el.focus(); });
@@ -394,7 +394,7 @@ test('Esc that closes an input method keeps a draft moved into the composer', as
 
 test('Enter that confirms an input method does not add the custom audience yet', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="dump"]');
   await page.evaluate(() => { state.dumpBeat = 'audience'; render(); });
   const field = page.locator('#audNew');

@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { KEYS, CLAUDE, openApp, openWithKeys, claudeSSE, fulfillClaude } = require('./helpers');
+const { KEYS, CLAUDE, openApp, openWithKeys, claudeSSE, fulfillClaude, clickSample, reachNotes } = require('./helpers');
 
 const ROOT = path.resolve(__dirname, '..');
 const prompt = (id) => fs.readFileSync(path.join(ROOT, 'prompts', id + '.md'), 'utf8').trim();
@@ -20,7 +20,7 @@ const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/
 
 async function openBuild(page, ids) {
   const out = await openWithKeys(page, ids);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
   if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
@@ -355,6 +355,7 @@ function fakeMic(page, { speech }) {
 }
 
 async function startMic(page) {
+  await reachNotes(page);
   await page.click('#footer [data-action="mic"]');
   await page.click('#modal [data-action="startMic"]');
 }
