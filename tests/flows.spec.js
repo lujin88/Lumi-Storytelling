@@ -22,6 +22,17 @@ test('language toggle switches the UI to English', async ({ page }) => {
   await expect(page.locator('#content h1')).not.toContainText('这次用在哪');
 });
 
+test('Cmd or Ctrl Enter leaves the last step 2 screen for slides', async ({ page }) => {
+  await openApp(page);
+  await clickSample(page);
+  await page.locator('#sidebar [data-page="story"]').evaluate((el) => el.click());
+  await page.evaluate(() => { state.focus = null; state.threeFocus = 2; state.followups = []; render(); });
+  await expect(page.locator('#footer [data-action="next"]')).toHaveCount(0);
+  await expect(page.locator('[data-action="lessonNext"]')).toHaveText('下一步：页面和讲稿');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+  await expect(page.locator('#sidebar [data-page="build"]')).toHaveClass(/active/);
+});
+
 test('step 1 needs notes and a purpose before Next', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('#footer [data-action="next"]')).toHaveCount(0);
