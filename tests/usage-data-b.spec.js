@@ -192,7 +192,8 @@ test('the notice does not move the first screen and does not overflow, desktop a
         await page.waitForTimeout(100);
         const box = await n.boundingBox();
         const f = await page.locator('#footer').boundingBox();
-        expect(box.y + box.height, `${w}x${h} notice sits above the composer`).toBeLessThanOrEqual(f.y + 1);
+        if (f) expect(box.y + box.height, `${w}x${h} notice sits above the composer`).toBeLessThanOrEqual(f.y + 1);
+        else expect(box.y + box.height, `${w}x${h} notice stays in the viewport`).toBeLessThanOrEqual(h + 1);
         for (const b of await n.locator('button').all()) {
           const bb = await b.boundingBox();
           if (w <= 720) expect(bb.height, `${w} tap target`).toBeGreaterThanOrEqual(44);

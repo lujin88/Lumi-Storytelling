@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne, storyScore } = require('./helpers');
+const { openApp, fillStepOne, showAll, storyScore, clickSample } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -16,17 +16,28 @@ test('loads with five steps and no page errors', async ({ page }) => {
 
 test('language toggle switches the UI to English', async ({ page }) => {
   await openApp(page);
-  await expect(page.locator('#content h1')).toContainText('把你的项目');
+  await expect(page.locator('#content h1')).toContainText('这次用在哪');
   await page.locator('#sidebar [data-action="lang:en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#content h1')).not.toContainText('把你的项目');
+  await expect(page.locator('#content h1')).not.toContainText('这次用在哪');
+});
+
+test('Cmd or Ctrl Enter leaves the last step 2 screen for slides', async ({ page }) => {
+  await openApp(page);
+  await clickSample(page);
+  await page.locator('#sidebar [data-page="story"]').evaluate((el) => el.click());
+  await page.evaluate(() => { state.focus = null; state.threeFocus = 2; state.followups = []; render(); });
+  await expect(page.locator('#footer [data-action="next"]')).toHaveCount(0);
+  await expect(page.locator('[data-action="lessonNext"]')).toHaveText('下一步：页面和讲稿');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+  await expect(page.locator('#sidebar [data-page="build"]')).toHaveClass(/active/);
 });
 
 test('step 1 needs notes and a purpose before Next', async ({ page }) => {
   await openApp(page);
-  const next = page.locator('#footer [data-action="next"]');
-  await expect(next).toBeDisabled();
+  await expect(page.locator('#footer [data-action="next"]')).toHaveCount(0);
   await fillStepOne(page, NOTES);
+  const next = page.locator('#footer [data-action="next"]');
   await expect(next).toBeEnabled();
   await next.click();
   await expect(page.locator('#sidebar [data-page="story"]')).toHaveClass(/active/);
@@ -38,6 +49,7 @@ test('notes survive a reload', async ({ page }) => {
   await fillStepOne(page, NOTES);
   await page.reload();
   await page.click('#sidebar [data-page="story"]');
+  await showAll(page);
   await expect(page.locator('ol.foundation').first()).toContainText('产品经理反对');
 });
 
@@ -47,6 +59,7 @@ test('answering a story question raises the score', async ({ page }) => {
   await page.click('#footer [data-action="next"]');
   const before = await storyScore(page);
   // Question 02 (reframe) is empty in NOTES; an "以为…其实…" answer fills the turning point.
+  await showAll(page);
   await page.click('[data-action="focus:reframe"]');
   await page.fill('#guideText', '大家以为是效率问题，其实是团队不信任自动生成的结论。');
   await page.press('#guideText', 'Enter');
@@ -71,7 +84,7 @@ test('download excludes saved API keys and GitHub token', async ({ page }) => {
   });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('lumi-api-keys-v1'))).toContain(keyMarkers.gemini);
   expect(await page.evaluate(() => localStorage.getItem('lumi-github-token-v1'))).toBeNull();
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -100,6 +113,7 @@ test('follow-up rows use the same row format as the story questions', async ({ p
     ];
     state.focus = null; state.editing = null; render();
   });
+  await showAll(page);
   const fuRow = page.locator('ol.fu-list > li').first();
   await expect(fuRow).toBeVisible();
   await expect(fuRow.locator('.f-num')).toHaveText('01');
@@ -135,10 +149,12 @@ async function storyWithFollowups(page) {
     state.three = ['', '', ''];
     state.focus = null; state.editing = null; render();
   });
+  await showAll(page);
 }
 
 test('clicking any row opens the editor in that row, in all three groups', async ({ page }) => {
   await storyWithFollowups(page);
+  await showAll(page);
   // Empty and answered rows alike: story question, follow-up, "three things".
   for (const action of ['focus:reframe', 'focus:stake', 'fuFocus:0', 'fuFocus:1', 'three:0', 'three:2']) {
     const row = page.locator(`[data-action="${action}"]`);
@@ -159,6 +175,7 @@ test('switching from one row editor to another keeps the new editor open and its
     state.found.stake = { text: '推迟了一个季度。' };
     render();
   });
+  await showAll(page);
   await page.click('[data-action="focus:reframe"]');
   await expect(page.locator('[data-action="focus:reframe"] .inline-edit')).toBeFocused();
   await page.keyboard.type('改');
@@ -174,6 +191,7 @@ test('switching from one row editor to another keeps the new editor open and its
 
 test('text typed in a row and then in the composer lands in that same row, in all three groups', async ({ page }) => {
   await storyWithFollowups(page);
+  await showAll(page);
   const cases = [
     ['fuFocus:0', () => state.followups[0].text, () => [state.followups[1].text, state.followups[2].text]],
     ['three:1', () => state.three[1], () => [state.three[0], state.three[2]]],
@@ -273,6 +291,7 @@ test('an answered row moved to the composer is not copied when the selection cha
 test('a step 4 answer edited in its row and continued in the composer is written once', async ({ page }) => {
   await storyWithFollowups(page);
   await page.evaluate(() => { state.defend = { 0: 'ANS' }; go('defend'); });
+  await showAll(page);
   await page.evaluate(() => { document.querySelector('details.q-card[data-def="0"]').open = true; });
   await page.click('[data-action="defEdit:0"]');
   await page.keyboard.type(' more');
@@ -334,7 +353,7 @@ const imeKeydown = (page, selector, key) => page.evaluate(([s, k]) => {
 
 test('Enter that confirms an input method does not send the composer', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="story"]');
   const before = await page.evaluate(() => JSON.stringify([state.found, state.answers]));
   await page.click('#guideText');
@@ -346,7 +365,7 @@ test('Enter that confirms an input method does not send the composer', async ({ 
 
 test('Enter or Esc that closes an input method keeps the row editor open with its text', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="story"]');
   const id = await page.evaluate(() => FOUNDATION.find((f) => foundationValue(f).text).id);
   const saved = await page.evaluate((k) => foundationValue(FOUNDATION.find((f) => f.id === k)).text, id);
@@ -363,7 +382,7 @@ test('Enter or Esc that closes an input method keeps the row editor open with it
 
 test('Enter or Esc that closes an input method stays in the slide field', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="build"]');
   const field = page.locator('#content [data-deck-field="title"]').first();
   await field.evaluate((el) => { el.contentEditable = 'true'; el.focus(); });
@@ -386,8 +405,9 @@ test('Esc that closes an input method keeps a draft moved into the composer', as
 
 test('Enter that confirms an input method does not add the custom audience yet', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="dump"]');
+  await page.evaluate(() => { state.dumpBeat = 'audience'; render(); });
   const field = page.locator('#audNew');
   await field.fill('设计总监');
   const before = await page.evaluate(() => JSON.stringify(audCustom()));
