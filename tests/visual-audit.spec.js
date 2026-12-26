@@ -163,7 +163,7 @@ test('row 19: CSS and rendered pages use only even px font sizes and zero sidewa
     await page.setViewportSize({ width: w, height: 900 });
     const errors = await openApp(page);
     await page.evaluate(() => { if (!state.sample) loadSample(); });
-    for (const p of ['dump', 'story', 'build', 'defend', 'publish', 'settings', 'support']) {
+    for (const p of ['dump', 'story', 'build', 'defend', 'publish', 'settings', 'support', 'privacy']) {
       await page.evaluate((step) => go(step), p);
       const { overflow, odd } = await page.evaluate(() => {
         const oddEls = [];

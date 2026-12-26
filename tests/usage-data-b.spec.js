@@ -232,12 +232,10 @@ test('the short notice names what is recorded, the vote and PostHog EU; the long
   await expect(sec).toContainText('Usage data:');
   await expect(sec).toContainText(/Usage data: (On|Off)\./);
   await expect(sec).not.toContainText('Only if you press Send');
-  await sec.locator('[data-action="usageMore"]').click();
-  await expect(sec).toContainText('Only if you press Send is your note sent');
-  await expect(sec).toContainText('the answers you filled in only if you tick the box');
-  await expect(sec).toContainText('Choosing Fair or Off under the score sends that choice and the score band');
-  await sec.locator('[data-action="usageMore"]').click();
-  await expect(sec).not.toContainText('Only if you press Send');
+  await sec.locator('[data-page="privacy"]').click();
+  await expect(page.locator('#content h1')).toContainText('How Lumi uses usage data');
+  await expect(page.locator('.privacy-page')).toContainText('press “Send”');
+  await expect(page.locator('.privacy-page')).toContainText('Also attach the answers I filled in');
 });
 
 test('the feedback box says on the spot what Send and the tick send (zh and en)', async ({ page }) => {
@@ -256,7 +254,7 @@ test('the feedback box says on the spot what Send and the tick send (zh and en)'
   await expect(fb).toContainText('Not sent unless ticked.');
 });
 
-test('Allow and No thanks look the same, Details opens Settings, the card is paper not filled', async ({ page }) => {
+test('Allow and No thanks look the same, Details opens the privacy page, the card is paper not filled', async ({ page }) => {
   await open(page);
   const allow = notice(page).locator('[data-action="usageConsent:yes"]');
   const no = notice(page).locator('[data-action="usageConsent:no"]');
@@ -265,8 +263,32 @@ test('Allow and No thanks look the same, Details opens Settings, the card is pap
   expect(Math.abs(a.height - b.height)).toBeLessThan(1);
   expect(await notice(page).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
   await notice(page).locator('[data-action="usageDetails"]').click();
-  await expect(page.locator('section.usage-note')).toBeVisible();
-  await expect(page.locator('#usageMore')).toContainText('PostHog');
+  await expect(page.locator('.privacy-page')).toBeVisible();
+  await expect(page.locator('#content h1')).toContainText('Lumi 使用数据说明');
+  await expect(page.locator('.privacy-page')).toContainText('PostHog');
+  await expect(page.locator('.usage-tbd').first()).toContainText('待确认');
+});
+
+test('the privacy page follows the language switch and keeps 待确认 placeholders (zh and en)', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => go('privacy'));
+  const article = page.locator('.privacy-page');
+  await expect(page.locator('#content h1')).toHaveText('Lumi 使用数据说明');
+  await expect(article).toContainText('只有你点了「允许」才会记录');
+  await expect(article).toContainText('收集者：');
+  await expect(article).toContainText('保存时间：');
+  await expect(article).toContainText('联系邮箱：');
+  await expect(article.locator('.usage-tbd')).toHaveCount(4);
+  await expect(article).not.toContainText('已签 DPA');
+  await expect(article).not.toContainText('符合 GDPR');
+  await page.evaluate(() => { state.lang = 'en'; render(); });
+  await expect(page.locator('#content h1')).toHaveText('How Lumi uses usage data');
+  await expect(article).toContainText('Nothing is recorded unless you choose “Allow”');
+  await expect(article).toContainText('Collected by:');
+  await expect(article).toContainText('Kept for:');
+  await expect(article).toContainText('contact email:');
+  await expect(article.locator('.usage-tbd')).toHaveCount(4);
+  await expect(article.locator('.usage-tbd').first()).toHaveText('to be confirmed');
 });
 
 test('the story is only the answers the person filled in, never text lifted from the notes', async ({ page }) => {
