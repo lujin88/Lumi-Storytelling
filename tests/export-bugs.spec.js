@@ -120,6 +120,16 @@ test.describe('takeaways', () => {
     ['the measure the notes started with beats a later one', 'zh', '核对一条要 12 分钟。核对从 12 分钟降到 3 分钟。步骤从 8 个减到 5 个。', '核对从 12 分钟降到 3 分钟。', '我能拿到结果：核对从 12 分钟降到 3 分钟', '12 → 3 分钟'],
     ['a result that ends worse is not hidden', 'zh', '核对时间从 12 分钟降到 3 分钟。最后又从 3 分钟涨到 10 分钟。', '最后又从 3 分钟涨到 10 分钟。', '我能拿到结果：最后又从 3 分钟涨到 10 分钟', '3 → 10 分钟'],
     ['headcount alone is still a result', 'zh', '团队从 5 人增加到 8 人。', '团队从 5 人增加到 8 人。', '我能拿到结果：团队从 5 人增加到 8 人', '5 → 8 人'],
+    ['another measure starting at 80% does not replace the result', 'zh', '最终完成率从 40% 提升到 80%。后来留存率从 80% 降到 60%。', '最终完成率从 40% 提升到 80%。', '我能拿到结果：最终完成率从 40% 提升到 80%', '40% → 80%'],
+    ['another measure starting at 80% does not replace the result', 'en', 'After launch, completion rose from 40% to 80%. Retention fell from 80% to 60%.', 'After launch, completion rose from 40% to 80%.', 'I deliver: from 40% to 80%', '40% → 80%'],
+    ['another measure starting at 80% in the same sentence', 'zh', '完成率从 40% 提升到 80%，后来留存率从 80% 降到 60%。', '完成率从 40% 提升到 80%，后来留存率从 80% 降到 60%。', '我能拿到结果：完成率从 40% 提升到 80%', '40% → 80%'],
+    ['another measure starting at 80% in the same sentence', 'en', 'Completion rose from 40% to 80%, then retention fell from 80% to 60%.', 'Completion rose from 40% to 80%, then retention fell from 80% to 60%.', 'I deliver: from 40% to 80%', '40% → 80%'],
+    ['another measure starting at 81% does not replace the result', 'zh', '最终完成率从 40% 提升到 80%。后来留存率从 81% 降到 60%。', '最终完成率从 40% 提升到 80%。', '我能拿到结果：最终完成率从 40% 提升到 80%', '40% → 80%'],
+    ['another measure starting at 81% does not replace the result', 'en', 'After launch, completion rose from 40% to 80%. Retention fell from 81% to 60%.', 'After launch, completion rose from 40% to 80%.', 'I deliver: from 40% to 80%', '40% → 80%'],
+    ['another measure starting at 81% in the same sentence', 'zh', '完成率从 40% 提升到 80%，后来留存率从 81% 降到 60%。', '完成率从 40% 提升到 80%，后来留存率从 81% 降到 60%。', '我能拿到结果：完成率从 40% 提升到 80%', '40% → 80%'],
+    ['another measure starting at 81% in the same sentence', 'en', 'Completion rose from 40% to 80%, then retention fell from 81% to 60%.', 'Completion rose from 40% to 80%, then retention fell from 81% to 60%.', 'I deliver: from 40% to 80%', '40% → 80%'],
+    ['the same measure carries on', 'zh', '完成率从 40% 提升到 80%。后来完成率从 80% 降到 60%。', '后来完成率从 80% 降到 60%。', '我能拿到结果：后来完成率从 80% 降到 60%', '80% → 60%'],
+    ['the same measure carries on, left out', 'en', 'Completion rose from 40% to 80%, then fell from 80% to 60%.', 'Completion rose from 40% to 80%, then fell from 80% to 60%.', 'I deliver: from 80% to 60%', '80% → 60%'],
   ]) test(`several changes: ${name} (${lang}, ${stat})`, async ({ page }) => {
     await openApp(page);
     const got = await page.evaluate(([lang, notes]) => { state.lang = lang; state.brief = notes; state.found = {}; return [fromBrief(FOUNDATION.find((f) => f.id === 'outcome')), threeDraft()[2], statFrom(notes)]; }, [lang, notes]);
