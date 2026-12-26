@@ -1,7 +1,7 @@
 // @ts-check
 // Three bugs from the simulated end-to-end run (26 Dec 2026): result number, takeaways, readiness and the project file.
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp, reachNotes } = require('./helpers');
 
 const NOTES = [
   '访谈复盘会上，研究员说每次核对一条引语要翻找录音，平均花 12 分钟。',
@@ -26,6 +26,23 @@ test.describe('result slide number', () => {
     ['第一版改成两个步骤，耗时少了 20%', '', '20%'],
     ['访谈了 5 到 8 位研究员，效率提升 3 倍', '', '3 倍'],
     ['从 12 分钟降到 [待补]', '', ''],
+    ['5 人，耗时从12到3分钟', '', '12 → 3 分钟'],
+    ['5 名设计师把时间降到 3 分钟', '', '3 分钟'],
+    ['满意度评分从 3.2 提升到 4.6', '5 位研究员', '3.2 → 4.6'],
+    ['成本从 ¥1,200 降到 ¥300', '5 位研究员', '¥1,200 → ¥300'],
+    ['5 人，耗时从 [待补] 降到 3 分钟', '', ''],
+    ['从 12 分钟降到 [待补]，完成率提升了 20%', '', '20%'],
+    ['5 users cut cost from $120 to $30', '', '$120 → $30'],
+    ['5 teams took spend from $1.2M to $900k', '', '$1.2M → $900k'],
+    ['5 users saved $30 each', '', '$30'],
+    ['5 users reduced errors from 1,200 to 300', '', '1,200 → 300'],
+    ['5 users. Response time fell from 800 ms to 250 ms.', '', '800 → 250 ms'],
+    ['We went from 12 handoffs to 3 handoffs', '5 researchers', '12 → 3 handoffs'],
+    ['The success rate increased by 20 percentage points', '5 users', '20 percentage points'],
+    ['We cut time from 12 minutes to [Needed]', '5 researchers', ''],
+    ['5 researchers, time fell from 12 to [Needed] minutes', '', ''],
+    ['We cut time from 12.5 minutes to almost nothing', '', ''],
+    ['We ran it from 2023 to 2025', '5 researchers', '5'],
     ['Checking a quote went from 12 minutes to 3 minutes', '5 researchers\nTwo-week pilot', '12 → 3 minutes'],
     ['Quotes are quick to check', '5 researchers\nCut from 12 to 3 minutes', '12 → 3 minutes'],
     ['Three days became four hours', '5 researchers', 'Three days → four hours'],
@@ -79,6 +96,17 @@ test.describe('takeaways', () => {
     expect(out).toEqual([NOTES[4], '我能拿到结果：平均时间从 12 分钟降到 3 分钟']);
   });
 
+  test('without Claude, the result comes from any sentence: a pair, then a single change, then a keyword', async ({ page }) => {
+    await openApp(page);
+    const read = (lang, brief) => page.evaluate(([lang, brief]) => { state.lang = lang; state.brief = brief; return [foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text, threeDraft()[2]]; }, [lang, brief]);
+    expect(await read('zh', '原来用了 12 分钟。最后节省了 75%。')).toEqual(['最后节省了 75%。', '我能拿到结果：最后节省了 75%']);
+    expect(await read('en', 'We interviewed 5 researchers. Checking went from 12 minutes to 3 minutes.')).toEqual(['Checking went from 12 minutes to 3 minutes.', 'I deliver: from 12 minutes to 3 minutes']);
+    expect((await read('zh', '投诉从 10 次涨到 40 次。我改了流程。投诉从 40 次降到 5 次。'))[0]).toBe('投诉从 40 次降到 5 次。');
+    expect((await read('zh', '上线后客户反馈很好。'))[0]).toBe('上线后客户反馈很好。');
+    // The same order inside one answer.
+    expect(await page.evaluate(() => { state.found.outcome = { text: '原来用了 12 分钟。最后节省了 75%。' }; return threeDraft()[2]; })).toBe('我能拿到结果：最后节省了 75%');
+  });
+
   test('a drafted takeaway follows its answer; one the user wrote stays, also after a reload', async ({ page }) => {
     await openApp(page);
     const step = (outcome) => page.evaluate((outcome) => { state.found.outcome = { text: outcome }; ensureThreeDraft(); persist(); return [...state.three]; }, outcome);
@@ -114,7 +142,7 @@ test.describe('download readiness', () => {
   });
 
   for (const [lang, want] of Object.entries({
-    zh: { fu: ['还差 1 个追问。', '第 2 步还有 1 个追问没答。现在就能下载，补完再下载一次。', '1 个追问'], gap: ['还差 2 个待补的回答。', '第 4 步有 2 个回答写着 [待补]。现在就能下载，补完再下载一次。', '2 个回答待补'], both: '还差 1 个追问、2 个待补的回答。' },
+    zh: { fu: ['还有 1 个追问没答。', '第 2 步还有 1 个追问没答。现在就能下载，补完再下载一次。', '1 个追问'], gap: ['还有 2 个回答待补。', '第 4 步有 2 个回答标了 [待补]。现在就能下载，补完再下载一次。', '2 个回答待补'], both: '还有 1 个追问没答，2 个回答待补。' },
     en: { fu: ['Still to do: 1 follow-up.', 'Step 2 has 1 open follow-up. Download now, and again when you’re done.', '1 follow-up'], gap: ['Still to do: 2 answers with gaps.', 'Step 4 has 2 answers marked [Needed]. Download now, and again when you’re done.', '2 answers with gaps'], both: 'Still to do: 1 follow-up, 2 answers with gaps.' },
   })) {
     const gap = lang === 'zh' ? '[待补]' : '[Needed]';
@@ -143,10 +171,45 @@ test.describe('download readiness', () => {
     expect(await leave('秒表')).toEqual(['publish', 'Lumi 看过了，回答都站得住。']);
   });
 
+  test('no answers at all: no "answers hold" toast, and not ready', async ({ page }) => {
+    for (const purpose of ['interview', 'report']) {
+      await finished(page);
+      const got = await page.evaluate((purpose) => { state.purpose = purpose; state.defend = {}; state.defReviewPass = false; document.querySelector('#toast').textContent = ''; go('defend'); next(); return [state.page, document.querySelector('#toast').textContent, publishSignals().ready]; }, purpose);
+      expect(got, purpose).toEqual(['publish', '', purpose === 'report']);
+    }
+  });
+
+  test('empty story questions are not ready, even when every slide and step 4 answer is filled', async ({ page }) => {
+    await finished(page);
+    await page.evaluate(() => { state.found = {}; state.brief = ''; state.drafted = null; render(); });
+    await expect(h1(page)).toHaveText('还有 6 个故事问题没答。');
+    await expect(detail(page)).toHaveText('六个故事问题答了 0/6。现在就能下载，补完再下载一次。');
+    await expect(page.locator('.dl-ready')).toHaveText('6 个问题没答');
+    const toast = await page.evaluate(() => { state.gapsAccepted = true; state.storyReviewPass = false; state.three = ['a', 'b', 'c']; document.querySelector('#toast').textContent = ''; go('story'); next(); return document.querySelector('#toast').textContent; });
+    expect(toast).not.toContain('站得住');
+  });
+
+  test('the gap is named with the marker that is in the answer, whatever the UI language', async ({ page }) => {
+    await finished(page, 'en');
+    await page.evaluate(() => { state.defend[4] += '[待补]'; render(); });
+    await expect(detail(page)).toContainText('Step 4 has 1 answer marked [待补].');
+    await page.evaluate(() => { state.defend[5] += '[Needed]'; render(); });
+    await expect(detail(page)).toContainText('Step 4 has 2 answers marked [待补] / [Needed].');
+  });
+
+  test('at 390 the badge has its own row and the score keeps its width (en)', async ({ page }) => {
+    await finished(page, 'en');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => { state.followups = [{ parent: 'outcome', q: 'When?', text: '' }]; state.defend[4] += '[Needed]'; state.defend[5] += '[Needed]'; render(); });
+    const [score, badge, line] = await page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(); return [box('.dl-score > div').bottom, box('.dl-ready').top, box('.dl-score strong').height]; });
+    expect(badge).toBeGreaterThanOrEqual(score);
+    expect(line).toBeLessThan(30);
+  });
+
   test('a gap inside a step 2 answer counts too', async ({ page }) => {
     await finished(page);
     await page.evaluate(() => { state.found.wisdom.text += '[待补]'; render(); });
-    await expect(detail(page)).toContainText('第 2 步有 1 个回答写着 [待补]。');
+    await expect(detail(page)).toContainText('第 2 步有 1 个回答标了 [待补]。');
   });
 });
 
@@ -200,6 +263,57 @@ test.describe('skipping a step 2 follow-up', () => {
     expect(await page.evaluate(() => state.followups[1].text)).toBe('从打开录音开始。');
   });
 
+  for (const all of [true, false]) {
+    const view = all ? 'list' : 'one question';
+    test(`unsent composer text stays with its question: the only follow-up (${view})`, async ({ page }) => {
+      await story(page, { all, fu: [FU[0]] });
+      await page.fill('#guideText', '从打开录音开始。');
+      await page.click('[data-action="fuSkip:0"]');
+      expect(await page.evaluate(() => [state.draftFrom, state.drafts.story, document.querySelector('#guideText').value])).toEqual([null, '', '']);
+      await page.click('[data-action="fuUnskip:0"]');
+      expect(await page.evaluate(() => state.followups)).toEqual([{ ...FU[0], text: '从打开录音开始。' }]);
+    });
+
+    test(`unsent composer text does not move to the next question, also after leaving (${view})`, async ({ page }) => {
+      await story(page, { all });
+      await page.fill('#guideText', '从打开录音开始。');
+      await page.click('[data-action="fuSkip:0"]');
+      await expect(page.locator('#guideText')).toHaveValue('');
+      await page.evaluate(() => { go('publish'); go('story'); });
+      expect(await page.evaluate(() => state.followups)).toEqual([FU[1]]);
+      // Now a draft for the question that is left, then undo: each text stays with its own question.
+      await page.evaluate(() => { state.focus = 'fu0'; render(); });
+      await page.fill('#guideText', '研究员。');
+      await page.click('[data-action="fuUnskip:0"]');
+      await expect(page.locator('#guideText')).toHaveValue('');
+      await page.evaluate(() => { go('publish'); go('story'); });
+      expect(await page.evaluate(() => state.followups)).toEqual([{ ...FU[1], text: '研究员。' }, { ...FU[0], text: '从打开录音开始。' }]);
+    });
+  }
+
+  test('unsent text for another question, or for none, is not lost or moved by a skip', async ({ page }) => {
+    await story(page);
+    await page.evaluate(() => { state.focus = 'fu1'; render(); });
+    await page.fill('#guideText', '研究员。');
+    await page.click('[data-action="fuSkip:0"]');
+    expect(await page.evaluate(() => state.followups)).toEqual([{ ...FU[1], text: '研究员。' }]);
+    await page.evaluate((fu) => { state.followups = structuredClone(fu); state.skippedFollowups = []; state.focus = null; render(); }, FU);
+    await page.fill('#guideText', '还没想好放哪。');
+    await page.click('[data-action="fuSkip:0"]');
+    await expect(page.locator('#guideText')).toHaveValue('还没想好放哪。');
+    await page.evaluate(() => { go('publish'); go('story'); });
+    expect(await page.evaluate(() => state.followups)).toEqual([FU[1]]);
+  });
+
+  test('one question at a time with no row selected: the text belongs to the question on screen', async ({ page }) => {
+    await story(page, { all: false });
+    await page.evaluate(() => { state.three = ['a', 'b', 'c']; state.focus = null; render(); });
+    await expect(h1(page)).toHaveText(Q0);
+    await page.fill('#guideText', '从打开录音开始。');
+    await page.click('[data-action="fuSkip:0"]');
+    expect(await page.evaluate(() => [state.followups, state.skippedFollowups])).toEqual([[FU[1]], [{ ...FU[0], text: '从打开录音开始。' }]]);
+  });
+
   test('an answered follow-up has no skip, and a review does not ask a skipped one again', async ({ page }) => {
     await story(page, { fu: [{ ...FU[0], text: '从打开录音开始。' }, FU[1]] });
     await expect(page.locator('[data-action^="fuSkip:"]')).toHaveCount(1);
@@ -208,7 +322,7 @@ test.describe('skipping a step 2 follow-up', () => {
   });
 
   for (const [lang, want] of Object.entries({
-    zh: { ready: ['你的故事，准备好了。', '已跳过 1 个追问。可以下载了。'], open: ['还差 1 个追问。', '第 2 步还有 1 个追问没答。已跳过 1 个追问。现在就能下载，补完再下载一次。'], undone: '还差 2 个追问。', skip: '跳过这题' },
+    zh: { ready: ['你的故事，准备好了。', '已跳过 1 个追问。可以下载了。'], open: ['还有 1 个追问没答。', '第 2 步还有 1 个追问没答。已跳过 1 个追问。现在就能下载，补完再下载一次。'], undone: '还有 2 个追问没答。', skip: '跳过这题' },
     en: { ready: ['Your story is ready.', '1 follow-up skipped. Ready to download.'], open: ['Still to do: 1 follow-up.', 'Step 2 has 1 open follow-up. 1 follow-up skipped. Download now, and again when you’re done.'], undone: 'Still to do: 2 follow-ups.', skip: 'Skip this one' },
   })) test(`download page names it once and no longer counts it as missing (${lang})`, async ({ page }) => {
     await story(page, { lang });
@@ -259,6 +373,22 @@ test.describe('project file', () => {
     expect(await p2.evaluate(() => storyboardMarkdown())).toContain('仅陈述');
     expect(errors).toEqual([]);
     await other.close();
+  });
+
+  test('importing a project drops the unsent text and review passes of the last one', async ({ page }) => {
+    await finished(page);
+    await page.evaluate(() => { state.storyReviewPass = state.defReviewPass = true; go('defend'); });
+    await page.fill('#guideText', 'PREVIOUS PROJECT');
+    await page.evaluate(() => { go('story'); state.focus = 'stake'; render(); });
+    await page.fill('#guideText', 'PREVIOUS STORY');
+    await page.evaluate(() => go('dump'));
+    const json = await page.evaluate(() => JSON.stringify({ ...projectData(), brief: 'NEW', found: {}, defend: {} }));
+    await page.evaluate(() => { state.drafts.story = 'PREVIOUS STORY'; state.draftFrom = 'stake'; state.deckUndo = { i: 0, scene: {} }; });
+    await reachNotes(page);
+    await page.setInputFiles('#fileInput', { name: 'old.lumi.md', mimeType: 'text/markdown', buffer: Buffer.from('<!-- LUMI_PROJECT\n' + json + '\nLUMI_PROJECT -->') });
+    await page.click('[data-action="rework:defend"]');
+    await expect(page.locator('#guideText')).toHaveValue('');
+    expect(await page.evaluate(() => [state.storyReviewPass, state.defReviewPass, state.draftFrom, state.deckUndo, state.found, JSON.stringify(state).includes('PREVIOUS')])).toEqual([false, false, null, null, {}, false]);
   });
 
   test('an older or damaged file clears these fields instead of keeping the last project', async ({ page }) => {
