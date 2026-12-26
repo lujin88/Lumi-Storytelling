@@ -11,5 +11,5 @@ test('story page shows one Lumi and no score-card face', async ({ page }) => {
   const visible = await page.locator('#content img[data-lumi], #content video[data-lumi-video]').evaluateAll((els) =>
     els.filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length).length);
   expect(visible).toBe(1);
-  await expect(page.locator('#content .lesson-lumi')).toBeVisible();
+  await expect(page.locator('#content .guide-lumi')).toBeVisible();
 });

@@ -578,7 +578,7 @@ test.describe('busy line and cancel', () => {
     await answer(REVIEWED);
     await expect.poll(() => page.evaluate(() => state.storyReviewPass)).toBe(true);
     // The follow-up is on the page; the composer was left alone and still answers the open row.
-    await expect(page.locator('#content .lesson-progress')).toContainText(/追问|故事问题/);
+    await expect(page.locator('#content .guide-label')).toContainText(/追问|故事问题/);
     expect(await page.evaluate(() => state.focus)).toBe('challenge');
     await composerKept(page);
     await page.keyboard.type('继续');

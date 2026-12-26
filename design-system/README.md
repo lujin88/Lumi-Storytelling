@@ -50,7 +50,7 @@ Material Symbols Outlined, weight 400, 16–20px, inheriting text color. Filled 
 
 ## Mascot
 
-Lumi the mascot appears on the intro, in the story score face, on the step 5 file card and in empty states (the coach bubble avatar returns if CoachBubble does). Never on the map page, never next to a scene card.
+Lumi the mascot is part of the process: on each of the five steps she carries the progress, and her replies, in her speech bubble (see "Lumi on the five steps" below), and she also appears in the story score face and in empty states. Never on the map page, never next to a scene card.
 
 ## Interaction rules
 
@@ -80,14 +80,20 @@ A page with two jobs shows two sections, each with a 14px/600 label and an optio
 
 Sidebar `side` 232px: logo and the 中/EN toggle on one row, then 40px nav rows. No top bar on desktop; downloads live in step 5. Content padding `s-6` top, `gutter` sides. Composer fixed at the bottom on the same gutter. Under 720px the sidebar hides, the footer stacks and the CTA goes full width at 48px.
 
-### Step 1 content + Lumi
+### Lumi on the five steps (option F, Lu 2026-12-26)
 
-Lu selected Option A on 2026-10-27 (Buzz event `c0f7e99e`): keep the setup questions stacked at the left and place Lumi on the right edge of the same 960px rail used by the material section. The comparison renders remain as decision history in [`docs/research/design-handoff/README.md`](../docs/research/design-handoff/README.md); Options B and C are not implementation alternatives.
+Lumi is part of the process, not a picture beside it. **She stands on the left and her speech bubble holds the progress**: a label ("故事问题 2/6") and the bar. This guide row (`.lumi-guide`, built by `lessonProgress()` in `index.html`) is the first thing in the content column on every step, in both views, at the same size. There is one Lumi per screen (the story score face does not count). It replaces the big centred Lumi of 2026-12-24.
 
-At reviewed desktop widths of 1280px and above, the setup area is a 960px grid with `408px minmax(0, 1fr) 256px` columns. Questions occupy column 1 and Lumi occupies column 3. Lumi is 256×245px, its right edge is exactly the material rail's right edge, and it is vertically centred on the question block (`用在哪` / `Use case` label to the last row), per bar.md. Its bottom must remain above the material section. Preserve the media aspect ratio with `object-fit: contain`; do not crop or shift the figure inside its box.
+- **Lumi**: the visible figure is 128px tall (`s-8` + `s-8`), 96px at 720px and below (`s-8` + `s-6`). Each still has different transparent margins; `GUIDE_ART` holds the figure's box in each still, so she is the same size and starts on the content edge on every step. A new still needs its own `GUIDE_ART` numbers. Only the pose changes per step.
+- **Bubble**: `surface` fill, 1px `line` border, `r-surface` corners, a 10px tail on the left, no shadow. Padding `s-3` `s-4` (`s-2` `s-3` at 720px and below), `s-2` between label and bar. Gap to Lumi `s-4` (`s-3`). The row and the one-question column are at most `w-text` (720px) wide on every step and screen width. `s-3` below it.
+- **One-question view** (default, and the only view on step 5): label 16px/600 `ink` (14px below 360px, so every reply stays on one line). The question is the `h1` in its own card under the row, the answer is below that.
+- **List view** ("看全部", steps 1–4): the page's `h1` and its sub line are in the bubble above the label; the label is 14px/600 `muted`. Lumi lines up with the top of the bubble.
+- The connect card on step 1 goes under the row, so Lumi keeps her place.
 
-At 1905px the rail is x=296–1256 and Lumi is x=1000–1256. At 1280px the rail is x=272–1232 and Lumi is x=976–1232. At both widths the questions remain 408px wide. These measurements come from the selected Option A renders linked above; visual QA checks the shared top and right anchors rather than hard-coding viewport coordinates.
+**Reply** (both views): a choice or an answer calls `lumiSay(kind, …)`, also when the answer is sent from the bottom box. The reply takes the label's place for 7 s, then the label comes back; the title, the question and the bar stay. It follows a language switch. Screen readers hear it from `#lumiLive`, one `role="status"` line outside `#content` that rendering never replaces; the text in the bubble has no role of its own. Lumi does the `jump` motion once. A reply may stay while the next question opens, since it covers nothing; it is dropped when the step changes. Nothing below the bubble moves: **a reply is one short line, at most about 11 Chinese or 22 Latin characters** (one line at 320px), all kept in `lumiReply()`. Replies today: step 1 purpose, length and material saved; step 2 each answered question (`n/6`), key point (`n/3`) and extra question from Lumi; step 3 style and outline/full script; step 4 each answered follow-up; step 5 after the package is built. **Progress counts only what applies**: Portfolio has no audience question, so step 1 is 3 of 3 there, and a skipped question counts as done.
 
-When the 960px rail no longer fits, keep Option A's anchors and reduce the art before changing the layout: Lumi is 192px wide from 1001–1279px and 150px wide from 721–1000px. Use `minmax(0, 408px) minmax(24px, 1fr) auto` columns so the question column can shrink and its controls can wrap inside the column while Lumi stays in the rightmost column. Set Lumi to `justify-self: end` and `align-self: start`; its top remains aligned with the first setup label and its right edge remains aligned with the responsive material rail. If the question block is shorter than the nominal figure height, reduce Lumi further rather than cropping it or letting it enter the material section. These widths restore the responsive scale rules from commit `2f5f14d`.
+**Keyboard**: every answer card opens with Enter or Space, focus stays on the same control after a choice or a send, and a focused control is never behind the fixed footer (`scroll-padding-bottom`, plus a `focusin` check for Safari).
 
-At 720px and below, Step 1 becomes one column: Lumi hides, the three purpose choices stack full width, and the four duration choices stay in one equal-width row. The material section and composer use the `gutter` edges, so at 390px their x coordinates are 16–374.
+Replies state what happened or what Lumi will do with the choice, not a compliment.
+
+Clip rules (motion.md) are unchanged: still under reduced motion, one clip at a time.
