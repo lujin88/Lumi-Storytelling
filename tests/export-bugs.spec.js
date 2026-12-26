@@ -150,8 +150,89 @@ test.describe('download readiness', () => {
   });
 });
 
+test.describe('skipping a step 2 follow-up', () => {
+  const FU = [{ parent: 'outcome', q: '从哪个动作开始计时？', text: '' }, { parent: 'stake', q: '是谁提出的？', text: '' }];
+  /** Step 2 with these follow-ups, as a list or one question at a time. */
+  const story = async (page, { all = true, fu = FU, lang = 'zh' } = {}) => {
+    const errors = await finished(page, lang);
+    await page.evaluate(([fu, all]) => { state.followups = structuredClone(fu); state.lessonAll = all; go('story'); state.focus = 'fu0'; render(); }, /** @type {const} */ ([fu, all]));
+    return errors;
+  };
+  const lists = (page) => page.evaluate(() => [state.followups.map((x) => x.q), state.skippedFollowups.map((x) => x.q)]);
+  const [Q0, Q1] = FU.map((x) => x.q);
+
+  test('list: skip marks the row, undo brings it back', async ({ page }) => {
+    const errors = await story(page);
+    await expect(page.locator('[data-action^="fuSkip:"]')).toHaveText(['跳过这题', '跳过这题']);
+    await page.click('[data-action="fuSkip:0"]');
+    expect(await lists(page)).toEqual([[Q1], [Q0]]);
+    expect(await page.evaluate(() => state.focus)).toBe('fu0');
+    await expect(page.locator('.fu-head .section-count')).toHaveText('1 个待回答');
+    const row = page.locator('.fu-list li').last();
+    await expect(row).toContainText(Q0);
+    await expect(row.locator('.f-status')).toHaveText('已跳过');
+    await row.locator('button').click();
+    expect(await lists(page)).toEqual([[Q1, Q0], []]);
+    await expect(page.locator('.fu-head .section-count')).toHaveText('2 个待回答');
+    expect(errors).toEqual([]);
+  });
+
+  test('one question at a time: skip moves on, undo returns to the question', async ({ page }) => {
+    await story(page, { all: false });
+    await expect(h1(page)).toHaveText(Q0);
+    await page.click('[data-action="fuSkip:0"]');
+    await expect(h1(page)).toHaveText(Q1);
+    await expect(page.locator('.lesson')).toContainText('已跳过 1 个追问。');
+    await page.click('[data-action="fuUnskip:0"]');
+    await expect(h1(page)).toHaveText(Q0);
+    expect(await lists(page)).toEqual([[Q1, Q0], []]);
+  });
+
+  test('skipping from an open editor keeps the typed text for undo, and out of the story', async ({ page }) => {
+    await story(page);
+    await page.click('[data-action="fuFocus:0"]');
+    await page.keyboard.type('从打开录音开始。');
+    await page.click('[data-action="fuSkip:0"]');
+    await page.waitForTimeout(400);
+    expect(await lists(page)).toEqual([[Q1], [Q0]]);
+    expect(await page.evaluate(() => storyValues().outcome)).not.toContain('打开录音');
+    await page.click('[data-action="fuUnskip:0"]');
+    expect(await page.evaluate(() => state.followups[1].text)).toBe('从打开录音开始。');
+  });
+
+  test('an answered follow-up has no skip, and a review does not ask a skipped one again', async ({ page }) => {
+    await story(page, { fu: [{ ...FU[0], text: '从打开录音开始。' }, FU[1]] });
+    await expect(page.locator('[data-action^="fuSkip:"]')).toHaveCount(1);
+    await page.click('[data-action="fuSkip:1"]');
+    expect(await page.evaluate((x) => addFollowups([{ parent: x.parent, q: x.q }]), FU[1])).toBe(0);
+  });
+
+  for (const [lang, want] of Object.entries({
+    zh: { ready: ['你的故事，准备好了。', '已跳过 1 个追问。可以下载了。'], open: ['还差 1 个追问。', '第 2 步还有 1 个追问没答。已跳过 1 个追问。现在就能下载，补完再下载一次。'], undone: '还差 2 个追问。', skip: '跳过这题' },
+    en: { ready: ['Your story is ready.', '1 follow-up skipped. Ready to download.'], open: ['Still to do: 1 follow-up.', 'Step 2 has 1 open follow-up. 1 follow-up skipped. Download now, and again when you’re done.'], undone: 'Still to do: 2 follow-ups.', skip: 'Skip this one' },
+  })) test(`download page names it once and no longer counts it as missing (${lang})`, async ({ page }) => {
+    await story(page, { lang });
+    await expect(page.locator('[data-action="fuSkip:0"]')).toHaveText(want.skip);
+    const at = async (title, text) => { await page.evaluate(() => go('publish')); await expect(h1(page)).toHaveText(title); if (text) await expect(detail(page)).toHaveText(text); };
+    await page.click('[data-action="fuSkip:0"]');
+    await at(want.open[0], want.open[1]);
+    await page.evaluate(() => { state.followups[0].text = '研究员。'; });
+    await at(want.ready[0], want.ready[1]);
+    await page.evaluate(() => { state.followups[0].text = ''; go('story'); });
+    await page.click('[data-action="fuUnskip:0"]');
+    await at(want.undone);
+  });
+
+  test('the skip survives a reload', async ({ page }) => {
+    await story(page);
+    await page.click('[data-action="fuSkip:0"]');
+    await page.reload();
+    expect(await lists(page)).toEqual([[Q1], [Q0]]);
+  });
+});
+
 test.describe('project file', () => {
-  const KEEP = ['followups', 'defend', 'drafted', 'claudeScore', 'slidesDrafted', 'three', 'threeAuto', 'scenes', 'audience'];
+  const KEEP = ['followups', 'skippedFollowups', 'defend', 'drafted', 'claudeScore', 'slidesDrafted', 'three', 'threeAuto', 'scenes', 'audience'];
   const snap = (page) => page.evaluate((keep) => JSON.parse(JSON.stringify(Object.fromEntries(keep.map((k) => [k, state[k]])))), KEEP);
 
   test('download, then import into a fresh browser: same follow-ups, answers, drafts and score', async ({ page, browser }) => {
@@ -160,6 +241,7 @@ test.describe('project file', () => {
       state.brief = notes; state.audience = { interview: ['hr'] };
       state.drafted = { key: textKey(notes), items: { stake: notes.split('\n')[0] } };
       state.followups = [{ parent: 'outcome', q: '从哪个动作开始计时？', text: '' }, { parent: 'stake', q: '谁提出的？', text: '研究员。' }];
+      state.skippedFollowups = [{ parent: 'decision', q: '你放弃了什么？', text: '' }];
       state.defend[4] = '具体计时方法是[待补]。';
       state.claudeScore = { key: storyKey(), dims: { tension: 2, decision: 1, pivot: 2, signal: 2, afterlife: 0 } };
       state.slidesDrafted = slidesKey(); ensureThreeDraft(); render();
@@ -182,12 +264,12 @@ test.describe('project file', () => {
   test('an older or damaged file clears these fields instead of keeping the last project', async ({ page }) => {
     await finished(page);
     const got = await page.evaluate(() => {
-      const read = () => JSON.stringify([state.followups, state.defend, state.drafted, state.claudeScore]), out = [];
-      state.followups = [{ parent: 'stake', q: 'x', text: '' }];
+      const read = () => JSON.stringify([state.followups, state.skippedFollowups, state.defend, state.drafted, state.claudeScore]), out = [];
+      state.followups = [{ parent: 'stake', q: 'x', text: '' }]; state.skippedFollowups = [{ parent: 'stake', q: 'y', text: '' }];
       restoreProjectData({ brief: 'a' }, 'old'); out.push(read());
-      restoreProjectData({ brief: 'a', followups: [{ parent: 'nope', q: 'x' }, null], defend: { a: 'x', 1: {} }, drafted: { items: {} }, claudeScore: { key: 'k', dims: { tension: '<b>' } } }, 'bad'); out.push(read());
+      restoreProjectData({ brief: 'a', followups: [{ parent: 'nope', q: 'x' }, null], skippedFollowups: [{ parent: 'stake', q: 1 }], defend: { a: 'x', 1: {} }, drafted: { items: {} }, claudeScore: { key: 'k', dims: { tension: '<b>' } } }, 'bad'); out.push(read());
       return out;
     });
-    expect(got).toEqual(['[[],{},null,null]', '[[],{},null,null]']);
+    expect(got).toEqual(['[[],[],{},null,null]', '[[],[],{},null,null]']);
   });
 });
