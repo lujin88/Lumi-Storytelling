@@ -33,7 +33,7 @@ test('a new browser shows the first-run card before any AI call', async ({ page 
   expect(errors).toEqual([]);
 });
 
-test('in the list view, the Lumi title row is in the same place on step 1 as on step 2, with the connect card below it (Lu #31892, visualqa #31966)', async ({ page }) => {
+test('in the list view, the Lumi guide row is in the same place on step 1 as on step 2, with the connect card below it (Lu #31892, visualqa #31966)', async ({ page }) => {
   const errors = await openApp(page);
   for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
@@ -42,11 +42,11 @@ test('in the list view, the Lumi title row is in the same place on step 1 as on 
     // The page rises in on entry (a few px of translate); measure once that has finished.
     const top = async () => {
       await page.waitForFunction(() => !document.getAnimations().some((x) => x.effect?.target?.closest?.('#content')));
-      return page.locator('.guide-row').evaluate((el) => Math.round(el.getBoundingClientRect().top + scrollY));
+      return page.locator('.lumi-guide').evaluate((el) => Math.round(el.getBoundingClientRect().top + scrollY));
     };
     const first = await top();
     const order = await page.evaluate(() => {
-      const r = document.querySelector('.guide-row').getBoundingClientRect(), c = document.querySelector('.first-run').getBoundingClientRect();
+      const r = document.querySelector('.lumi-guide').getBoundingClientRect(), c = document.querySelector('.first-run').getBoundingClientRect();
       return { rowBottom: r.bottom, cardTop: c.top, overflow: document.documentElement.scrollWidth - innerWidth };
     });
     expect(order.cardTop).toBeGreaterThanOrEqual(order.rowBottom);
