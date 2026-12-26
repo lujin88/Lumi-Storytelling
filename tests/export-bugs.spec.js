@@ -107,6 +107,25 @@ test.describe('takeaways', () => {
     expect(await page.evaluate(() => { state.found.outcome = { text: '原来用了 12 分钟。最后节省了 75%。' }; return threeDraft()[2]; })).toBe('我能拿到结果：最后节省了 75%');
   });
 
+  // Several changes in the notes: [name, lang, notes, sentence picked, takeaway, slide number].
+  for (const [name, lang, notes, sentence, takeaway, stat] of [
+    ['time, then headcount: time', 'zh', '核对时间从 12 分钟降到 3 分钟。后来团队从 5 人增加到 8 人。', '核对时间从 12 分钟降到 3 分钟。', '我能拿到结果：核对时间从 12 分钟降到 3 分钟', '12 → 3 分钟'],
+    ['time, then headcount: time', 'en', 'Checking fell from 12 minutes to 3 minutes. The team grew from 5 to 8 people.', 'Checking fell from 12 minutes to 3 minutes.', 'I deliver: from 12 minutes to 3 minutes', '12 → 3 minutes'],
+    ['a final improvement beats an earlier turn for the worse', 'zh', '原来耗时从 3 分钟升到 12 分钟。最终减少了 75%。', '最终减少了 75%。', '我能拿到结果：最终减少了 75%', '75%'],
+    ['a final improvement beats an earlier turn for the worse', 'en', 'Review time rose from 3 minutes to 12 minutes. In the end we cut it by 75%.', 'In the end we cut it by 75%.', 'I deliver: cut it by 75%', '75%'],
+    ['an improvement without a cue word still beats it', 'zh', '耗时从 3 分钟升到 12 分钟。改流程减少了 75%。', '改流程减少了 75%。', '我能拿到结果：改流程减少了 75%', '75%'],
+    ['worse, then better, in one sentence', 'zh', '投诉从10次涨到40次，最后从40次降到5次。', '投诉从10次涨到40次，最后从40次降到5次。', '我能拿到结果：最后从40次降到5次', '40 → 5 次'],
+    ['worse, then better, in one sentence', 'en', 'Complaints rose from 10 to 40, and finally fell from 40 to 5.', 'Complaints rose from 10 to 40, and finally fell from 40 to 5.', 'I deliver: from 40 to 5', '40 → 5'],
+    ['a result cue beats a later change', 'zh', '最终核对时间从 12 分钟降到 3 分钟。之后页面从 3 个减到 2 个。', '最终核对时间从 12 分钟降到 3 分钟。', '我能拿到结果：最终核对时间从 12 分钟降到 3 分钟', '12 → 3 分钟'],
+    ['the measure the notes started with beats a later one', 'zh', '核对一条要 12 分钟。核对从 12 分钟降到 3 分钟。步骤从 8 个减到 5 个。', '核对从 12 分钟降到 3 分钟。', '我能拿到结果：核对从 12 分钟降到 3 分钟', '12 → 3 分钟'],
+    ['a result that ends worse is not hidden', 'zh', '核对时间从 12 分钟降到 3 分钟。最后又从 3 分钟涨到 10 分钟。', '最后又从 3 分钟涨到 10 分钟。', '我能拿到结果：最后又从 3 分钟涨到 10 分钟', '3 → 10 分钟'],
+    ['headcount alone is still a result', 'zh', '团队从 5 人增加到 8 人。', '团队从 5 人增加到 8 人。', '我能拿到结果：团队从 5 人增加到 8 人', '5 → 8 人'],
+  ]) test(`several changes: ${name} (${lang}, ${stat})`, async ({ page }) => {
+    await openApp(page);
+    const got = await page.evaluate(([lang, notes]) => { state.lang = lang; state.brief = notes; state.found = {}; return [fromBrief(FOUNDATION.find((f) => f.id === 'outcome')), threeDraft()[2], statFrom(notes)]; }, [lang, notes]);
+    expect(got).toEqual([sentence, takeaway, stat]);
+  });
+
   test('a drafted takeaway follows its answer; one the user wrote stays, also after a reload', async ({ page }) => {
     await openApp(page);
     const step = (outcome) => page.evaluate((outcome) => { state.found.outcome = { text: outcome }; ensureThreeDraft(); persist(); return [...state.three]; }, outcome);
@@ -197,13 +216,22 @@ test.describe('download readiness', () => {
     await expect(detail(page)).toContainText('Step 4 has 2 answers marked [待补] / [Needed].');
   });
 
-  test('at 390 the badge has its own row and the score keeps its width (en)', async ({ page }) => {
+  for (const width of [390, 1512, 1905]) test(`the badge has its own row and the score stays on one line at ${width} (en)`, async ({ page }) => {
     await finished(page, 'en');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => { state.followups = [{ parent: 'outcome', q: 'When?', text: '' }]; state.defend[4] += '[Needed]'; state.defend[5] += '[Needed]'; render(); });
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => { state.followups = [{ parent: 'outcome', q: 'When?', text: '' }]; state.defend[4] += '[Needed]'; state.defend[5] += '[Needed]'; state.claudeScore = { key: storyKey(), dims: Object.fromEntries(SCORE_IDS.map((k) => [k, 2])) }; render(); });
+    await expect(page.locator('.dl-score strong')).toHaveText('Story score 10/10');
     const [score, badge, line] = await page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(); return [box('.dl-score > div').bottom, box('.dl-ready').top, box('.dl-score strong').height]; });
     expect(badge).toBeGreaterThanOrEqual(score);
     expect(line).toBeLessThan(30);
+  });
+
+  for (const [lang, mark] of [['zh', '[待补 <b>数量</b>]'], ['en', '[待补 <img src=x onerror="window.hit=1">]'], ['zh', '[待补]'], ['en', '[Needed]']]) test(`the marker is shown as text: ${mark} (${lang})`, async ({ page }) => {
+    await finished(page, lang);
+    await page.evaluate((mark) => { state.defend[4] += mark; state.found.wisdom.text += mark; render(); }, mark);
+    await expect(detail(page)).toContainText(lang === 'zh' ? `第 2 步有 1 个回答标了 ${mark}。第 4 步有 1 个回答标了 ${mark}。` : `Step 2 has 1 answer marked ${mark}. Step 4 has 1 answer marked ${mark}.`);
+    expect(await detail(page).locator('*').count()).toBe(0);
+    expect(await page.evaluate(() => 'hit' in window)).toBe(false);
   });
 
   test('a gap inside a step 2 answer counts too', async ({ page }) => {
@@ -401,5 +429,28 @@ test.describe('project file', () => {
       return out;
     });
     expect(got).toEqual(['[[],[],{},null,null]', '[[],[],{},null,null]']);
+  });
+
+  test('text in an imported file never becomes markup', async ({ page }) => {
+    await finished(page);
+    const got = await page.evaluate(() => {
+      const bad = '"><img src=x onerror="window.hit=1">', html = [];
+      restoreProjectData({ brief: 'a', purpose: 'report', duration: bad, generatedImage: 'data:image/png,' + bad, audience: { report: ['c:' + bad] }, customRoles: { report: ['c:' + bad] },
+        scenes: [{ zh: 'a', en: 'a', job: 'outcome', anim: bad, image: 'data:image/png,' + bad }] }, 'bad');
+      const kept = [state.duration, state.generatedImage, state.scenes[0].anim, state.scenes[0].image];
+      state.restoreOpen = false;
+      state.scenes[0].anim = bad;
+      html.push(slideHTML(state.scenes[0], 0), defendViewAll());
+      const d = document.createElement('div'); d.innerHTML = html.join('');
+      return { kept, injected: d.querySelectorAll('[onerror]').length, shown: d.textContent.includes(bad) };
+    });
+    expect(got).toEqual({ kept: ['', null, undefined, undefined], injected: 0, shown: true });
+    expect(await page.evaluate(() => 'hit' in window)).toBe(false);
+  });
+
+  test('a normal imported length, image and animation are kept', async ({ page }) => {
+    await finished(page);
+    const got = await page.evaluate(() => { const image = 'data:image/png;base64,iVBORw0KGgo='; restoreProjectData({ brief: 'a', duration: '15', generatedImage: image, scenes: [{ zh: 'a', en: 'a', anim: 'rise', image }] }, 'ok'); return [state.duration, state.generatedImage === image, state.scenes[0].anim, state.scenes[0].image === image]; });
+    expect(got).toEqual(['15', true, 'rise', true]);
   });
 });
