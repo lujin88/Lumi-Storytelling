@@ -1112,8 +1112,8 @@ const visibleLumis = (page) => page.locator('#content [data-lumi]:not(.sc-face):
 const openStep = (page, step, all) => page.evaluate(([p, a]) => { state.lessonAll = a; go(p); }, [step, all]);
 /** Every reply a step can show, at its longest. */
 const REPLIES = {
-  dump: [['purpose', 'interview'], ['purpose', 'report'], ['purpose', 'portfolio'], ['duration', '30'], ['saved', 99999]],
-  story: [['story', 1, 6], ['story', 5, 6], ['story', 6, 6]],
+  dump: [['purpose', 'interview'], ['purpose', 'report'], ['purpose', 'portfolio'], ['duration', '30'], ['saved']],
+  story: [['story', 1, 6], ['story', 5, 6], ['story', 6, 6], ['three', 2, 3], ['three', 3, 3], ['fu', 1, 2], ['fu', 2, 2]],
   build: [['script', 'full'], ['script', 'outline'], ['template']],
   defend: [['defend', 1], ['defend', 10]],
   publish: [['packed', 1], ['packed', 99]],
@@ -1139,6 +1139,7 @@ for (const [view, all] of VIEWS) {
         await expect(page.locator('.guide-bubble .lesson-bar'), at).toBeVisible();
         const list = all && step !== 'publish';
         await expect(page.locator('.guide-bubble h1'), `${at} title in the bubble only in the list view`).toHaveCount(list ? 1 : 0);
+        if (await page.locator('#content .lesson').count()) expect((await page.locator('#content .lesson').boundingBox()).width, `${at} column`).toBeLessThanOrEqual(720);
         const m = await page.evaluate(() => {
           const r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y + scrollY, w: b.width, h: b.height, r: b.right, b: b.bottom + scrollY }; };
           // The drawn figure inside the still, from its own pixels.
@@ -1185,12 +1186,10 @@ for (const [view, all] of VIEWS) {
     await expect(page.locator('#content h1'), 'the title stays readable').toHaveText(title);
     await expect(page.locator('.guide-bubble .lesson-bar'), 'the bar stays').toBeVisible();
     expect(await box(), 'Lumi, bubble and choices stay put').toEqual(before);
-    await page.evaluate(() => lumiSay('测试回应', 300));
-    await expect(say).toHaveText('测试回应');
-    await expect(say).toBeEmpty({ timeout: 3000 });
+    await expect(say, 'gone after 7 s').toBeEmpty({ timeout: 9000 });
     await expect(label).toBeVisible();
     // The reply belongs to its step: it is gone after leaving.
-    await page.evaluate(() => lumiSay('只属于第一步'));
+    await page.evaluate(() => lumiSay('saved'));
     await page.evaluate(() => go('story'));
     await expect(say).toBeEmpty();
   });
@@ -1233,7 +1232,7 @@ for (const [view, all] of VIEWS) {
             const at = () => [b.getBoundingClientRect().height, g.getBoundingClientRect().height, next.getBoundingClientRect().top + scrollY];
             state.say = null; paintGuide();
             const rest = at();
-            const out = keys.map((k) => { const text = lumiReply(...k); lumiSay(text); return { text, shown: g.querySelector('.guide-say').textContent, d: at().map((n, i) => Math.abs(n - rest[i])) }; });
+            const out = keys.map((k) => { const text = lumiReply(...k); lumiSay(...k); return { text, shown: g.querySelector('.guide-say').textContent, d: at().map((n, i) => Math.abs(n - rest[i])) }; });
             state.say = null; paintGuide();
             return out;
           }, REPLIES[step]);
@@ -1243,6 +1242,7 @@ for (const [view, all] of VIEWS) {
             expect.soft(r.text, at).not.toBe('');
             expect.soft(r.d[2], `${at}, content below`).toBeLessThanOrEqual(0.5);
             expect.soft(r.d[1], `${at}, guide row`).toBeLessThanOrEqual(0.5);
+            expect.soft(r.d[0], `${at}, bubble`).toBeLessThanOrEqual(0.5);
           }
           expect(await sidewaysScroll(page), `${w}px ${step} sideways scroll`).toBe(0);
         }
@@ -1250,3 +1250,194 @@ for (const [view, all] of VIEWS) {
     });
   }
 }
+
+/* QA on 8d1bd29 (~/orca-artifacts/Lumi/pr111-qa2/REPORT.md). */
+const answerBelow = async (page, text) => { await page.fill('#guideText', text); await page.press('#guideText', 'Enter'); };
+
+for (const [view, all] of VIEWS) {
+  test(`${view}: key points and Lumi's extra questions sent from the bottom box get a reply too`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await page.evaluate(() => { loadSample(); state.three = ['甲', '', '']; state.threeIsDraft = [false, false, false]; window.threeDraft = () => ['', '', '']; state.threeFocus = 1; });
+    await openStep(page, 'story', all);
+    const say = page.locator('.guide-bubble .guide-say');
+    await answerBelow(page, '我能把模糊的问题拆清楚');
+    await expect(say).toHaveText('已答 2/3，还差 1 个。');
+    await page.evaluate(() => { state.threeFocus = 2; render(); });
+    await answerBelow(page, '我能推动事情落地');
+    await expect(say).toHaveText('要记住的事写好了。');
+    await page.evaluate(() => { state.followups = [{ q: '你做了什么？', text: '' }, { q: '谁反对？', text: '' }]; state.focus = 'fu0'; render(); });
+    await answerBelow(page, '我做了访谈');
+    await expect(say).toHaveText('已答 1/2，还差 1 个。');
+    await answerBelow(page, '研究负责人');
+    await expect(say).toHaveText('Lumi 问的都答完了。');
+    expect(await page.evaluate(() => [state.three, state.followups.map((x) => x.text)])).toEqual([['甲', '我能把模糊的问题拆清楚', '我能推动事情落地'], ['我做了访谈', '研究负责人']]);
+  });
+}
+
+test('one-question view: answers sent one after another each go to the question on screen, through key points and extra questions', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => { loadSample(); window.threeDraft = () => ['', '', '']; state.three = ['', '', '']; state.followups = [{ q: '谁反对？', text: '' }]; delete state.found.wisdom; state.brief = ''; state.focus = 'wisdom'; });
+  await openStep(page, 'story', false);
+  for (const [label, text] of [['故事问题 6/6', '学到的事'], ['要记住的事 1/3', '甲'], ['要记住的事 2/3', '乙'], ['要记住的事 3/3', '丙'], ['Lumi 想再问 1/1', '研究负责人']]) {
+    // The label is hidden while Lumi speaks, but it is always the question on screen.
+    await expect(page.locator('.guide-label')).toHaveText(label);
+    await answerBelow(page, text);
+  }
+  expect(await page.evaluate(() => [state.found.wisdom.text, state.three, state.followups[0].text])).toEqual(['学到的事', ['甲', '乙', '丙'], '研究负责人']);
+});
+
+test('the spoken reply is written to one live region that rendering never replaces', async ({ page }) => {
+  await openApp(page);
+  const live = page.locator('#lumiLive');
+  await expect(live).toHaveAttribute('role', 'status');
+  expect(await page.evaluate(() => !document.querySelector('#content').contains(document.querySelector('#lumiLive')) && !document.querySelector('#content .guide [role="status"], #content .lumi-guide [role="status"]'))).toBe(true);
+  await page.evaluate(() => {
+    window.__live = document.querySelector('#lumiLive'); window.__log = [];
+    new MutationObserver(() => window.__log.push(window.__live.textContent)).observe(window.__live, { childList: true, characterData: true, subtree: true });
+  });
+  await page.locator('[data-action="purpose:interview"]').press('Enter');
+  await expect(live).toHaveText('好，先讲最强的案例。');
+  // The same reply again is still announced: emptied, then filled.
+  await page.locator('[data-action="purpose:interview"]').press('Enter');
+  await expect.poll(() => page.evaluate(() => window.__log)).toEqual(['好，先讲最强的案例。', '', '好，先讲最强的案例。']);
+  await page.evaluate(() => { loadSample(); state.found = {}; state.brief = ''; state.focus = null; go('story'); });
+  await expect(live, 'leaving the step clears it').toBeEmpty();
+  await answerBelow(page, '客户每周要等三天。');
+  await expect(live).toHaveText('已答 1/6，还差 5 个。');
+  expect(await page.evaluate(() => window.__live.isConnected && window.__live === document.querySelector('#lumiLive'))).toBe(true);
+});
+
+test('switching language while Lumi speaks switches the reply too, and leaves nothing in the old language', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => { state.lang = 'en'; render(); });
+  await page.locator('[data-action="purpose:portfolio"]').press('Enter');
+  await expect(page.locator('.guide-say')).toHaveText('Easy to scan.');
+  await page.evaluate(() => notify('Saved.'));
+  await page.locator('[data-action="lang:zh"]:visible').first().click();
+  await expect(page.locator('.guide-say')).toHaveText('好，让人一眼看懂。');
+  await expect(page.locator('#toast')).toBeHidden();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#lumiLive')).toBeEmpty();
+});
+
+test('step 1 progress counts only the questions that apply, and a skipped one is done', async ({ page }) => {
+  await openApp(page);
+  const label = page.locator('.guide-label'), bar = page.locator('.guide-bubble .lesson-bar');
+  await page.evaluate(() => { state.purpose = 'portfolio'; state.duration = '3'; state.brief = '我的项目'; });
+  await openStep(page, 'dump', true);
+  await expect(label).toHaveText('收集素材 3/3');
+  await expect(bar).toHaveAttribute('aria-valuenow', '3');
+  await expect(bar).toHaveAttribute('aria-valuemax', '3');
+  await page.evaluate(() => { state.lang = 'en'; state.dumpBeat = 'duration'; });
+  await openStep(page, 'dump', false);
+  await expect(label).toHaveText('Materials · 2 of 3');
+  await page.evaluate(() => { state.purpose = 'interview'; state.audience = {}; state.audAsked = false; state.duration = '10'; state.dumpBeat = 'audience'; });
+  await openStep(page, 'dump', true);
+  await expect(label).toHaveText('Materials · 3 of 4');
+  await openStep(page, 'dump', false);
+  await page.locator('[data-action="lessonSkip"]').click();
+  await openStep(page, 'dump', true);
+  await expect(label).toHaveText('Materials · 4 of 4');
+  // Another purpose asks about another audience, so that skip no longer counts.
+  await page.locator('[data-action="purpose:report"]').click();
+  await expect(label).toHaveText('Materials · 3 of 4');
+});
+
+test('the follow-up reply counts the same cards as the label', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => { loadSample(); state.defend = { 99: '这一页已经不在了' }; window.ensureDefDraft = () => {}; });
+  await openStep(page, 'defend', true);
+  await expect(page.locator('.guide-label')).toHaveText(/已答 0\//);
+  await page.evaluate(() => { const i = defendCards()[0].i; state.defendOpen = i; state.defend[i] = '有访谈记录'; answerSay('def' + i); render(); });
+  await expect(page.locator('.guide-say')).toHaveText('已答 1 个追问。');
+  await expect(page.locator('.guide-label')).toHaveText(/已答 1\//);
+});
+
+test('Enter and Space open the answer card on screen for editing, on every kind of step 2 and 4 card', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => { loadSample(); state.followups = [{ q: '谁反对？', text: '研究负责人' }]; state.defend = { 0: 'a', 1: 'b', 2: 'c', 3: 'd', 4: 'e', 5: 'f', 6: 'g' }; });
+  const cards = [['story', "state.threeFocus=null;state.focus=FOUNDATION[1].id", '.foundation-item'], ['story', 'state.focus=null;state.threeFocus=0', '.foundation-item'], ['story', "state.threeFocus=null;state.focus='fu0'", '.foundation-item'], ['defend', '', '.def-ans']];
+  for (const all of [false, true]) for (const [step, setup, sel] of cards) for (const key of ['Enter', 'Space']) {
+    const at = `${all ? 'list' : 'one question'} ${step} ${setup} ${key}`;
+    await page.evaluate(([c]) => { state.editing = null; (0, eval)(c); }, [setup]);
+    await openStep(page, step, all);
+    await page.locator(`#content ${sel}[role="button"]:visible`).first().press(key);
+    await expect(page.locator('#content .inline-edit'), at).toBeFocused();
+    // A text field inside a button role is hidden from screen readers, so the card is no button while it is edited.
+    expect(await page.locator('#content .inline-edit').evaluate((el) => !!el.closest('[role="button"]')), at).toBe(false);
+    expect((await page.locator('#content .inline-edit').inputValue()).endsWith(' '), `${at} types no stray space`).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#content .inline-edit'), at).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement !== document.body), `${at} focus kept after Esc`).toBe(true);
+  }
+});
+
+test('keyboard focus stays where it was after a choice and after sending an answer', async ({ page }) => {
+  await openApp(page);
+  for (const all of [false, true]) {
+    await openStep(page, 'dump', all);
+    await page.locator('[data-action="purpose:interview"]').press('Enter');
+    await expect(page.locator('[data-action="purpose:interview"]')).toBeFocused();
+  }
+  await page.evaluate(() => loadSample());
+  for (const step of ['dump', 'story', 'defend']) for (const all of [false, true]) {
+    await openStep(page, step, all);
+    await answerBelow(page, '一句回答。');
+    await expect(page.locator('#guideText'), `${step} ${all}`).toBeFocused();
+  }
+});
+
+test('a control reached with Tab is never behind the fixed footer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [w, h] of [[320, 568], [390, 844], [1024, 600]]) for (const lang of ['zh', 'en']) {
+    await page.setViewportSize({ width: w, height: h });
+    await openApp(page);
+    await page.evaluate((l) => { state.lang = l; state.sample = false; loadSample(); state.focus = FOUNDATION[1].id; }, lang);
+    for (const step of ['dump', 'story', 'build', 'defend']) {
+      await openStep(page, step, false);
+      let seen = 0;
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press('Tab');
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const m = await page.evaluate(() => { const el = document.activeElement, r = el.getBoundingClientRect(), top = document.querySelector('#footer').getBoundingClientRect().top; return { inside: !!el.closest('#content'), name: el.dataset.action || el.className, h: r.height, top: r.top, bottom: r.bottom, limit: top }; });
+        if (!m.inside) { if (seen) break; continue; }
+        seen++;
+        const at = `${w}px ${lang} ${step} ${m.name}`;
+        // A block taller than the free space shows its top instead.
+        if (m.h < m.limit - 24) expect.soft(m.bottom, at).toBeLessThanOrEqual(m.limit + 0.5);
+        else expect.soft(m.top, at).toBeLessThan(m.limit);
+      }
+      expect(seen, `${w}px ${lang} ${step} reached controls`).toBeGreaterThan(2);
+    }
+  }
+});
+
+test('the question has normal letter spacing at every width', async ({ page }) => {
+  for (const w of [320, 390, 1512, 1905]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await openApp(page);
+    await page.evaluate(() => { state.lang = 'en'; loadSample(); });
+    for (const step of STEPS) {
+      await openStep(page, step, false);
+      expect(await page.locator('.lesson-bubble h1').evaluate((el) => getComputedStyle(el).letterSpacing), `${w}px ${step}`).toMatch(/^(normal|0px)$/);
+    }
+  }
+});
+
+test('reply wording in both languages', async ({ page }) => {
+  await openApp(page);
+  const say = (lang, ...k) => page.evaluate(([l, a]) => { state.lang = l; return lumiReply(...a); }, [lang, k]);
+  for (const [k, zh, en] of [
+    [['purpose', 'interview'], '好，先讲最强的案例。', 'Strongest case first.'],
+    [['purpose', 'portfolio'], '好，让人一眼看懂。', 'Easy to scan.'],
+    [['duration', '30'], '好，按 30 分钟来排。', 'OK, 30 min.'],
+    [['saved'], '材料收到了。', 'Got your notes.'],
+    [['story', 6, 6], '故事问题答完了。', 'Story questions done.'],
+    [['template'], '换好了，预览已更新。', 'Preview updated.'],
+    [['packed', 5], '已打包 5 个文件。', 'Packed 5 files.'],
+  ]) {
+    expect(await say('zh', ...k)).toBe(zh);
+    expect(await say('en', ...k)).toBe(en);
+  }
+});
