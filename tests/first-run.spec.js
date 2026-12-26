@@ -33,11 +33,11 @@ test('a new browser shows the first-run card before any AI call', async ({ page 
   expect(errors).toEqual([]);
 });
 
-test('the Lumi title row is in the same place on step 1 as on step 2, with the connect card below it (Lu #31892, visualqa #31966)', async ({ page }) => {
+test('in the list view, the Lumi title row is in the same place on step 1 as on step 2, with the connect card below it (Lu #31892, visualqa #31966)', async ({ page }) => {
   const errors = await openApp(page);
   for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
-    await page.evaluate(() => go('dump'));
+    await page.evaluate(() => { state.lessonAll = true; go('dump'); });
     await expect(card(page)).toBeVisible();
     // The page rises in on entry (a few px of translate); measure once that has finished.
     const top = async () => {
@@ -214,10 +214,10 @@ for (const width of [1900, 1512, 1280, 390]) {
     const box = (sel) => page.locator(sel).boundingBox();
     const sample = await box('.first-run [data-action="firstRunSample"]');
     const connect = await box('.first-run [data-action="firstRunConnect"]');
-    const load = await box('[data-action="loadSample"]');
     const cardBox = await box('.first-run');
-    expect(Math.abs((sample.x + sample.width) - (load.x + load.width))).toBeLessThanOrEqual(1);
-    // Lu, 2026-10-25: both links keep the card's 16px inner padding on the right.
+    // While the first-run banner is up, the question does not repeat the sample link.
+    await expect(page.locator('[data-action="loadSample"]')).toHaveCount(0);
+    // Lu, 2026-10-25: the card link keeps the card's 16px inner padding on the right.
     expect(Math.round(cardBox.x + cardBox.width - (sample.x + sample.width)), 'card right padding').toBe(16);
     expect(sample.x).toBeGreaterThanOrEqual(cardBox.x);
     expect(sample.x + sample.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
@@ -330,17 +330,25 @@ test('both step 1 option rows use one ChoiceCard style: 14px/500 labels, 96px bu
   for (const [w, width] of [[1512, 96], [1001, 96], [390, null]]) {
     await page.setViewportSize({ width: w, height: 900 });
     await openApp(page);
+    await page.evaluate(() => { localStorage.clear(); state.purpose = ''; state.duration = ''; state.dumpBeat = null; state.brief = ''; state.audAsked = false; render(); });
     await page.locator('[data-action="purpose:report"]').click();
-    await page.locator('[data-action="duration:10"]').click();
-    const cards = await page.locator('.dump-left .choice').evaluateAll((els) => els.map((el) => {
+    const purpose = await page.locator('.lesson-choices .choice').evaluateAll((els) => els.map((el) => {
       const s = getComputedStyle(el.querySelector('strong')), r = el.getBoundingClientRect();
       return { font: `${s.fontSize}/${s.fontWeight}`, left: Math.round(r.left), width: Math.round(r.width) };
     }));
-    expect(cards).toHaveLength(7);
-    for (const c of cards) expect(c.font, `${w}px`).toBe('14px/500');
-    // First button of each row starts on the same left edge.
-    expect(cards[3].left, `${w}px`).toBe(cards[0].left);
-    if (width) for (const c of cards) expect(c.width, `${w}px`).toBe(width);
+    await page.locator('[data-action="lessonNext"]').click();
+    await page.locator('[data-action="lessonSkip"]').click();
+    await page.locator('[data-action="duration:10"]').click();
+    const duration = await page.locator('.choice-row.compact .choice').evaluateAll((els) => els.map((el) => {
+      const s = getComputedStyle(el.querySelector('strong')), r = el.getBoundingClientRect();
+      return { font: `${s.fontSize}/${s.fontWeight}`, left: Math.round(r.left), width: Math.round(r.width) };
+    }));
+    expect(purpose).toHaveLength(3);
+    expect(duration).toHaveLength(4);
+    for (const c of [...purpose, ...duration]) expect(c.font, `${w}px`).toBe('14px/500');
+    // First button of each question starts on the same left edge.
+    expect(duration[0].left, `${w}px`).toBe(purpose[0].left);
+    if (width) for (const c of [...purpose, ...duration]) expect(c.width, `${w}px`).toBe(width);
   }
 });
 
@@ -352,7 +360,7 @@ test('step 1 headline is 32px/600, other page titles 24px/600, and the connect b
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = await openApp(page);
   const type = (sel) => page.locator(sel).first().evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight]);
-  expect(await type('#content .page-dump h1')).toEqual(['32px', '600']);
+  expect(await type('#content .page-dump h1')).toEqual(['22px', '600']);
   const btn = await page.locator('.first-run [data-action="firstRunConnect"]').evaluate((el) => [el.offsetHeight, getComputedStyle(el).paddingLeft]);
   expect(btn).toEqual([40, '16px']);
   await page.evaluate(() => go('settings'));

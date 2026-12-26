@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne } = require('./helpers');
+const { openApp, fillStepOne, clickSample, reachNotes } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -102,16 +102,15 @@ for (const [name, userAgent] of Object.entries(WEBP_USER_AGENTS)) {
 test.describe('phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('the 48px guide avatar on a phone plays the wave clip in its own box', async ({ page }) => {
+  test('Lumi stays visible and waves on a phone', async ({ page }) => {
     await openApp(page);
-    expect(await lumiState(page)).toBe('wave');
+    const still = page.locator('img.intro-lumi[data-lumi]');
     const video = page.locator(WAVE);
+    expect(await lumiState(page)).toBe('wave');
     await expect(video).toBeVisible();
-    // Measure the settled box, not a frame of the page's arrive animation (it scales the content, so the box was 47.x px on a slow run).
-    await page.waitForFunction(() => !document.getAnimations().some((x) => x.effect?.target?.closest?.('#content')));
+    await expect(still).toBeHidden();
     const box = await video.boundingBox();
-    expect([box.width, box.height]).toEqual([48, 48]);
-    await expect(page.locator('img.intro-lumi[data-lumi]')).toBeHidden();
+    expect(box.width).toBeGreaterThan(120);
   });
 });
 
@@ -140,7 +139,7 @@ test('the download page plays the cheer clip once, holds frame 0 for 4 s, then p
   // motion-delay-cheer-replay (4000ms), then replays. Two full cycles at 4x speed.
   test.setTimeout(60_000);
   const errors = await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   const video = page.locator('video[data-lumi-video]');
   await expect(video).toHaveAttribute('src', 'assets/lumi/cheer.webm');
@@ -193,7 +192,7 @@ test('the cheer hold reads its token; coming back to the page waits a full hold 
   await openApp(page);
   // A shorter token proves the hold is read from --motion-delay-cheer-replay, not a fixed 4 s.
   await page.evaluate(() => document.documentElement.style.setProperty('--motion-delay-cheer-replay', '1000ms'));
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   const video = page.locator('video[data-lumi-video][src="assets/lumi/cheer.webm"]');
   await expect(video).toBeVisible();
@@ -391,6 +390,7 @@ test('leaving the download page clears the cheer hold timer', async ({ page }) =
 test('Lumi thinks while the user types, then goes back to waving on step 1', async ({ page }) => {
   await openApp(page);
   expect(await lumiState(page)).toBe('wave');
+  await reachNotes(page);
   await page.locator('#guideText').pressSequentially('我重新设计了');
   expect(await lumiState(page)).toBe('think');
   await expect.poll(() => lumiState(page), { timeout: 5000 }).toBe('wave');
@@ -409,6 +409,7 @@ const played = (a, b) => (b.t - a.t + a.d) % a.d;
 
 test('without a think clip, typing keeps the same wave playing', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   await page.evaluate(() => { LUMI_CLIPS.think = null; });
   const video = page.locator(WAVE);
   await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(1);
@@ -430,6 +431,7 @@ test('without a think clip, typing keeps the same wave playing', async ({ page }
 
 test('typing shows the think clip; the wave comes back where it stopped', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   const videos = page.locator('video[data-lumi-video]');
   const wave = await page.locator(WAVE).elementHandle();
   await expect.poll(() => wave.evaluate((v) => v.currentTime)).toBeGreaterThan(1);
@@ -462,6 +464,7 @@ test('typing shows the think clip; the wave comes back where it stopped', async 
 
 test('after a few rounds of typing, a re-render keeps the wave on the same frame', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   const videos = page.locator('video[data-lumi-video]');
   await expect.poll(() => videos.first().evaluate((v) => v.currentTime)).toBeGreaterThan(0.5);
   // Each round hides the wave behind the think clip; Chrome pauses it while it is hidden,
@@ -490,6 +493,7 @@ test('after a few rounds of typing, a re-render keeps the wave on the same frame
 
 test('a re-render on the same page keeps Lumi and does not fade the page in again', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   await expect(page.locator(WAVE)).toBeVisible();
   const before = await page.evaluate(() => {
     const img = document.querySelector('img.intro-lumi'), vs = [...document.querySelectorAll('video[data-lumi-video]')];
@@ -569,7 +573,7 @@ const clipInfo = (page) => page.evaluate(() => {
     const v = document.querySelector(`video[data-lumi-video][src="assets/lumi/${src}.webm"]`), b = v.getBoundingClientRect();
     return { shown: v.getClientRects().length > 0, opacity: v.style.opacity, paused: v.paused, pinned: v.style.position === 'absolute', w: Math.round(b.width), h: Math.round(b.height), sw: v.style.width, sh: v.style.height };
   };
-  return { wave: one('wave'), think: one('think'), art: Math.round(document.querySelector('.guide-row').getBoundingClientRect().height) };
+  return { wave: one('wave'), think: one('think'), art: Math.round(document.querySelector('.lesson-coach').getBoundingClientRect().height) };
 });
 
 test('a new clip with no frame after 1.5 s leaves the old clip on screen; it switches once the frame comes', async ({ page }) => {
@@ -619,6 +623,7 @@ test('going back to the old clip while the new one has no frame cancels the swit
 
 test('after a cancelled switch, typing again shows the think clip once it has a frame', async ({ page }) => {
   await openApp(page);
+  await reachNotes(page);
   await expect(page.locator(WAVE)).toBeVisible();
   await handedOver(page);
   await holdFrames(page);
@@ -640,7 +645,7 @@ test('while the preloaded think clip has no metadata yet, Lumi keeps her box siz
   await expect.poll(() => page.locator(WAVE).evaluate((v) => v.readyState)).toBeGreaterThanOrEqual(1);
   const box = () => page.evaluate(() => {
     const w = document.querySelector('video[src="assets/lumi/wave.webm"]'), t = document.querySelector('video[src="assets/lumi/think.webm"]'), h = (x) => Math.round(x.getBoundingClientRect().height);
-    return { wave: h(w), think: t.getClientRects().length ? h(t) : null, thinkState: t.readyState, thinkCss: t.style.cssText, art: h(document.querySelector('.guide-row')) };
+    return { wave: h(w), think: t.getClientRects().length ? h(t) : null, thinkState: t.readyState, thinkCss: t.style.cssText, art: h(document.querySelector('.lesson-coach')) };
   });
   const before = await box();
   expect(before).toMatchObject({ think: null, thinkState: 0 });
@@ -679,6 +684,7 @@ test('Lumi jumps when the story score rises', async ({ page }) => {
   await fillStepOne(page, NOTES);
   await page.click('#footer [data-action="next"]');
   await expect.poll(() => lumiState(page), { timeout: 5000 }).toBe('idle');
+  await page.click('[data-action="lessonAll"]');
   await page.click('[data-action="focus:reframe"]');
   await page.fill('#guideText', '大家以为是效率问题，其实是团队不信任自动生成的结论。');
   await page.press('#guideText', 'Enter');
@@ -688,7 +694,7 @@ test('Lumi jumps when the story score rises', async ({ page }) => {
 
 test('Lumi cheers on the download page', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   await expect.poll(() => page.evaluate(() => lumiAnim.state)).toBe('cheer');
   // It stays until the user leaves the page.
@@ -738,7 +744,7 @@ test('reduced motion keeps the still on the download page and loads no cheer cli
   const clipRequests = [];
   page.on('request', (r) => { if (/assets\/lumi\/cheer\.(webm|webp)/.test(r.url())) clipRequests.push(r.url()); });
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="publish"]');
   expect(await page.evaluate(() => lumiAnim.state)).toBe('cheer');
   await page.waitForTimeout(500);
@@ -766,7 +772,7 @@ const visibleLumiWidths = (page) => page.$$eval('img[data-lumi]', (els) =>
 
 test('every step shows a loaded Lumi image, not its alt text', async ({ page }) => {
   await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   for (const step of ['dump', 'story', 'build', 'defend', 'publish']) {
     await page.click(`#sidebar [data-page="${step}"]`);
     await expect.poll(() => visibleLumiWidths(page), { message: step }).not.toContainEqual(0);
@@ -780,7 +786,7 @@ test('a clip whose files do not load falls back to the still, on step 1 and the 
   let failed = webpFailed('wave');
   await openApp(page);
   await failed;
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   for (const [step, clip] of [['dump', 'wave'], ['publish', 'cheer']]) {
     if (step === 'publish') failed = webpFailed(clip);
     await page.click(`#sidebar [data-page="${step}"]`);
@@ -792,9 +798,9 @@ test('a clip whose files do not load falls back to the still, on step 1 and the 
   }
 });
 
-test('the guide Lumi on the download page is one fixed box, 72px (48px on a phone), same for the still and the clip', async ({ page }) => {
+test('the download page shows the preview card and Lumi on a fixed stage, same box for the still and the clip', async ({ page }) => {
   let clipBox;
-  for (const [w, h, size] of [[1900, 1000, 72], [1280, 900, 72], [390, 844, 48]]) {
+  for (const [w, h, stage] of [[1900, 1000, [280, 300]], [1280, 900, [240, 260]], [390, 844, [160, 172]]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const reduce of [false, true]) {
       await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
@@ -802,19 +808,24 @@ test('the guide Lumi on the download page is one fixed box, 72px (48px on a phon
       // The sample stays loaded after a reload, so only load it once.
       await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
       if (!reduce) {
-        await expect(page.locator('.guide-row video[data-lumi-video]')).toBeVisible();
-        await expect(page.locator('.guide-row img[data-lumi]')).toBeHidden();
+        await expect(page.locator('.dl-stage video[data-lumi-video]')).toBeVisible();
+        await expect(page.locator('.dl-stage img[data-lumi]')).toBeHidden();
       }
       const title = await page.evaluate(() => getScenes()[0][state.lang]);
       await expect(page.locator('.dl-preview .dl-slide .slide.cover h2')).toHaveText(title);
       await expect(page.locator('.dl-preview .dl-score strong')).toContainText('/6');
-      expect(await page.locator('.dl-stage').count(), `${w} no second Lumi stage`).toBe(0);
-      expect(await page.locator('[data-lumi]:not(.sc-face):visible, video[data-lumi-video]:visible').count(), `${w} one Lumi on screen`).toBe(1);
-      const media = await page.evaluate(() => {
-        const el = [...document.querySelectorAll('.guide-row > [data-lumi], .guide-row > video')].find((e) => getComputedStyle(e).display !== 'none');
-        return [el.offsetWidth, el.offsetHeight];
+      // Measure after the page's arrive slide-in (translateY 5px to 0) has ended. Mid-slide both rects carry a
+      // fractional translate, and the media top at 1280 is exactly -13.5px from the stage, so the float noise left
+      // after subtracting them rounded to -13 one run and -14 the next. Settled values are exact, so no rounding.
+      // Waits for children too, so an entrance added later inside the page is covered; looping animations never finish.
+      await page.evaluate(() => Promise.all(document.querySelector('#content .page').getAnimations({ subtree: true })
+        .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+      const [st, media] = await page.evaluate(() => {
+        const st = document.querySelector('.dl-stage').getBoundingClientRect();
+        const m = [...document.querySelectorAll('.dl-stage > *')].find((el) => getComputedStyle(el).display !== 'none').getBoundingClientRect();
+        return [[st.width, st.height], [m.x - st.x, m.y - st.y, m.width, m.height]];
       });
-      expect(media, `${w} guide box`).toEqual([size, size]);
+      expect(st, `${w} stage`).toEqual(stage);
       if (reduce) expect(media, `${w} still vs clip`).toEqual(clipBox);
       else clipBox = media;
     }
@@ -833,7 +844,7 @@ test('without assets/lumi/ the download page still bounces in place and never sc
     const failed = page.waitForEvent('requestfailed', (r) => r.url().endsWith('assets/lumi/cheer.webp'));
     await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
     await failed;
-    const still = page.locator('.guide-row img[data-lumi]');
+    const still = page.locator('.dl-stage img[data-lumi]');
     await expect(still).toBeVisible();
     await expect.poll(() => animationName(still), { message: `${w}` }).toBe('lumiCheer');
     // lumiCheer lifts by 10px and scales from the bottom centre: while it runs (4 x 0.6 s) the centre stays put
@@ -868,7 +879,7 @@ test('the cheer clip on the download page stays inside the viewport and the page
     await page.setViewportSize({ width: w, height: 1000 });
     await openApp(page, { http: true });
     await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
-    const video = page.locator('.guide-row video[data-lumi-video]');
+    const video = page.locator('.dl-stage video[data-lumi-video]');
     await expect(video).toBeVisible();
     expect(await sidewaysScroll(page), `${w} sideways scroll`).toBe(0);
     // Rightmost opaque pixel over one whole play, stepped frame by frame while paused.
@@ -1037,7 +1048,7 @@ test('the download page Lumi takes the same box whether the clip plays or the st
     if (blocked) await page.context().route(/assets\/lumi\//, (route) => route.abort());
     await openApp(page);
     await page.evaluate(() => go('publish'));
-    const media = page.locator(blocked ? '.guide-row img[data-lumi="clip"]' : '.guide-row video[data-lumi-video][src="assets/lumi/cheer.webm"]');
+    const media = page.locator(blocked ? '.dl-stage img[data-lumi="clip"]' : '.dl-stage video[data-lumi-video][src="assets/lumi/cheer.webm"]');
     await expect(media).toBeVisible();
     if (blocked) await expect.poll(() => media.evaluate((el) => el.getAttribute('src').startsWith('data:'))).toBe(true);
     // Layout box, not the bounding rect: the fallback still runs the lumiCheer transform.
@@ -1050,75 +1061,55 @@ test('the download page Lumi takes the same box whether the clip plays or the st
   }
 });
 
-// Row 15 (Lu #31889, #31892): Lumi is part of the process. One fixed place at the top of every step, her bubble is the page title.
-test('Lumi sits in the same place on every step, 72px (48px on a phone), and clears the content around it', async ({ page }) => {
-  for (const [w, size] of [[1905, 72], [1512, 72], [1280, 72], [1001, 72], [721, 72], [720, 48], [390, 48]]) {
+test('step 1 Lumi is the centered focus, large enough to read, and clears the question below', async ({ page }) => {
+  for (const [w, width] of [[1905, 248], [1512, 220], [1280, 220], [390, 148]]) {
     await page.setViewportSize({ width: w, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const errors = await openApp(page);
-    await page.evaluate(() => { if (!state.sample) loadSample(); });
-    let ref = null;
-    for (const pg of ['dump', 'build', 'story', 'defend', 'publish']) {
-      await page.evaluate((x) => go(x), pg);
-      const at = `${w}px ${pg}`;
-      await expect(page.locator('.guide-avatar')).toHaveCount(1);
-      expect(await page.locator('[data-lumi]:not(.sc-face):visible, video[data-lumi-video]:visible').count(), `${at} one Lumi`).toBe(1);
-      const m = await page.evaluate(() => {
-        const a = document.querySelector('.guide-avatar').getBoundingClientRect(), b = document.querySelector('.guide-bubble').getBoundingClientRect(), c = document.querySelector('#content').getBoundingClientRect();
-        const next = [...document.querySelectorAll('#content .page > *')].find((e) => !e.matches('.heading-guide, .first-run, .connect-prompt') && !['absolute', 'fixed'].includes(getComputedStyle(e).position));
-        return { w: a.width, h: a.height, ay: a.y + scrollY, bx: b.x - c.x, hr: document.querySelector('.heading-guide').getBoundingClientRect().bottom, nextTop: next ? next.getBoundingClientRect().top : null };
-      });
-      expect([m.w, m.h], `${at} box`).toEqual([size, size]);
-      // The dump step has the connect card above it; on the story step the score card stacks above the title below 1280px.
-      if (pg !== 'dump') {
-        if (!ref) ref = m;
-        expect(Math.abs(m.bx - ref.bx), `${at} bubble x`).toBeLessThanOrEqual(0.5);
-        if (pg !== 'story' || w >= 1280) expect(Math.abs(m.ay - ref.ay), `${at} avatar y`).toBeLessThanOrEqual(0.5);
-      }
-      // The story page's score card sits beside the title, so only the other steps have a plain block below it.
-      if (pg !== 'story' && m.nextTop !== null) expect(m.nextTop - m.hr, `${at} gap below the bubble`).toBeGreaterThanOrEqual(16);
-      expect(await sidewaysScroll(page), `${at} sideways scroll`).toBe(0);
-    }
+    const shown = page.locator(`${WAVE}:visible, img.intro-lumi[data-lumi]:visible`).first();
+    await expect(shown).toBeVisible();
+    const lumi = await shown.boundingBox();
+    expect(Math.round(lumi.width), `${w}px`).toBe(width);
+    const lesson = await page.locator('#content .lesson').boundingBox();
+    expect(Math.abs((lumi.x + lumi.width / 2) - (lesson.x + lesson.width / 2)), `${w}px centered`).toBeLessThanOrEqual(2);
+    const choices = await page.locator('.lesson-choices').boundingBox();
+    expect(choices.y - (lumi.y + lumi.height), `${w}px above the question`).toBeGreaterThanOrEqual(24);
+    expect(await page.locator('#content img[data-lumi], #content video[data-lumi-video]').evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length).length), `${w}px one Lumi`).toBe(1);
+    expect(await sidewaysScroll(page), `${w}px sideways scroll`).toBe(0);
     expect(errors).toEqual([]);
   }
 });
 
-test('a choice gets a reply in the bubble; the bubble keeps its size and goes back to the title', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openApp(page);
-  const title = await page.locator('.guide-bubble h1').innerText();
-  const box = () => page.evaluate(() => { const a = document.querySelector('.guide-avatar').getBoundingClientRect(), b = document.querySelector('.guide-bubble').getBoundingClientRect(), r = document.querySelector('.setup-label').getBoundingClientRect(); return { ax: a.x, ay: a.y, bx: b.x, bh: b.height, below: r.y }; });
-  const before = await box();
-  await page.locator('[data-action="purpose:interview"]').click();
-  await expect(page.locator('.guide-say')).toHaveText(/面试/);
-  await expect(page.locator('.guide-bubble')).toHaveClass(/saying/);
-  expect((await page.locator('.guide-bubble h1').boundingBox()).width, 'title kept for screen readers, not shown').toBeLessThanOrEqual(1);
-  const during = await box();
-  expect([during.ax, during.ay, during.bx], 'avatar and bubble stay put').toEqual([before.ax, before.ay, before.bx]);
-  expect(during.bh, 'bubble keeps its height').toBeGreaterThanOrEqual(before.bh - 0.1);
-  expect(Math.abs(during.below - before.below), 'content below does not jump').toBeLessThanOrEqual(0.5);
-  await page.locator('[data-action="duration:15"]').click();
-  await expect(page.locator('.guide-say')).toHaveText(/15 分钟/);
-  expect(await page.locator('.guide-say').count()).toBe(1);
-  // Back to the title once the reply has run its time.
-  await page.evaluate(() => lumiSay('测试回应', 300));
-  await expect(page.locator('.guide-say')).toHaveText('测试回应');
-  await expect(page.locator('.guide-say')).toHaveCount(0, { timeout: 3000 });
-  await expect(page.locator('.guide-bubble h1')).toHaveText(title);
-  // The reply belongs to its page: it is gone after leaving the step.
-  await page.evaluate(() => lumiSay('只属于第一步'));
-  await page.evaluate(() => go('story'));
-  await expect(page.locator('.guide-say')).toHaveCount(0);
+test('step 1 Lumi stays centered when a purpose is picked', async ({ page }) => {
+  for (const w of [1905, 1512, 1280, 721]) {
+    for (const lang of ['zh', 'en']) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openApp(page);
+      await page.evaluate((l) => { state.lang = l; render(); }, lang);
+      const at = `${w}px ${lang}`;
+      const lumiBox = () => page.locator(`${WAVE}:visible, img.intro-lumi[data-lumi]:visible`).first().boundingBox();
+      const before = await lumiBox();
+      await page.locator('[data-action="purpose:interview"]').click();
+      await expect(page.locator('[data-action="purpose:interview"]')).toHaveClass(/selected/);
+      const after = await lumiBox();
+      expect([Math.round(after.x), Math.round(after.y)], `${at} Lumi stays put`).toEqual([Math.round(before.x), Math.round(before.y)]);
+      const lesson = await page.locator('#content .lesson').boundingBox();
+      expect(Math.abs((after.x + after.width / 2) - (lesson.x + lesson.width / 2)), `${at} centered`).toBeLessThanOrEqual(2);
+      expect(await sidewaysScroll(page), `${at} sideways scroll`).toBe(0);
+    }
+  }
 });
 
-test('the download page has one Lumi, the guide avatar, and no second stage', async ({ page }) => {
+test('the download page Lumi is 60% of its first 673px size from 1272px up', async ({ page }) => {
   for (const w of [1905, 1512, 1280]) {
     await page.setViewportSize({ width: w, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openApp(page);
     await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
-    await expect(page.locator('.dl-stage')).toHaveCount(0);
-    expect(await page.locator('.guide-avatar').evaluate((el) => [el.offsetWidth, el.offsetHeight]), `${w}px`).toEqual([72, 72]);
+    const still = page.locator('.dl-stage img[data-lumi]');
+    await expect(still).toBeVisible();
+    expect(await still.evaluate((el) => [el.offsetWidth, el.offsetHeight]), `${w}px`).toEqual(w >= 1600 ? [256, 268] : [220, 230]);
   }
 });
 
@@ -1132,15 +1123,20 @@ test('step 5 aligns the preview card to the top of the file list and spans botto
     const list = await page.locator('.dl-card .pkg-list').boundingBox();
     const body = await page.locator('.dl-card .pub-body').boundingBox();
     const preview = await page.locator('.dl-card .dl-preview').boundingBox();
-    const openWork = await page.locator('.dl-card .open-work').boundingBox();
     const gh = await page.locator('.dl-card .gh-link').boundingBox();
     const card = await page.locator('.dl-card').boundingBox();
+    const stage = await page.locator('.dl-stage').boundingBox();
     expect(Math.abs(preview.y - list.y), `${w}px preview top aligns with checklist top`).toBeLessThanOrEqual(1);
     expect(gh.width, `${w}px gh-link wider than left column`).toBeGreaterThan(body.width + 100);
     expect(Math.abs((gh.x + gh.width) - (preview.x + preview.width)), `${w}px gh-link right aligns with preview right`).toBeLessThanOrEqual(1);
-    expect(Math.abs(openWork.width - gh.width), `${w}px open-work matches full card inner width`).toBeLessThanOrEqual(1);
+    const inner = await page.locator('.dl-card').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    });
+    expect(Math.abs(gh.width - inner), `${w}px bottom copy spans the card`).toBeLessThanOrEqual(1);
+    expect(stage.y + stage.height, `${w}px Lumi stage sits above the download card`).toBeLessThanOrEqual(card.y + 1);
+    expect(Math.abs((stage.x + stage.width / 2) - (card.x + card.width / 2)), `${w}px Lumi centered over the card`).toBeLessThanOrEqual(8);
     const sizes = await page.evaluate(() => [
-      parseFloat(getComputedStyle(document.querySelector('.dl-card .open-work')).fontSize),
       parseFloat(getComputedStyle(document.querySelector('.dl-card .gh-link')).fontSize),
       parseFloat(getComputedStyle(document.querySelector('.dl-card .pkg-note')).fontSize),
     ]);
@@ -1160,36 +1156,161 @@ test('step 5 aligns the preview card to the top of the file list and spans botto
   }
 });
 
-test('no reply Lumi can give makes the bubble grow or moves the content below it, on any step, width or language (QA #31973)', async ({ page }) => {
+// Row 15 (Lu #31889, #31892) next to Direction D (Lu 2026-12-24). The one-question view keeps the large centred Lumi. The list view
+// behind "see all" has the small guide Lumi: one fixed place, her bubble is the page title.
+const STEPS = ['dump', 'story', 'build', 'defend', 'publish'];
+const visibleLumis = (page) => page.locator('#content [data-lumi]:not(.sc-face):visible, #content video[data-lumi-video]:visible');
+/** Open a step in the one-question view or in the list view. */
+const openStep = (page, step, all) => page.evaluate(([p, a]) => { state.lessonAll = a; go(p); }, [step, all]);
+
+test('list view: Lumi sits in the same place on steps 1-4, 72px (48px at 720px and below), one per screen', async ({ page }) => {
+  for (const [w, size] of [[1905, 72], [1512, 72], [1280, 72], [1001, 72], [721, 72], [720, 48], [390, 48]]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const errors = await openApp(page);
+    await page.evaluate(() => { if (!state.sample) loadSample(); });
+    let ref = null;
+    for (const step of ['dump', 'build', 'story', 'defend']) {
+      await openStep(page, step, true);
+      const at = `${w}px ${step}`;
+      await expect(page.locator('.guide-avatar'), at).toHaveCount(1);
+      await expect(page.locator('.guide-bubble h1'), at).toBeVisible();
+      await expect(page.locator('#content h1'), `${at} one title`).toHaveCount(1);
+      expect(await visibleLumis(page).count(), `${at} one Lumi`).toBe(1);
+      const m = await page.evaluate(() => {
+        const a = document.querySelector('.guide-avatar').getBoundingClientRect(), b = document.querySelector('.guide-bubble').getBoundingClientRect(), c = document.querySelector('#content').getBoundingClientRect();
+        const next = [...document.querySelectorAll('#content .page > *')].find((e) => !e.matches('.heading-guide, .first-run, .connect-prompt') && !['absolute', 'fixed'].includes(getComputedStyle(e).position));
+        return { w: a.width, h: a.height, ay: a.y + scrollY, bx: b.x - c.x, hr: document.querySelector('.heading-guide').getBoundingClientRect().bottom, nextTop: next ? next.getBoundingClientRect().top : null };
+      });
+      expect([m.w, m.h], `${at} box`).toEqual([size, size]);
+      if (!ref) ref = m;
+      expect(Math.abs(m.bx - ref.bx), `${at} bubble x`).toBeLessThanOrEqual(0.5);
+      // Below 1280px the story step's score card can stack above the title; from there up it sits beside it.
+      if (step !== 'story' || w >= 1280) expect(Math.abs(m.ay - ref.ay), `${at} avatar y`).toBeLessThanOrEqual(0.5);
+      if (step !== 'story' && m.nextTop !== null) expect(m.nextTop - m.hr, `${at} gap below the bubble`).toBeGreaterThanOrEqual(16);
+      expect(await sidewaysScroll(page), `${at} sideways scroll`).toBe(0);
+    }
+    expect(errors).toEqual([]);
+  }
+});
+
+test('one-question view: every step has one large centred Lumi above one question, and no guide avatar', async ({ page }) => {
+  for (const w of [1905, 1512, 390]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await page.evaluate(() => { if (!state.sample) loadSample(); });
+    for (const step of STEPS) {
+      await openStep(page, step, false);
+      const at = `${w}px ${step}`;
+      await expect(page.locator('.guide-avatar'), at).toHaveCount(0);
+      await expect(page.locator('#content h1'), `${at} one question`).toHaveCount(1);
+      expect(await visibleLumis(page).count(), `${at} one Lumi`).toBe(1);
+      const lumi = await visibleLumis(page).first().boundingBox();
+      const lesson = await page.locator('#content .lesson').boundingBox();
+      const bubble = await page.locator('.lesson-bubble').boundingBox();
+      expect(lumi.width, `${at} large`).toBeGreaterThanOrEqual(120);
+      expect(Math.abs((lumi.x + lumi.width / 2) - (lesson.x + lesson.width / 2)), `${at} centred`).toBeLessThanOrEqual(8);
+      expect(lumi.y + lumi.height, `${at} above the bubble`).toBeLessThanOrEqual(bubble.y);
+    }
+  }
+});
+
+for (const [view, all] of [['one-question view', false], ['list view', true]]) {
+  test(`${view}: a choice gets a reply in the bubble; nothing moves and the title comes back`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await openStep(page, 'dump', all);
+    const bubble = page.locator(all ? '.guide-bubble' : '.lesson-bubble');
+    const say = page.locator('.guide-say');
+    const title = await bubble.locator('h1').innerText();
+    const box = async () => {
+      const l = await visibleLumis(page).first().boundingBox(), b = await bubble.boundingBox(), c = await page.locator('.choice-row').first().boundingBox();
+      return [l.x, l.y, b.x, b.y, b.height, c.y].map((n) => Math.round(n));
+    };
+    const before = await box();
+    await page.locator('[data-action="purpose:interview"]').click();
+    await expect(say).toHaveText(/面试/);
+    await expect(say).toHaveCount(1);
+    expect((await bubble.locator('h1').boundingBox()).width, 'title kept for screen readers, not shown').toBeLessThanOrEqual(1);
+    expect(await box(), 'Lumi, bubble and choices stay put').toEqual(before);
+    await page.evaluate(() => lumiSay('测试回应', 300));
+    await expect(say).toHaveText('测试回应');
+    await expect(say).toHaveCount(0, { timeout: 3000 });
+    await expect(bubble.locator('h1')).toHaveText(title);
+    // The reply belongs to its page: it is gone after leaving the step.
+    await page.evaluate(() => lumiSay('只属于第一步'));
+    await page.evaluate(() => go('story'));
+    await expect(say).toHaveCount(0);
+  });
+}
+
+test('one-question view: a reply never covers the next question', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openApp(page);
+  const h1 = page.locator('.lesson-bubble h1'), say = page.locator('.guide-say');
+  await page.locator('[data-action="purpose:interview"]').click();
+  await expect(say).toHaveCount(1);
+  await page.locator('[data-action="lessonNext"]').click();
+  await expect(say).toHaveCount(0);
+  await expect(h1).toHaveText(/面试官是谁/);
+  expect((await h1.boundingBox()).width).toBeGreaterThan(100);
+  // Step 2: saving an answer opens the next question, so that question shows, not the reply to the last one.
+  await page.evaluate(() => { state.found = {}; state.brief = ''; state.focus = null; go('story'); });
+  const first = await h1.innerText();
+  await page.fill('#guideText', '客户每周要等三天才能看到研究结论。');
+  await page.press('#guideText', 'Enter');
+  await expect(h1).not.toHaveText(first);
+  await expect(say).toHaveCount(0);
+  expect((await h1.boundingBox()).width).toBeGreaterThan(100);
+  // Step 3: a reply on one slide is gone on the next slide.
+  await page.evaluate(() => { loadSample(); go('build'); });
+  await page.locator('[data-action="scriptMode:full"]').click();
+  await expect(say).toHaveCount(1);
+  await page.locator('[data-action="lessonNext"]').click();
+  await expect(say).toHaveCount(0);
+});
+
+test('no reply moves the content below the bubble, and the resting bubble fits its title, in either view, on any step, width or language (QA #31973)', async ({ page }) => {
+  test.slow();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const lang of ['zh', 'en']) {
     for (const w of [320, 360, 390, 600, 800, 1001, 1440]) {
       await page.setViewportSize({ width: w, height: 900 });
       await openApp(page);
-      await page.evaluate((l) => { if (!state.sample) loadSample(); state.lang = l; }, lang);
-      for (const pg of ['dump', 'story', 'build', 'defend', 'publish']) {
-        const rows = await page.evaluate((pageName) => {
-          go(pageName);
-          const top = () => { const n = [...document.querySelectorAll('#content .page > *')].find((e) => !e.matches('.heading-guide, .first-run, .connect-prompt') && !['absolute', 'fixed'].includes(getComputedStyle(e).position)); return n ? n.getBoundingClientRect().top + scrollY : 0; };
-          const h = () => document.querySelector('.guide-bubble').getBoundingClientRect().height;
-          const out = [];
-          const b = document.querySelector('.guide-bubble'), kept = b.style.minHeight;
-          b.style.minHeight = '';
-          const natural = b.getBoundingClientRect().height;
-          b.style.minHeight = kept;
-          out.push({ text: 'resting bubble vs title-only height', dh: h() - natural, dt: 0 });
-          for (const text of guideReplies(pageName)) {
+      await page.evaluate((l) => { state.lang = l; state.sample = false; loadSample(); }, lang);
+      for (const all of [false, true]) {
+        // In the one-question view, step 1 has its own replies on three of its questions.
+        const stops = all ? STEPS.map((s) => [s]) : [['dump', 'purpose'], ['dump', 'duration'], ['dump', 'notes'], ...STEPS.slice(1).map((s) => [s])];
+        for (const [step, beat] of stops) {
+          await page.evaluate((b) => { state.dumpBeat = b || null; }, beat);
+          await openStep(page, step, all);
+          const rows = await page.evaluate((s) => {
+            const b = document.querySelector('.guide-bubble, .lesson-bubble');
+            const next = b.closest('.heading-guide, .lesson-coach').nextElementSibling;
+            const h = () => b.getBoundingClientRect().height, top = () => next.getBoundingClientRect().top + scrollY;
+            const kept = b.style.minHeight;
+            b.style.minHeight = '';
+            const natural = h();
+            b.style.minHeight = kept;
+            const out = [{ text: 'resting bubble vs title-only height', dh: h() - natural, dt: 0 }];
+            for (const text of guideReplies(s)) {
+              state.say = null; paintGuide();
+              const h0 = h(), t0 = top();
+              lumiSay(text);
+              out.push({ text, dh: h() - h0, dt: top() - t0 });
+            }
             state.say = null; paintGuide();
-            const h0 = h(), t0 = top();
-            lumiSay(text);
-            out.push({ text, dh: h() - h0, dt: top() - t0 });
+            return out;
+          }, step);
+          expect(rows.length, `${lang} ${w} ${step} ${beat || ''} has replies`).toBeGreaterThan(1);
+          for (const r of rows) {
+            const at = `${lang} ${w} ${step} ${beat || ''} ${all ? 'list' : 'one question'}: ${r.text}`;
+            // The one-question bubble may grow into the room kept under it (step 5 always has that bubble); the list bubble keeps its height.
+            expect.soft(r.dh, `${at}, bubble does not shrink`).toBeGreaterThanOrEqual(-0.5);
+            if ((all && step !== 'publish') || r.text.startsWith('resting')) expect.soft(Math.abs(r.dh), `${at}, bubble height`).toBeLessThanOrEqual(0.5);
+            expect.soft(Math.abs(r.dt), `${at}, content below`).toBeLessThanOrEqual(0.5);
           }
-          return out;
-        }, pg);
-        expect(rows.length, `${lang} ${w} ${pg} has replies`).toBeGreaterThan(0);
-        for (const r of rows) {
-          expect(Math.abs(r.dh), `${lang} ${w} ${pg} bubble height: ${r.text}`).toBeLessThanOrEqual(0.5);
-          expect(Math.abs(r.dt), `${lang} ${w} ${pg} content below: ${r.text}`).toBeLessThanOrEqual(0.5);
         }
       }
     }

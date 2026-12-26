@@ -50,7 +50,7 @@ Material Symbols Outlined, weight 400, 16–20px, inheriting text color. Filled 
 
 ## Mascot
 
-Lumi the mascot is part of the process: on each of the five steps she sits in one fixed place (see "Guide Lumi" below), and she also appears in the story score face and in empty states. Never on the map page, never next to a scene card.
+Lumi the mascot is part of the process: on each of the five steps she carries the page title in her speech bubble (see "Lumi on the five steps" below), and she also appears in the story score face and in empty states. Never on the map page, never next to a scene card.
 
 ## Interaction rules
 
@@ -80,12 +80,13 @@ A page with two jobs shows two sections, each with a 14px/600 label and an optio
 
 Sidebar `side` 232px: logo and the 中/EN toggle on one row, then 40px nav rows. No top bar on desktop; downloads live in step 5. Content padding `s-6` top, `gutter` sides. Composer fixed at the bottom on the same gutter. Under 720px the sidebar hides, the footer stacks and the CTA goes full width at 48px.
 
-### Guide Lumi (Lu #31889, #31892, 2026-12-13; replaces "Step 1 content + Lumi", Option A of 2026-10-27)
+### Lumi on the five steps (Direction D, Lu 2026-12-24; list view from Lu #31889, #31892, 2026-12-13)
 
-Lumi is part of the process, not a picture beside it. Reference: Duolingo desktop, where the owl is in one place on every question and her speech bubble carries the question. On each of the five steps she sits at the top left of the content column: a 72px avatar (48px at 720px and below) and a bubble to its right. **The bubble is the page title**: the page's `h1` (24px/600, 32px on step 1 and 26px on a phone) with the sub line below it. Do not add a second Lumi on a step: the step 1 right-hand Lumi and the step 5 stage are gone.
+Lumi is part of the process, not a picture beside it. Reference: Duolingo desktop, where the owl's speech bubble carries the question. **Her bubble is always the page title** (the page's only `h1`), and there is one Lumi per screen (the story score face does not count). There are two views:
 
-- **Fixed place**: the avatar's visible figure starts on the content edge (each still has a different transparent margin, `GUIDE_PAD` in `index.html` cancels it, so the bubble starts at the same x on every step); its top is the heading's top. Only the pose changes per step (still: `POSE`; step 1 waves, step 5 cheers, both from the existing clips).
-- **Bubble**: page fill, 1px `line` border, `r-surface` corners, a 10px tail on the left. No shadow, no fill colour. Max width 720px (`w-text`), wraps inside the column.
-- **Reply**: a choice or an answer swaps the bubble text for one reply line (24px/600, 20px on a phone) with `lumiSay(text)`; the title stays in the DOM, visually hidden, for screen readers. The reply is a `role="status"` line. The bubble keeps the height it had with the title (no layout jump), Lumi does the `jump` motion once, and after 7 s, or on leaving the step, the title comes back. Replies today: step 1 purpose, length and material saved; step 2 each answered question (`n/6`); step 3 template and outline/full script; step 4 each answered follow-up; step 5 after the package is built. Replies state what happened or what Lumi will do with the choice, in one short line, not a compliment.
-- **Phone**: 48px avatar, bubble beside it, no horizontal scroll.
-- Clip rules (motion.md) are unchanged: still under reduced motion, one clip at a time.
+- **One-question view** (default on every step, and the only view on step 5): one large Lumi centred above the bubble, the bubble holds the one question, the answer is below it. Shown at 390 too. Sizes and checks: `bar.md` mechanism 2 and `decisions.md` 2026-12-24.
+- **List view** ("看全部", steps 1–4): a 72px avatar (48px at 720px and below) at the top left of the content column and the bubble to its right, in the same place on every step. The avatar's visible figure starts on the content edge (each still has a different transparent margin, `GUIDE_PAD` in `index.html` cancels it); its top is the heading's top. Only the pose changes per step. The bubble has page fill, a 1px `line` border, `r-surface` corners and a 10px tail on the left, no shadow, max width 720px (`w-text`); `h1` 24px/600 (32px on step 1, 26px on a phone) with the sub line below it.
+
+**Reply** (both views): a choice or an answer swaps the bubble text for one reply line, in the title's size, with `lumiSay(text)`. The title stays in the DOM, visually hidden, for screen readers; the reply is a `role="status"` line. Lumi does the `jump` motion once, nothing below the bubble moves, and the title comes back after 7 s. A reply belongs to the question on screen: it is dropped as soon as the question, step or view changes, so it never covers the next question. Replies today: step 1 purpose, length and material saved; step 2 each answered question (`n/6`; in the one-question view an answer opens the next question instead); step 3 style and outline/full script; step 4 each answered follow-up; step 5 after the package is built. Replies state what happened or what Lumi will do with the choice, in one short line, not a compliment.
+
+Clip rules (motion.md) are unchanged: still under reduced motion, one clip at a time.
