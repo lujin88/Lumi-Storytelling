@@ -116,10 +116,10 @@ test('what counts as an answer to the question', async ({ page }) => {
     return [sceneStat(getScenes().find((s) => s.job === 'outcome')), kept];
   }, [LOAD + APPROVE, text]);
   for (const [text, stat, kept] of /** @type {[string, string, boolean][]} */ ([
-    ['加载', '10 → 5 分钟', false], ['第一个', '10 → 5 分钟', false], ['后者', '5 → 2 分钟', false], ['2 分钟', '5 → 2 分钟', false],
-    ['5 分钟', '10 → 5 分钟', false], ['审批时间 5 → 2 分钟', '5 → 2 分钟', false], ['审批时间从 5 分钟降到 2 分钟', '5 → 2 分钟', false],
-    // Anything that is not exactly one metric: still a gap, and not story text. New facts stay in the story and can become the result.
-    ['两个都是', '', false], ['不知道', '', false], ['不是加载时间，是审批时间', '', false], ['10 分钟', '', false], ['都不是，错误率从 8% 降到 2%', '8% → 2%', true], ['审批时间从 5 分钟降到 1 分钟', '5 → 1 分钟', true],
+    ['加载', '10 → 5 分钟', false], ['加载时间', '10 → 5 分钟', false], ['审批时间', '5 → 2 分钟', false], ['2 分钟', '5 → 2 分钟', false], ['5 分钟', '10 → 5 分钟', false],
+    // Anything that is not exactly one metric: still a gap. A reply is never story text, even with numbers of its own.
+    ['两个都是', '', false], ['不知道', '', false], ['不是加载时间，是审批时间', '', false], ['10 分钟', '', false], ['第一个', '', false],
+    ['都不是，错误率从 8% 降到 2%', '', false], ['审批时间从 5 分钟降到 1 分钟', '', false],
   ])) expect(await answer(text), text).toEqual([stat, kept]);
 });
 
@@ -225,12 +225,14 @@ test('milliseconds are a unit too', async ({ page }) => {
 
 // Replies that must never pick a metric: the number, the unit or the words are not exactly one of the two.
 const UNCLEAR = {
-  zh: ['2,000 分钟', '2，000 分钟', '2000', '2年', '2 年', '2天', '2 个', '天气', '天空', '今天', '周末', '分钟的那个', '两个都是', '10 分钟', '2 分钟或 5 天', '２，０００分钟', '-2 分钟', '1/2 分钟', '2-3 分钟'],
-  en: ['2,000 minutes', '2,000', '2,00 minutes', '2000 minutes', '2 years', '2 days', '2 people', '2nd', 'today', 'daytime', 'minutes or days', 'both', '10 minutes', '2.5 minutes', '2 minutes or 5 days', 'loading time 5 days', 'the 2-minute one', '-2 minutes', '1/2 minutes', '2-3 minutes', '$2'],
+  zh: ['2,000 分钟', '2，000 分钟', '2000', '2年', '2 年', '2天', '2 个', '天气', '天空', '今天', '周末', '分钟的那个', '两个都是', '10 分钟', '2 分钟或 5 天', '２，０００分钟', '-2 分钟', '1/2 分钟', '2-3 分钟',
+    '不是加载时间从 10 分钟降到 2 分钟', '加载时间从 10 分钟降到 2 分钟，但选审批时间', '10 → 2 分钟或 5 天', '加载时间 10 → 2 分钟', '从 10 分钟降到 2 分钟', '不是 2，3 分钟', '不是 2 分钟', '别选 2 分钟', '不选加载时间', '不要审批时间', '非加载时间', '2s', '2秒', '第一个', '第一项', '第二个', '前者', '后者', '加载时间？', '2？', '①', '2²', '也许加载时间', '加载时间和审批时间', '加载时间 5 天', '时间', '2 分钟吧'],
+  en: ['2,000 minutes', '2,000', '2,00 minutes', '2000 minutes', '2 years', '2 days', '2 people', '2nd', 'today', 'daytime', 'minutes or days', 'both', '10 minutes', '2.5 minutes', '2 minutes or 5 days', 'loading time 5 days', 'the 2-minute one', '-2 minutes', '1/2 minutes', '2-3 minutes', '$2',
+    'not loading time from 10 minutes to 2 minutes', 'Loading time fell from 10 minutes to 2 minutes, but choose approval time', '10 → 2 minutes or 5 days', 'loading time 10 → 2 minutes', 'from 10 to 2 minutes', 'not 2, 3 minutes', 'not 2', 'no, 2 minutes', "isn't loading time", 'not loading time, approval time', 'not approval', '2s', '2 s', '2m', 'first', 'second', 'the second one', 'loading time?', '2 minutes?', 'but loading time', 'loading time or approval time', 'maybe loading', 'time', 'times'],
 };
 const CLEAR = {
-  zh: [['2', 0], ['2.0 分钟', 0], ['２分钟', 0], ['2分钟。', 0], ['两分钟', 0], ['2 min', 0], ['分钟', 0], ['加载', 0], ['加载时间', 0], ['第一个', 0], ['5天', 1], ['天', 1], ['审批时间', 1], ['后者', 1]],
-  en: [['2', 0], ['2.0 minutes', 0], ['2 min', 0], ['2mins', 0], ['Two minutes.', 0], ['minutes', 0], ['Loading time', 0], ['the loading time', 0], ['from 10 to 2 minutes', 0], ['5 days', 1], ['5天', 1], ['approval', 1], ['the second one', 1]],
+  zh: [['2', 0], ['2.0 分钟', 0], ['２分钟', 0], ['2分钟。', 0], ['两分钟', 0], ['2 min', 0], ['分钟', 0], ['加载', 0], ['加载时间', 0], [' 加载 时间！', 0], ['5天', 1], ['5', 1], ['天', 1], ['审批时间', 1]],
+  en: [['2', 0], ['2.0 minutes', 0], ['2 min', 0], ['2mins', 0], ['Two minutes.', 0], ['minutes', 0], ['Loading time', 0], ['the loading time', 0], ['loading times', 0], ['5 days', 1], ['5天', 1], ['approval', 1]],
 };
 for (const lang of /** @type {const} */ (['zh', 'en'])) {
   test(`only a reply that is exactly one metric picks it (${lang})`, async ({ page }) => {
@@ -291,12 +293,48 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) {
   });
 }
 
-test('a question is reworded when the outcome changes, and a clear answer is kept', async ({ page }) => {
+// An answer belongs to the metric it was given for. Editing the outcome keeps it there or asks again; it never moves.
+for (const lang of /** @type {const} */ (['zh', 'en'])) test(`editing the outcome never moves an answer to another metric (${lang})`, async ({ page }) => {
   await openApp(page);
-  expect(await page.evaluate(([a, b]) => {
-    Object.assign(state, { lang: 'zh', brief: '', found: { outcome: { text: a } }, followups: [], skippedFollowups: [], scenes: null });
-    addFollowups(metricFollowup()); state.found.outcome.text = b;
-    const added = addFollowups(metricFollowup()), q = state.followups[0].q; state.followups[0].text = '审批时间';
-    return [added, state.followups.length, q.includes('8 → 4 天'), sceneStat(getScenes().find((s) => s.job === 'outcome'))];
-  }, [TWO.zh, TWO.zh.replace('5 天', '4 天')])).toEqual([0, 1, true, '8 → 4 天']);
+  const zh = lang === 'zh', [a, b] = TWO[lang].split(/(?<=[。.]) ?(?=[A\u5ba1])/), load = zh ? '10 → 2 分钟' : '10 → 2 minutes', two = (x) => x.replace(/5(?= ?(?:天|days))/, '2'), three = (x) => x.replace(/2(?= ?(?:分钟|minutes))/, '3');
+  expect(a + b).toContain(zh ? '审批' : 'Approval');
+  const edit = async (reply, outcome) => {
+    await ask(page, lang, TWO[lang]); await composer(page, reply);
+    await page.evaluate((text) => { state.editing = 'outcome'; render(); /** @type {HTMLTextAreaElement} */ (document.querySelector('#content .inline-edit')).value = text; saveInline('outcome'); }, outcome);
+    return { stat: (await exported(page))[0], open: await page.evaluate(() => openItems().followups) };
+  };
+  const swapped = b + ' ' + a, name = zh ? '加载时间' : 'loading time', unit = zh ? '分钟' : 'minutes', open = { stat: GAP[lang], open: 1 };
+  // Order does not matter.
+  for (const reply of [name, '2', '2 ' + unit, unit]) expect(await edit(reply, swapped), reply).toEqual({ stat: load, open: 0 });
+  for (const reply of zh ? ['第一项', '第一个'] : ['first', 'the first one']) { expect(await edit(reply, TWO[lang]), reply).toEqual(open); expect(await edit(reply, swapped), reply).toEqual(open); }
+  // The number 2 now belongs to the other metric: ask again, with the new numbers in the question.
+  const moved = three(a) + ' ' + two(b);
+  expect(await edit('2', moved)).toEqual(open);
+  await expect(page.locator('#content .fu-list .f-q')).toContainText(zh ? '8 → 2 天' : '8 → 2 days');
+  await page.locator('#content .fu-list li').click();
+  await composer(page, '3');
+  expect(await exported(page)).toEqual([zh ? '10 → 3 分钟' : '10 → 3 minutes']);
+  // A name still says which one.
+  expect(await edit(name, moved)).toEqual({ stat: zh ? '10 → 3 分钟' : '10 → 3 minutes', open: 0 });
+  // Both now end at 2, but only loading did when 2 was given: it stays. If the metric is gone, the only one left is the result.
+  expect(await edit('2', a + ' ' + two(b))).toEqual({ stat: load, open: 0 });
+  expect((await edit(name, b)).stat).toBe(zh ? '8 → 5 天' : '8 → 5 days');
+});
+
+// Where the goal sits in a long line must not matter: no cut may fall between the goal word and the metric.
+for (const lang of /** @type {const} */ (['zh', 'en'])) test(`a goal counts wherever it is in a long line (${lang})`, async ({ page }) => {
+  await openApp(page);
+  const zh = lang === 'zh', goal = zh ? ' 目标是缩短加载时间。' : ' Our goal was to reduce loading time.', outcome = zh ? TWO.zh.replace('审批', '最终审批') : TWO.en.replace('Approval', 'Finally, approval');
+  const wrong = await page.evaluate(([lang, goal, outcome]) => {
+    const out = [], want = /10 → 2/;
+    const offsets = [0, 999, 59990, 499996, 999980]; for (let n = 4960; n <= 5010; n++) offsets.push(n);
+    for (const n of offsets) for (const tail of ['', 'y'.repeat(6000)]) {
+      Object.assign(state, { lang, brief: 'x'.repeat(n) + goal + tail, found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
+      if (!want.test(sceneStat(getScenes().find((s) => s.job === 'outcome')))) out.push(n);
+    }
+    // The change itself, too: no cut inside "from 10 minutes to 2 minutes".
+    for (const n of offsets) { Object.assign(state, { lang, brief: 'x'.repeat(n) + ' ' + outcome.split(/(?<=。|\.) ?/)[0], found: {}, scenes: null }); if (!want.test(sceneStat(getScenes().find((s) => s.job === 'outcome')))) out.push('change ' + n); }
+    return out;
+  }, [lang, goal, outcome]);
+  expect(wrong).toEqual([]);
 });

@@ -119,3 +119,24 @@ test('the text links on the first screen are at least 24px tall at 390px', async
   for (const link of ['[data-action="firstRunSample"]', '.lesson-all .text-link'])
     expect((await page.locator('#content ' + link).boundingBox())?.height, link).toBeGreaterThanOrEqual(24);
 });
+
+for (const lang of ['zh', 'en']) test(`the one-question buttons fit at 320px (${lang})`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openApp(page);
+  // Every question of step 2 with its Previous / Next row, then a follow-up after an unclear reply.
+  const over = await page.evaluate((lang) => {
+    Object.assign(state, { lang, purpose: 'interview', duration: '10', brief: 'x', page: 'story', lessonAll: false, gapsAccepted: true, followups: [{ parent: 'stake', q: 'Why?', text: '' }], skippedFollowups: [], found: {} });
+    const wide = () => { render(); return document.documentElement.scrollWidth - innerWidth; };
+    const out = FOUNDATION.map((f) => { state.focus = f.id; state.threeFocus = null; return wide(); });
+    for (const i of [0, 1, 2]) { state.focus = null; state.threeFocus = i; out.push(wide()); }
+    state.threeFocus = null; state.focus = 'fu0'; out.push(wide());
+    state.followups[0].text = 'not loading time, approval time'; out.push(wide());
+    for (const p of ['dump', 'build', 'defend', 'publish']) { state.page = p; for (const b of p === 'dump' ? ['purpose', 'audience', 'duration', 'notes'] : [null]) { state.dumpBeat = b; out.push(wide()); } }
+    return out;
+  }, lang);
+  expect(over.filter((x) => x > 0)).toEqual([]);
+  // The next button stays on the right, inside the card.
+  const [card, next] = await page.evaluate(() => { state.page = 'story'; state.focus = 'fu0'; render(); return ['.lesson-answer', '.lesson-nav [data-action="lessonNext"]'].map((q) => document.querySelector('#content ' + q).getBoundingClientRect().right); });
+  expect(next).toBeLessThanOrEqual(card);
+  expect(card - next).toBeLessThanOrEqual(24);
+});

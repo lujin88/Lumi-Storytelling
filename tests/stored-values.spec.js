@@ -163,6 +163,8 @@ test.describe('a stored value is huge', () => {
   for (const [name, text] of [
     ['a goal word in every clause', '目标，'.repeat(350000) + END], ['no punctuation', '一二三四五六七八九'.repeat(110000) + END], ['one long number', '1'.repeat(1000000)],
     ['thousands of changes', '加载时间从 12 分钟降到 3 分钟。审批时间从 9 天降到 3 天。'.repeat(30000)], ['line breaks', '\n'.repeat(1000000) + END], ['English', 'Our goal was speed. Time fell from 12 minutes to 3 minutes. '.repeat(16000)],
+    // One line with no sentence end, which nothing may cut.
+    ['one line, thousands of changes', '加载时间从 12 分钟降到 3 分钟，'.repeat(50000)], ['one line, 200 changes far apart', ('x'.repeat(5000) + ' 加载时间从 12 分钟降到 3 分钟，').repeat(200)], ['one line, only measures', '时间'.repeat(500000) + '从 12 分钟降到 3 分钟'], ['one line of words', 'loading '.repeat(125000) + 'time fell from 12 minutes to 3 minutes'], ['spaces', '1' + ' '.repeat(1000000) + 'x'],
   ]) for (const [where, work] of /** @type {[string, any][]} */ ([['the notes', { lang: 'en', brief: text }], ['an answer', { ...GOOD, scenes: null, found: { ...GOOD.found, outcome: { text } } }], ['a slide', { ...GOOD, scenes: GOOD.scenes.map((s) => (s.job === 'outcome' ? { ...s, zh: text, zhp: text } : s)) }]]))
     test(`${where}: ${name}`, async ({ page }) => {
       const errors = await openApp(page, { http: true, storage: { [WORK]: JSON.stringify(work) } });
