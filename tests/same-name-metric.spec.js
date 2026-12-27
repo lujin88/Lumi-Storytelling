@@ -28,6 +28,8 @@ test.describe('ambiguous: Lumi asks and shows a gap', () => {
     ['a goal that says 今天, not 天', 'zh', '目标是今天就省时间。加载时间从 10 分钟降到 2 分钟。审批时间从 8 天降到 5 天。', ['加载时间 10 → 2 分钟', '审批时间 8 → 5 天']],
     ['a goal that says today, not days', 'en', 'Our goal was to save time today. Loading time fell from 10 minutes to 2 minutes. Approval time fell from 8 days to 5 days.', ['loading time 10 → 2 minutes', 'approval time 8 → 5 days']],
     ['a goal with the noun inside another word', 'en', 'Our goal was to save days on the timeline. Loading time fell from 10 minutes to 2 minutes. Approval time fell from 8 days to 5 days.', ['loading time 10 → 2 minutes', 'approval time 8 → 5 days']],
+    ['a goal with only a unit', 'zh', '目标是把时间压到几分钟。时间从 12 分钟降到 3 分钟。时间从 3 天降到 1 天。', ['时间 12 → 3 分钟', '时间 3 → 1 天']],
+    ['a goal with only a unit', 'en', 'Our goal was to bring the time down to minutes. Loading time fell from 10 minutes to 2 minutes. Approval time fell from 8 days to 5 days.', ['loading time 10 → 2 minutes', 'approval time 8 → 5 days']],
     ['three metrics', 'zh', '加载时间从 10 分钟降到 2 分钟。审批时间从 8 天降到 5 天。培训时间从 6 周降到 3 周。', ['加载时间 10 → 2 分钟、审批时间 8 → 5 天，还是培训时间 6 → 3 周？']],
     ['English', 'en', 'Loading time fell from 10 minutes to 5 minutes. Approval time fell from 5 minutes to 2 minutes.', ['loading time 10 → 5 minutes', 'approval time 5 → 2 minutes']],
     ['English plural', 'en', 'Loading times fell from 10 minutes to 5 minutes. Approval times fell from 5 minutes to 2 minutes.', ['loading time 10 → 5 minutes', 'approval time 5 → 2 minutes']],
@@ -47,13 +49,10 @@ test.describe('the story says which one: no question', () => {
   for (const [name, lang, brief, stat] of [
     ['goal names the first metric', 'zh', '目标是缩短加载时间。' + LOAD + APPROVE, '10 → 5 分钟'],
     ['goal names the second metric', 'zh', '目标是缩短审批的时间。' + APPROVE + LOAD, '5 → 2 分钟'],
-    ['goal has only the unit', 'zh', '目标是把时间压到几分钟。时间从 12 分钟降到 3 分钟。时间从 3 天降到 1 天。', '12 → 3 分钟'],
-    ['goal has only the unit, other order', 'zh', '目标是把时间压到 1 天。时间从 3 天降到 1 天。时间从 12 分钟降到 3 分钟。', '3 → 1 天'],
     ['goal beats a result cue', 'zh', '目标是缩短加载时间。' + LOAD + '最后' + APPROVE, '10 → 5 分钟'],
     ['a result cue', 'zh', '最后' + LOAD + APPROVE, '10 → 5 分钟'],
     ['the problem was about one of them', 'zh', '审批时间太长，客户一直抱怨。' + APPROVE + LOAD, '5 → 2 分钟'],
     ['one got worse', 'zh', LOAD + '审批时间从 2 分钟涨到 5 分钟。', '10 → 5 分钟'],
-    ['goal has only the unit, in English', 'en', 'Our goal was to bring the time down to minutes. Approval time fell from 8 days to 5 days. Loading time fell from 10 mins to 2 mins.', '10 → 2 mins'],
     ['goal in English', 'en', 'Our goal was to cut approval time. Approval time fell from 5 minutes to 2 minutes. Loading time fell from 10 minutes to 5 minutes.', '5 → 2 minutes'],
   ]) test(`${name} (${lang})`, async ({ page }) => {
     await openApp(page);
@@ -118,9 +117,9 @@ test('what counts as an answer to the question', async ({ page }) => {
   }, [LOAD + APPROVE, text]);
   for (const [text, stat, kept] of /** @type {[string, string, boolean][]} */ ([
     ['加载', '10 → 5 分钟', false], ['第一个', '10 → 5 分钟', false], ['后者', '5 → 2 分钟', false], ['2 分钟', '5 → 2 分钟', false],
-    ['5 分钟', '10 → 5 分钟', false], ['不是加载时间，是审批时间', '5 → 2 分钟', false],
-    // Fits both or neither: still a gap. New facts stay in the story and can become the result.
-    ['两个都是', '', true], ['不知道', '', true], ['都不是，错误率从 8% 降到 2%', '8% → 2%', true], ['审批时间从 5 分钟降到 1 分钟', '5 → 1 分钟', true],
+    ['5 分钟', '10 → 5 分钟', false], ['审批时间 5 → 2 分钟', '5 → 2 分钟', false], ['审批时间从 5 分钟降到 2 分钟', '5 → 2 分钟', false],
+    // Anything that is not exactly one metric: still a gap, and not story text. New facts stay in the story and can become the result.
+    ['两个都是', '', false], ['不知道', '', false], ['不是加载时间，是审批时间', '', false], ['10 分钟', '', false], ['都不是，错误率从 8% 降到 2%', '8% → 2%', true], ['审批时间从 5 分钟降到 1 分钟', '5 → 1 分钟', true],
   ])) expect(await answer(text), text).toEqual([stat, kept]);
 });
 
@@ -222,4 +221,82 @@ test('milliseconds are a unit too', async ({ page }) => {
     await composer(page, text);
     await expect(page.locator('#content .lumi-fb p'), text).toHaveText(msg);
   }
+});
+
+// Replies that must never pick a metric: the number, the unit or the words are not exactly one of the two.
+const UNCLEAR = {
+  zh: ['2,000 分钟', '2，000 分钟', '2000', '2年', '2 年', '2天', '2 个', '天气', '天空', '今天', '周末', '分钟的那个', '两个都是', '10 分钟', '2 分钟或 5 天', '２，０００分钟', '-2 分钟', '1/2 分钟', '2-3 分钟'],
+  en: ['2,000 minutes', '2,000', '2,00 minutes', '2000 minutes', '2 years', '2 days', '2 people', '2nd', 'today', 'daytime', 'minutes or days', 'both', '10 minutes', '2.5 minutes', '2 minutes or 5 days', 'loading time 5 days', 'the 2-minute one', '-2 minutes', '1/2 minutes', '2-3 minutes', '$2'],
+};
+const CLEAR = {
+  zh: [['2', 0], ['2.0 分钟', 0], ['２分钟', 0], ['2分钟。', 0], ['两分钟', 0], ['2 min', 0], ['分钟', 0], ['加载', 0], ['加载时间', 0], ['第一个', 0], ['5天', 1], ['天', 1], ['审批时间', 1], ['后者', 1]],
+  en: [['2', 0], ['2.0 minutes', 0], ['2 min', 0], ['2mins', 0], ['Two minutes.', 0], ['minutes', 0], ['Loading time', 0], ['the loading time', 0], ['from 10 to 2 minutes', 0], ['5 days', 1], ['5天', 1], ['approval', 1], ['the second one', 1]],
+};
+for (const lang of /** @type {const} */ (['zh', 'en'])) {
+  test(`only a reply that is exactly one metric picks it (${lang})`, async ({ page }) => {
+    await openApp(page);
+    const reply = (text) => page.evaluate(([lang, outcome, text]) => {
+      Object.assign(state, { lang, brief: '', found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
+      addFollowups(metricFollowup()); state.followups[0].text = text;
+      const d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
+      return { stat: d.querySelector('.stat')?.textContent, takeaway: threeDraft()[2], open: openItems().followups, body: foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text };
+    }, [lang, TWO[lang], text]);
+    const stats = lang === 'zh' ? ['10 → 2 分钟', '8 → 5 天'] : ['10 → 2 minutes', '8 → 5 days'];
+    for (const text of UNCLEAR[lang]) expect(await reply(text), text).toEqual({ stat: GAP[lang], takeaway: '', open: 1, body: TWO[lang] });
+    for (const [text, i] of CLEAR[lang]) expect(await reply(text), String(text)).toMatchObject({ stat: stats[i], open: 0, body: TWO[lang] });
+  });
+
+  test(`grouped thousands in the metric itself (${lang})`, async ({ page }) => {
+    await openApp(page);
+    const zh = lang === 'zh', outcome = zh ? '服务器成本从 9,000 元降到 2,000 元。人力成本从 8 天降到 2 天。' : 'Loading time fell from 9,000 ms to 2,000 ms. Approval time fell from 8 days to 2 days.';
+    for (const [text, stat] of zh ? [['2000 元', '9,000 → 2,000 元'], ['2,000', '9,000 → 2,000 元'], ['2', '8 → 2 天']] : [['2000ms', '9,000 → 2,000 ms'], ['2,000', '9,000 → 2,000 ms'], ['2', '8 → 2 days']]) {
+      await ask(page, lang, outcome); await composer(page, text);
+      expect(await exported(page), text).toEqual([stat]);
+    }
+  });
+
+  for (const all of [true, false]) test(`an unclear reply stays open everywhere, then a clear one closes it (${lang}, ${all ? 'list' : 'one question'})`, async ({ page }) => {
+    await openApp(page);
+    const zh = lang === 'zh', guide = page.locator('#content .lumi-guide');
+    await ask(page, lang, TWO[lang]);
+    await page.evaluate((all) => { state.lessonAll = all; render(); }, all);
+    await composer(page, zh ? '今天' : 'today');
+    await expect(guide).toContainText(zh ? '请选择一项变化。' : 'Choose a result.');
+    await expect(page.locator('#content [data-action="fuSkip:0"]')).toHaveCount(1);
+    // One way to leave it: Skip. The feedback's own "Leave it" would say the same thing.
+    await expect(page.locator('#content .lumi-fb [data-action="fbAdd:fu0"]')).toHaveCount(1);
+    await expect(page.locator('#content [data-action="fbSkip"]')).toHaveCount(0);
+    if (all) {
+      await expect(page.locator('#content .fu-head .section-count')).toHaveText(zh ? '1 个待回答' : '1 open');
+      await expect(page.locator('#content .fu-list .f-status')).toHaveText(zh ? '待回答' : 'Open');
+    }
+    expect(await page.evaluate(() => { state.gapsAccepted = true; const done = isDone('story'); state.gapsAccepted = false; return [openItems().followups, publishSignals().ready ?? false, done]; })).toEqual([1, false, false]);
+    // The question is still the current one, so the next reply answers it.
+    await composer(page, zh ? '审批时间' : 'approval time');
+    await expect(guide).toContainText(zh ? 'Lumi 问的都答完了。' : 'No more questions.');
+    if (all) await expect(page.locator('#content .fu-head .section-count')).toHaveText(zh ? '0 个待回答' : '0 open');
+    expect(await exported(page)).toEqual([zh ? '8 → 5 天' : '8 → 5 days']);
+  });
+
+  test(`the goal is read from all of the notes, however long (${lang})`, async ({ page }) => {
+    await openApp(page);
+    const zh = lang === 'zh', goal = zh ? '目标是缩短加载时间。' : 'Our goal was to reduce loading time.';
+    const outcome = zh ? TWO.zh.replace('审批', '最终审批') : TWO.en.replace('Approval', 'Finally, approval');
+    for (const n of [59999, 60000, 60001, 65000, 1000000]) {
+      expect(await page.evaluate(([lang, goal, outcome, n]) => {
+        Object.assign(state, { lang, brief: ('x\n'.repeat(14998) + goal + '\n' + 'y\n'.repeat(500000)).slice(0, n), found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
+        return [sceneStat(getScenes().find((s) => s.job === 'outcome')), threeDraft()[2].includes('10')];
+      }, /** @type {[string, string, string, number]} */ ([lang, goal, outcome, n])), String(n)).toEqual([zh ? '10 → 2 分钟' : '10 → 2 minutes', true]);
+    }
+  });
+}
+
+test('a question is reworded when the outcome changes, and a clear answer is kept', async ({ page }) => {
+  await openApp(page);
+  expect(await page.evaluate(([a, b]) => {
+    Object.assign(state, { lang: 'zh', brief: '', found: { outcome: { text: a } }, followups: [], skippedFollowups: [], scenes: null });
+    addFollowups(metricFollowup()); state.found.outcome.text = b;
+    const added = addFollowups(metricFollowup()), q = state.followups[0].q; state.followups[0].text = '审批时间';
+    return [added, state.followups.length, q.includes('8 → 4 天'), sceneStat(getScenes().find((s) => s.job === 'outcome'))];
+  }, [TWO.zh, TWO.zh.replace('5 天', '4 天')])).toEqual([0, 1, true, '8 → 4 天']);
 });

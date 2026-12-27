@@ -179,8 +179,28 @@ test.describe('a stored value is huge', () => {
   test('every view and the download open with the notes that used to blank the page', async ({ page }) => {
     await opensClean(page, { [WORK]: JSON.stringify({ brief: '目标，'.repeat(350000) + END }) });
   });
+  test('with too many changes to tell apart, nothing is picked', async ({ page }) => {
+    await openApp(page, { http: true, storage: { [WORK]: JSON.stringify({ lang: 'zh', brief: '加载时间从 12 分钟降到 3 分钟。错误从 9 个降到 3 个。'.repeat(400) }) } });
+    const read = () => page.evaluate(() => { state.scenes = null; const s = getScenes().find((x) => x.job === 'outcome'); return [sceneStat(s), s.zh, threeDraft()[2]]; });
+    expect(await read()).toEqual(['', '[待补] 结果', '']);
+    await page.evaluate(() => { state.found.outcome = { text: state.brief }; });
+    expect(await read()).toEqual(['', '[待补] 结果', '']);
+  });
   test('the end of long notes is still read', async ({ page }) => {
     await openApp(page, { http: true, storage: { [WORK]: JSON.stringify({ lang: 'en', brief: '目标，'.repeat(350000) + END }) } });
     expect(await page.evaluate(() => sceneStat(getScenes().find((s) => s.job === 'outcome')))).toBe('8 → 5 days');
+  });
+});
+
+test.describe('a stored text holds nothing but separators', () => {
+  for (const [name, sep] of [['CR', '\r'], ['CRLF', '\r\n'], ['LF', '\n'], ['U+2028', '\u2028'], ['U+2029', '\u2029'], ['tab', '\t'], ['vertical tab', '\v'], ['form feed', '\f'], ['NEL', '\u0085'], ['no-break space', '\u00a0'], ['full-width space', '\u3000'], ['zero-width space', '\u200b'], ['empty', '']]) test(name, async ({ page }) => {
+    const x = sep.repeat(1001);
+    const fill = (v) => (typeof v === 'string' ? x : Array.isArray(v) ? v.map(fill) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, y]) => [k, ['job', 'type', 'parent', 'ev'].includes(k) ? y : fill(y)])) : v);
+    await opensClean(page, { [WORK]: JSON.stringify({ brief: x }) });
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [WORK, JSON.stringify({ ...fill(GOOD), lang: 'zh', purpose: 'interview' })]);
+    await page.reload();
+    expect(await drawAll(page)).toEqual([]);
+    // Separators in the middle of real notes are line breaks.
+    expect(await page.evaluate((x) => pickResult('加载时间很长。' + x + '时间从 8 天降到 5 天。' + x).best?.to, x)).toBe('5');
   });
 });
