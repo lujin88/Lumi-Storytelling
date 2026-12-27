@@ -156,3 +156,31 @@ test('a stored video that is not a video is ignored, on the slide and in the dow
   expect(await page.evaluate(() => [...videoURLs.keys()])).toEqual(['v-0']);
   expect(await page.evaluate(async () => new DOMParser().parseFromString(await presentationExport(), 'text/html').querySelectorAll('.lumi-marker').length)).toBe(0);
 });
+
+test.describe('a stored value is huge', () => {
+  // The first fixture is the one that blanked every view: a goal word in 350,000 clauses.
+  const END = 'Time fell from 8 days to 5 days.';
+  for (const [name, text] of [
+    ['a goal word in every clause', '目标，'.repeat(350000) + END], ['no punctuation', '一二三四五六七八九'.repeat(110000) + END], ['one long number', '1'.repeat(1000000)],
+    ['thousands of changes', '加载时间从 12 分钟降到 3 分钟。审批时间从 9 天降到 3 天。'.repeat(30000)], ['line breaks', '\n'.repeat(1000000) + END], ['English', 'Our goal was speed. Time fell from 12 minutes to 3 minutes. '.repeat(16000)],
+  ]) for (const [where, work] of /** @type {[string, any][]} */ ([['the notes', { lang: 'en', brief: text }], ['an answer', { ...GOOD, scenes: null, found: { ...GOOD.found, outcome: { text } } }], ['a slide', { ...GOOD, scenes: GOOD.scenes.map((s) => (s.job === 'outcome' ? { ...s, zh: text, zhp: text } : s)) }]]))
+    test(`${where}: ${name}`, async ({ page }) => {
+      const errors = await openApp(page, { http: true, storage: { [WORK]: JSON.stringify(work) } });
+      await page.reload();
+      await expect(page.locator('#content h1')).toBeVisible();
+      const t0 = Date.now();
+      const kept = await page.evaluate(() => { const out = []; for (const p of ['dump', 'story', 'build', 'defend', 'publish', 'settings']) { state.page = p; render(); if (!document.querySelector('#content h1')?.textContent.trim()) out.push(p + ' is blank'); } persist(); return out; });
+      console.log(`${where}: ${name}: ${Date.now() - t0}ms`);
+      expect(kept).toEqual([]);
+      expect(errors).toEqual([]);
+      // Reading less of it must not cut what the user wrote.
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lumi-workbench-v1')))).toMatchObject({ brief: work.brief, ...(work.found ? { found: work.found } : {}) });
+    });
+  test('every view and the download open with the notes that used to blank the page', async ({ page }) => {
+    await opensClean(page, { [WORK]: JSON.stringify({ brief: '目标，'.repeat(350000) + END }) });
+  });
+  test('the end of long notes is still read', async ({ page }) => {
+    await openApp(page, { http: true, storage: { [WORK]: JSON.stringify({ lang: 'en', brief: '目标，'.repeat(350000) + END }) } });
+    expect(await page.evaluate(() => sceneStat(getScenes().find((s) => s.job === 'outcome')))).toBe('8 → 5 days');
+  });
+});

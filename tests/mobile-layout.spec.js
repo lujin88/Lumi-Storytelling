@@ -112,3 +112,10 @@ for (const width of [390, 700, 1440]) {
     expect(cols).toBe(width <= 900 ? 2 : 3);
   });
 }
+
+test('the text links on the first screen are at least 24px tall at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await openApp(page);
+  for (const link of ['[data-action="firstRunSample"]', '.lesson-all .text-link'])
+    expect((await page.locator('#content ' + link).boundingBox())?.height, link).toBeGreaterThanOrEqual(24);
+});
