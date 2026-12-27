@@ -338,3 +338,16 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`a goal counts wher
   }, [lang, goal, outcome]);
   expect(wrong).toEqual([]);
 });
+
+test('a goal with a negation never picks the metric it rules out', async ({ page }) => {
+  await openApp(page);
+  for (const [lang, goal, stat] of [
+    ['en', 'Our goal was never to reduce loading time.'], ['en', "Our goal didn't include loading time."], ['en', 'Our goal was no longer loading time.'], ['en', 'The target was anything except loading time.'], ['en', 'Our goal was to reduce approval time instead of loading time.'],
+    ['zh', '目标从来没有包括加载时间。'], ['zh', '目标不包括加载时间。'], ['zh', '目标是审批时间而非加载时间。'], ['zh', '我们不希望只缩短加载时间。'], ['zh', '目标是除了加载时间以外的。'],
+    // The other clause, a limit and words that only look negative still count.
+    ['en', 'Our goal was to reduce approval time, not loading time.', '8 → 5 days'], ['en', 'Our goal was an approval time of no more than 5 days.', '8 → 5 days'], ['zh', '目标是缩短审批时间，不是加载时间。', '8 → 5 天'], ['zh', '目标是让审批时间不超过 5 天。', '8 → 5 天'], ['zh', '我们非常希望缩短审批时间。', '8 → 5 天'],
+  ]) for (const inOutcome of [false, true]) {
+    const got = await page.evaluate(([lang, goal, outcome]) => { Object.assign(state, { lang, brief: goal, found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null }); return sceneStat(getScenes().find((s) => s.job === 'outcome')); }, [lang, goal, inOutcome ? goal + ' ' + TWO[lang] : TWO[lang]]);
+    expect(got, goal + (inOutcome ? ' (in the outcome)' : '')).toBe(stat || '');
+  }
+});
