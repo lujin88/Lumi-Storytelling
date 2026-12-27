@@ -361,14 +361,29 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`a metric excluded 
     const asked = metricFollowup().length, d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
     return { asked, takeaway: threeDraft()[2], stat: d.querySelector('.stat')?.textContent };
   }, [lang, brief, outcome]);
-  for (const goal of zh ? ['加载时间已从目标中排除。', '我们把加载时间排除在目标之外。', '目标中剔除了加载时间。', '加载时间不在目标里。', '加载时间不是我们的目标。']
-    : ['Loading time was excluded from our goals.', 'We excluded loading time from our goals.', 'Loading time was out of scope for our goals.', 'Loading time was not part of our goals.', "Loading time wasn't a goal."]) {
+  for (const goal of zh ? [
+    '加载时间已从目标中排除。', '我们把加载时间排除在目标之外。', '目标中剔除了加载时间。', '加载时间不在目标里。', '加载时间不是我们的目标。',
+    '我们明确把加载时间从本期目标中移除。', '我们明确把加载速度从本期目标中移除。', '加载时间已从本期目标中移除。', '我们从本期目标中移除了加载时间。',
+    '加载时间不计入本期目标。', '加载时间未纳入本期目标。', '我们把加载时间从本期目标中去掉了。', '我们不把加载时间计入本期目标。',
+  ] : [
+    'Loading time was excluded from our goals.', 'We excluded loading time from our goals.', 'Loading time was out of scope for our goals.', 'Loading time was not part of our goals.', "Loading time wasn't a goal.",
+    'We left loading time out of our goals.', 'The team left loading speed out of our goals.', 'We ruled loading time out of our goals.', 'We kept loading time out of our goals.',
+    'We removed loading time from our goals.', 'The team dropped loading speed from our pilot goals.', 'We did not count loading time in our goals.', "Loading time wasn't included in our goals.", "Loading time wasn't a pilot goal.",
+  ]) {
     const gap = { takeaway: '', stat: GAP[lang] };
     expect(await got([goal, loading, approval].join(sp)), goal).toEqual({ asked: 1, ...gap });
     expect(await got(goal, TWO[lang]), goal + ' (changes in the outcome)').toEqual({ asked: 1, ...gap });
     expect(await got([goal, loading].join(sp)), goal + ' (the only metric)').toEqual({ asked: 0, takeaway: '', stat: zh ? '[待补数字]' : '[number needed]' });
+    expect(await got(goal, loading), goal + ' (the only metric in the outcome)').toEqual({ asked: 0, takeaway: '', stat: zh ? '[待补数字]' : '[number needed]' });
     // Another metric that nothing rules out is the result.
     expect((await got([goal, loading, zh ? '错误率从 8% 降到 2%。' : 'Error rate fell from 8% to 2%.'].join(sp))).stat, goal).toBe('8% → 2%');
+  }
+  // Exact seconds/days phrasing across both Gather notes and outcome answer routes.
+  const secLoad = zh ? '加载时间从 16 秒降到 4 秒。' : 'Loading time fell from 16 seconds to 4 seconds.';
+  const dayApprove = zh ? '审批时间从 9 天降到 3 天。' : 'Approval time fell from 9 days to 3 days.';
+  for (const goal of zh ? ['我们明确把加载时间从本期目标中移除。', '加载时间已从本期目标中剔除。'] : ['We left loading time out of our goals.', 'The team left loading speed out of our goals.']) {
+    expect(await got([goal, secLoad, dayApprove].join(sp)), goal + ' (Gather)').toEqual({ asked: 1, takeaway: '', stat: GAP[lang] });
+    expect(await got(goal, [secLoad, dayApprove].join(sp)), goal + ' (outcome)').toEqual({ asked: 1, takeaway: '', stat: GAP[lang] });
   }
   // The other metric is the goal; and 排除, exclude in a goal that takes nothing out.
   const picks = zh ? [['加载时间已从目标中排除，目标是缩短审批时间。', TWO.zh, '8 → 5 天'], ['目标是缩短故障排除时间。', '故障排除时间从 10 小时降到 2 小时。', '10 → 2 小时']]
@@ -412,12 +427,22 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`an exclusion of a 
     const asked = metricFollowup().length, d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
     return { asked, takeaway: !!threeDraft()[2], stat: d.querySelector('.stat')?.textContent };
   }, [lang, lines.join(sp)]);
+  const gotOutcome = (brief, ...lines) => page.evaluate(([lang, brief, outcome]) => {
+    Object.assign(state, { lang, brief, found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
+    const asked = metricFollowup().length, d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
+    return { asked, takeaway: !!threeDraft()[2], stat: d.querySelector('.stat')?.textContent };
+  }, [lang, brief, lines.join(sp)]);
   const picked = (stat) => ({ asked: 0, takeaway: true, stat });
   for (const goal of zh ? [
-    '目标是缩短审批时间（不含周末）。', '目标是缩短审批时间，不包括节假日。', '目标是缩短审批时间（排除测试用户）。', '目标是缩短审批时间，周末不算在内。', '目标是缩短审批时间，把节假日排除在外。', '目标是缩短审批时间，除周末以外。',
-    '除了周末，目标是缩短审批时间。', '目标是剔除异常值后缩短审批时间。', '目标是缩短不含周末的审批时间。', '周末不在目标范围内，目标是缩短审批时间。', '目标是缩短审批时间，不包含加载时间的异常值。', '目标是缩短审批时间，不含周末审批时间。',
+    '目标是缩短审批时间（不含周末）。', '目标是缩短审批时间（不计周末）。', '目标是缩短审批时间（不计入周末）。', '目标是缩短审批时间（不计算周末）。',
+    '目标是缩短审批时间（未计周末）。', '目标是缩短审批时间（不统计周末）。', '目标是缩短审批时间（不考虑周末）。', '目标是缩短审批时间（周末不计）。', '目标是缩短审批时间（非周末）。',
+    '目标是缩短审批时间，不包括节假日。', '目标是缩短审批时间（排除测试用户）。', '目标是缩短审批时间，周末不算在内。', '目标是缩短审批时间，把节假日排除在外。', '目标是缩短审批时间，除周末以外。',
+    '除了周末，目标是缩短审批时间。', '目标是剔除异常值后缩短审批时间。', '目标是缩短不含周末的审批时间。', '目标是缩短不计周末的审批时间。', '周末不在目标范围内，目标是缩短审批时间。',
+    '目标是缩短审批时间，不包含加载时间的异常值。', '目标是缩短审批时间，不含周末审批时间。', '我们把周末从审批时间目标中移除。',
   ] : [
     'Our goal was to reduce approval time excluding weekends.', 'Our goal was to reduce approval time (excluding weekends and holidays).', 'Our goal was to reduce approval time, not including test users.', 'Our goal was to reduce approval time, not counting holidays.', 'Our goal was approval time with weekends excluded.',
+    'Our goal was to reduce approval time (without weekends).', 'Our goal was to reduce approval time, without counting weekends.', 'Our goal was to reduce approval time (weekends not counted).', 'Our goal was to reduce approval time (no weekends).', 'Our goal was to reduce approval time, leaving weekends out.',
+    'We left weekends out of our approval time goal.', 'We removed weekends from our approval time goal.', 'We excluded weekends from our approval time goal.', 'We did not include weekends in our approval time goal.',
     'Our goal was to cut approval time for all users except test users.', 'Excluding outliers, our goal was to reduce approval time.', 'Our goal was to exclude outliers and reduce approval time.', 'Weekends were excluded from our approval time goal.', 'Our goal was to reduce approval time without excluding anyone.',
     'Our goal was to reduce approval time excluding loading time outliers.', 'Our goal was to reduce approval time excluding approval time on weekends.',
   ]) {
@@ -426,11 +451,30 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`an exclusion of a 
     expect(await got(goal, loading, approval), goal + ' (with another time)').toEqual(picked(approve));
     expect(await got(goal, approval, loading), goal + ' (the other order)').toEqual(picked(approve));
     expect(await got(goal, loading), goal + ' (only another time)').toEqual(picked(load));
+    expect(await gotOutcome(goal, approval, errors), goal + ' (outcome, with an error rate)').toEqual(picked(approve));
+    expect(await gotOutcome(goal, loading, approval), goal + ' (outcome, with another time)').toEqual(picked(approve));
+  }
+  // Weekend qualifiers next to the exact 9 -> 3 / 7% -> 1% / 16 -> 4 figures, across Gather and outcome routes.
+  const goalW = zh ? '目标是缩短审批时间（不计周末）。' : 'Our goal was to reduce approval time (without weekends).';
+  const approveW = zh ? '审批时间从 9 天降到 3 天。' : 'Approval time fell from 9 days to 3 days.';
+  const errW = zh ? '错误率从 7% 降到 1%。' : 'Error rate fell from 7% to 1%.';
+  const loadW = zh ? '加载时间从 16 秒降到 4 秒。' : 'Loading time fell from 16 seconds to 4 seconds.';
+  const statW = zh ? '9 → 3 天' : '9 → 3 days';
+  for (const run of [(...a) => got(goalW, ...a), (...a) => gotOutcome(goalW, ...a)]) {
+    expect(await run(approveW, errW)).toEqual(picked(statW));
+    expect(await run(loadW, approveW)).toEqual(picked(statW));
+    expect(await run(approveW)).toEqual(picked(statW));
   }
   // The qualifier next to the numbers is no part of the metric's name either.
-  expect(await got(zh ? '目标是缩短审批时间。' : 'Our goal was to reduce approval time.', loading, zh ? '审批时间（不含周末）从 8 天降到 5 天。' : 'Approval time excluding weekends fell from 8 days to 5 days.')).toEqual(picked(approve));
+  for (const metric of zh ? ['审批时间（不含周末）从 8 天降到 5 天。', '审批时间（不计周末）从 8 天降到 5 天。'] : ['Approval time excluding weekends fell from 8 days to 5 days.', 'Approval time (without weekends) fell from 8 days to 5 days.']) {
+    expect(await got(zh ? '目标是缩短审批时间。' : 'Our goal was to reduce approval time.', loading, metric), metric).toEqual(picked(approve));
+  }
   // Part of a metric left out is not the metric left out.
-  for (const goal of zh ? ['周末的加载时间已从目标中排除。', '目标不包括加载时间的异常值。', '目标不包括周末。'] : ['Loading time on weekends was excluded from our goals.', 'Our goals excluded loading time outliers.', 'Our goals excluded weekends.']) expect(await got(goal, loading), goal).toEqual(picked(load));
+  for (const goal of zh ? ['周末的加载时间已从目标中排除。', '目标不包括加载时间的异常值。', '目标不包括周末。', '周末的加载时间已从本期目标中移除。', '我们把加载时间的异常值从本期目标中移除。', '我们把游客从加载时间目标中移除。']
+    : ['Loading time on weekends was excluded from our goals.', 'Our goals excluded loading time outliers.', 'Our goals excluded weekends.', 'We left loading time on weekends out of our goals.', 'We left loading time outliers out of our goals.', 'We left guest users out of our loading time goal.']) {
+    expect(await got(goal, loading), goal).toEqual(picked(load));
+    expect(await gotOutcome(goal, loading), goal + ' (outcome)').toEqual(picked(load));
+  }
   // The metric itself, under its name or a clear synonym, alone or in a list: ruled out, while the goal beside it stands.
   for (const goal of zh ? ['加载速度已从目标中排除。', '目标不包括周末和加载时间。', '加载时间和审批时间已从目标中排除。', '目标是提高速度，加载时间除外。'] : ['Loading speed was excluded from our goals.', 'Our goals excluded weekends and loading time.', 'Loading time, approval time and cost were excluded from our goals.', 'Our goals were set with loading time excluded.']) {
     expect(await got(goal, loading), goal).toEqual({ asked: 0, takeaway: false, stat: zh ? '[待补数字]' : '[number needed]' });
@@ -441,7 +485,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`an exclusion of a 
 
 test('exclusion words in very long notes are read quickly', async ({ page }) => {
   await openApp(page);
-  const slow = await page.evaluate(() => ['从', '不含', '排除', '时间', '目标是', '除了时间', 'excluding ', 'was excluded ', 'time ', 'quickly ', 'goal was ', 'except time and '].map((x) => {
+  const slow = await page.evaluate(() => ['从', '不含', '不计', '排除', '移除', '时间', '目标是', '除了时间', 'excluding ', 'was excluded ', 'left ', 'removed ', 'without ', 'time ', 'quickly ', 'goal was ', 'except time and '].map((x) => {
     const brief = 'goal 目标 ' + x.repeat(Math.ceil(300000 / x.length)) + ' excluded 排除'; Object.assign(state, { lang: 'en', brief, found: {}, followups: [], skippedFollowups: [], scenes: null });
     const start = performance.now(); getScenes(); return [x, Math.round(performance.now() - start)];
   }).filter(([, ms]) => ms > 3000));
