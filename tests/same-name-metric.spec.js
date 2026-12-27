@@ -351,3 +351,53 @@ test('a goal with a negation never picks the metric it rules out', async ({ page
     expect(got, goal + (inOutcome ? ' (in the outcome)' : '')).toBe(stat || '');
   }
 });
+
+// Loading time was taken out of the goals, so no slide may show it: with a namesake Lumi asks, without one the number is a gap.
+for (const lang of /** @type {const} */ (['zh', 'en'])) test(`a metric excluded from the goals is not highlighted (${lang})`, async ({ page }) => {
+  await openApp(page);
+  const zh = lang === 'zh', sp = zh ? '' : ' ', [loading, approval] = zh ? TWO.zh.split(/(?<=。)/) : TWO.en.split(/(?<=\.) /);
+  const got = (brief, outcome) => page.evaluate(([lang, brief, outcome]) => {
+    Object.assign(state, { lang, brief, found: outcome ? { outcome: { text: outcome } } : {}, followups: [], skippedFollowups: [], scenes: null });
+    const asked = metricFollowup().length, d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
+    return { asked, takeaway: threeDraft()[2], stat: d.querySelector('.stat')?.textContent };
+  }, [lang, brief, outcome]);
+  for (const goal of zh ? ['加载时间已从目标中排除。', '我们把加载时间排除在目标之外。', '目标中剔除了加载时间。', '加载时间不在目标里。', '加载时间不是我们的目标。']
+    : ['Loading time was excluded from our goals.', 'We excluded loading time from our goals.', 'Loading time was out of scope for our goals.', 'Loading time was not part of our goals.', "Loading time wasn't a goal."]) {
+    const gap = { takeaway: '', stat: GAP[lang] };
+    expect(await got([goal, loading, approval].join(sp)), goal).toEqual({ asked: 1, ...gap });
+    expect(await got(goal, TWO[lang]), goal + ' (changes in the outcome)').toEqual({ asked: 1, ...gap });
+    expect(await got([goal, loading].join(sp)), goal + ' (the only metric)').toEqual({ asked: 0, takeaway: '', stat: zh ? '[待补数字]' : '[number needed]' });
+    // Another metric that nothing rules out is the result.
+    expect((await got([goal, loading, zh ? '错误率从 8% 降到 2%。' : 'Error rate fell from 8% to 2%.'].join(sp))).stat, goal).toBe('8% → 2%');
+  }
+  // The other metric is the goal; and 排除, exclude in a goal that takes nothing out.
+  const picks = zh ? [['加载时间已从目标中排除，目标是缩短审批时间。', TWO.zh, '8 → 5 天'], ['目标是缩短故障排除时间。', '故障排除时间从 10 小时降到 2 小时。', '10 → 2 小时']]
+    : [['Loading time was excluded from our goals. Our goal was to cut approval time.', TWO.en, '8 → 5 days'], ['Our goal was to reduce loading time without excluding anyone.', loading, '10 → 2 minutes']];
+  for (const [goal, outcome, stat] of picks) expect(await got(goal, outcome), goal).toMatchObject({ asked: 0, stat });
+});
+
+for (const lang of /** @type {const} */ (['zh', 'en'])) test(`the question goes once its metrics are replaced (${lang})`, async ({ page }) => {
+  await openApp(page);
+  const zh = lang === 'zh', errors = zh ? '错误率从 8% 降到 2%。' : 'Error rate fell from 8% to 2%.', questions = page.locator('#content .fu-list .f-q'), metric = questions.filter({ hasText: zh ? '结果页要突出哪项变化' : 'Which change should the result slide' });
+  const edit = (text) => page.evaluate((text) => { state.editing = 'outcome'; render(); /** @type {HTMLTextAreaElement} */ (document.querySelector('#content .inline-edit')).value = text; saveInline('outcome'); }, text);
+  const open = () => page.evaluate(() => openItems().followups);
+  // Unanswered, answered and skipped: each time the question goes, and another question keeps its answer and the focus.
+  for (const how of ['open', 'answered', 'skipped']) {
+    await ask(page, lang, TWO[lang]);
+    await page.evaluate(() => { state.followups.push({ parent: 'wisdom', q: 'Other?', text: '' }); state.focus = 'fu1'; render(); });
+    await expect(metric).toHaveCount(1);
+    if (how === 'answered') await page.evaluate((x) => { state.followups[0].text = x; render(); }, zh ? '加载时间' : 'loading time');
+    if (how === 'skipped') await page.evaluate(() => { skipFollowup(0); state.focus = 'fu0'; render(); });
+    await edit(errors);
+    await expect(metric, how).toHaveCount(0);
+    await expect(questions, how).toHaveText(['Other?']);
+    expect(await page.evaluate(() => [state.focus, state.skippedFollowups.length]), how).toEqual(['fu0', 0]);
+    expect(await open(), how).toBe(1);
+    expect(await exported(page), how).toEqual(['8% → 2%']);
+  }
+  // Notes changed on another page: step 5 does not count the old question either.
+  await ask(page, lang, TWO[lang]);
+  expect(await open()).toBe(1);
+  await page.evaluate((x) => { state.found = {}; state.brief = x; state.page = 'publish'; render(); }, errors);
+  expect(await open()).toBe(0);
+});
