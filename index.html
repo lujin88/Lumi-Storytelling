@@ -1555,9 +1555,13 @@ const sentences=s=>String(s||'').split(/(?<=[。！？!?]|\.(?!\d))\s*|\n+/).map
    Nothing is left out, however long the text is. */
 const LINE_MAX=5000;
 function readText(x){const s=String(x||'').replace(/\r\n?|[\u2028\u2029\v\f\x85]/g,'\n');return s.length>LINE_MAX?s.split('\n').flatMap(l=>l.length>LINE_MAX?l.match(new RegExp(`[^]{1,${LINE_MAX}}(?:[，；。]|[,;.]\\s|$)|[^]{1,${LINE_MAX}}`,'g')):[l]).join('\n').replace(/[\d一二两三四五六七八九十百千万半]{40}(?=[\d一二两三四五六七八九十百千万半])/g,'$& '):s}
+/* The sentences of the notes, and the first one that fits each story question, worked out once per change: every view reads them several times. */
+let briefMemo={text:null,list:[],first:{}};
+function briefLines(){if(briefMemo.text!==state.brief)briefMemo={text:state.brief,list:sentences(readText(state.brief)),first:{}};return briefMemo.list}
 const clip=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
-function projectName(){const x=sentences(state.brief)[0]||'';return x?clip(x,16):t('新故事','New story')}
-function fromBrief(f){const r=f.id==='outcome'?pickResult(state.brief):null;if(r?.crowded)return '';return (r?.asked.length?[...new Set(r.asked.map(c=>c.sentence))].join('\n'):r?.best?.sentence)||sentences(readText(state.brief)).find(x=>f.re.test(x))||''}
+function projectName(){const x=briefLines()[0]||'';return x?clip(x,16):t('新故事','New story')}
+function fromBrief(f){const r=f.id==='outcome'?pickResult(state.brief):null;if(r?.crowded)return '';return (r?.asked.length?[...new Set(r.asked.map(c=>c.sentence))].join('\n'):r?.best?.sentence)||firstLine(f)}
+function firstLine(f){const list=briefLines();return briefMemo.first[f.id]??=list.find(x=>f.re.test(x))||''}
 /* A reply to "which change is the result" (metricQuestion) steers the number; it is not story text unless it brings numbers of its own. */
 function foundationValue(f){const a=state.found[f.id],all=(state.followups||[]).filter(x=>x.parent===f.id&&x.text),plain=all.filter(x=>!isMetricQ(x)),base=[a?.text,...plain.map(x=>x.text)].filter(Boolean).join(' '),choice=all.length>plain.length?pickResult(base||briefDrafts()?.outcome||state.brief).choice:null,fu=all.filter(x=>!isMetricQ(x)||(x!==choice&&changesIn(x.text).length)).map(x=>x.text).join(' ');if(a&&a.text)return {text:a.text+(fu?' '+fu:''),src:'answer',base:a.text};if(fu)return {text:fu,src:'answer',base:''};const d=briefDrafts(),b=d?d[f.id]||'':fromBrief(f);return b?{text:b,src:'brief'}:{text:'',src:'missing'}}
 const outcomePick=()=>pickResult(foundationValue(FOUNDATION.find(f=>f.id==='outcome')).text);
