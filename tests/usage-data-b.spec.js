@@ -269,6 +269,28 @@ test('Allow and No thanks look the same, Details opens the privacy page, the car
   await expect(page.locator('.usage-tbd').first()).toContainText('待确认');
 });
 
+for (const lang of ['zh', 'en']) test(`every button the privacy page quotes has that exact label (${lang})`, async ({ page }) => {
+  await open(page);
+  await page.evaluate((lang) => { state.lang = lang; render(); }, lang);
+  const labels = [], read = async (sel) => labels.push(...(await page.locator(sel).allInnerTexts()).map((x) => x.trim()));
+  await read('aside.usage-note button.secondary');
+  await page.locator('[data-action="usageConsent:yes"]').click();
+  await reviewedScore(page);
+  await read('.sc-vote');
+  await page.locator('[data-action="fbVote:up"]').click();
+  await read('.sc-fb-check'); await read('[data-action="fbSend"]');
+  await page.evaluate(() => go('settings'));
+  await read('.usage-note button.secondary'); await read('#content h1');
+  await page.evaluate(() => go('privacy'));
+  const text = await page.locator('.privacy-page').innerText();
+  const quoted = [...text.matchAll(/[「“]([^」”]+)[」”]/g)].flatMap((m) => m[1].split('／'));
+  expect(quoted.length).toBeGreaterThan(6);
+  // The tick's label goes on with its limit in brackets; the page quotes the part before it.
+  expect(quoted.filter((q) => !labels.some((l) => l === q || l.startsWith(q + '（') || l.startsWith(q + ' (')))).toEqual([]);
+  const votes = lang === 'zh' ? ['准', '不准'] : ['Fair', 'Off'];
+  for (const v of votes) expect(quoted).toContain(v);
+});
+
 test('the privacy page follows the language switch and keeps 待确认 placeholders (zh and en)', async ({ page }) => {
   await open(page);
   await page.evaluate(() => go('privacy'));
