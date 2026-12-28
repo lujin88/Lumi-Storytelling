@@ -82,6 +82,7 @@ for (const style of ['empty', 'guizang', 'zara']) {
       const errors = await openApp(page);
       await page.click('[data-action="firstRunSample"]');
       await page.click('#sidebar [data-page="build"]');
+      if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
       await page.selectOption('[data-style-pick]', style);
       await expect(page.locator('#content .deck-thumb').first()).toBeVisible();
       colors[name] = await thumbTextColors(page);
@@ -123,11 +124,13 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     });
 
     await page.click('#sidebar [data-page="defend"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     const closedSummary = page.locator('#content .q-card:not([open]) summary').first();
     await closedSummary.hover();
     expect(await measureRatio(closedSummary)).toBeGreaterThanOrEqual(4.5);
 
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     const deckTitle = page.locator('#content .deck-title').first();
     await deckTitle.hover();
     expect(await measureRatio(deckTitle)).toBeGreaterThanOrEqual(4.5);

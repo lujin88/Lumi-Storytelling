@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp, clickSample } = require('./helpers');
 
 // Fixes from the 2026-10-27 visual audit (V02-V06). The page turns dark from
 // 19:00 to 07:00 local time (applyTheme), so tests set the clock.
@@ -22,6 +22,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     await page.clock.install({ time });
     const errors = await openApp(page);
     await page.click('#sidebar [data-page="story"]');
+    await page.click('[data-action="lessonAll"]');
     await page.click('[data-action="three:1"]');
     await page.keyboard.press('Escape');
     const current = page.locator('#content .foundation-item.current');
@@ -42,8 +43,9 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
   for (const [via, review] of reviews) test(`${theme}: Lumi's review (${via}) leaves the follow-up as the only current row`, async ({ page }) => {
     await page.clock.install({ time });
     const errors = await openApp(page);
-    await page.click('[data-action="loadSample"]');
+    await clickSample(page);
     await page.click('#sidebar [data-page="story"]');
+    await page.click('[data-action="lessonAll"]');
     await page.click('[data-action="three:1"]');
     await page.keyboard.press('Escape');
     const kept = await page.evaluate(() => {
@@ -126,6 +128,7 @@ for (const style of ['empty', 'guizang', 'zara']) {
       const errors = await openApp(page);
       await page.click('[data-action="firstRunSample"]');
       await page.click('#sidebar [data-page="build"]');
+      if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
       await page.selectOption('[data-style-pick]', style);
       await page.locator('#content .deck-thumb').nth(1).click();
       const zoom = page.locator('.modal .deck-zoom');
@@ -160,7 +163,7 @@ test('row 19: CSS and rendered pages use only even px font sizes and zero sidewa
     await page.setViewportSize({ width: w, height: 900 });
     const errors = await openApp(page);
     await page.evaluate(() => { if (!state.sample) loadSample(); });
-    for (const p of ['dump', 'story', 'build', 'defend', 'publish', 'settings', 'support']) {
+    for (const p of ['dump', 'story', 'build', 'defend', 'publish', 'settings', 'support', 'privacy']) {
       await page.evaluate((step) => go(step), p);
       const { overflow, odd } = await page.evaluate(() => {
         const oddEls = [];

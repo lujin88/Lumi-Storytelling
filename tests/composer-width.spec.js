@@ -2,7 +2,7 @@
 // Composer bar fills the content column with equal left and right gutters
 // (decisions.md 2026-10-24, Lu's review point 6). Lu's window is about 1914px wide.
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne } = require('./helpers');
+const { openApp, fillStepOne, reachNotes } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -29,6 +29,7 @@ for (const width of [1914, 1512, 1280]) {
   test(`composer and Next fill the content column at ${width}px, steps 1 and 2`, async ({ page }) => {
     await page.setViewportSize({ width, height: 964 });
     await openApp(page);
+    await reachNotes(page);
     for (const step of [1, 2]) {
       if (step === 2) {
         await fillStepOne(page, NOTES);
@@ -48,6 +49,7 @@ for (const width of [1914, 1512, 1280]) {
 test('stacked composer spans the full content width at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await openApp(page);
+  await reachNotes(page);
   const e = await edges(page);
   expect(e.composer).toEqual(e.column);
   expect(e.cta).toEqual(e.column);

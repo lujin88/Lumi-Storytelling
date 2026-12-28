@@ -67,6 +67,15 @@ function createHandler({ port = DEFAULT_PORT } = {}) {
     } catch {
       return send(res, 404, { code: 'not_found' });
     }
+    // Optional PostHog EU project key. Off unless LUMI_ANALYTICS_KEY is set; never committed.
+    if (file === path.join(ROOT, 'index.html')) {
+      const key = String(process.env.LUMI_ANALYTICS_KEY || '').trim();
+      if (key) {
+        const html = data.toString('utf8');
+        const inject = `<script>window.LUMI_ANALYTICS_KEY=${JSON.stringify(key)}</script>`;
+        data = Buffer.from(html.includes('</head>') ? html.replace('</head>', inject + '</head>') : inject + html);
+      }
+    }
     const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
     // Chrome only seeks a <video> when the server answers byte ranges.
     // We send no validators, so an If-Range can never match: send the whole file.

@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp, clickSample, reachNotes } = require('./helpers');
 
 const ROOT = path.resolve(__dirname, '..');
 const CLIP = { name: 'clip.webm', mimeType: 'video/webm', buffer: fs.readFileSync(path.join(ROOT, 'assets/lumi/wave.webm')) };
@@ -13,9 +13,10 @@ const BLOB_URL = /^blob:/;
 
 async function openBuild(page) {
   const errors = await openApp(page);
-  await page.click('[data-action="loadSample"]');
+  await clickSample(page);
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
   return errors;
 }
 
@@ -31,6 +32,7 @@ async function reloadToBuild(page) {
   await page.reload();
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
 }
 
 const rowVideo = (page, i) => page.locator(`#content .deck-row[data-deck="${i}"] .slide-video`);
@@ -82,10 +84,13 @@ test('on load, stored videos no slide points at are deleted', async ({ page }) =
 
 test('a video on the user\'s own slides is kept while the sample is open', async ({ page }) => {
   const errors = await openApp(page);
+  await reachNotes(page);
   await page.fill('#guideText', 'A redesign of the onboarding flow for a banking app.');
   await page.press('#guideText', 'Enter');
   await page.click('#sidebar [data-page="build"]');
   await expect(page.locator('.page-build')).toBeVisible();
+  if (await page.locator('[data-action="lessonSkip"]').count()) await page.click('[data-action="lessonSkip"]');
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
   await uploadOn(page, 1);
   const id = await page.evaluate(() => state.scenes[1].video);
   await page.click('#sidebar [data-page="dump"]');
