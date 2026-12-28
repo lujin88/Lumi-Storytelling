@@ -11,6 +11,7 @@ for (const lang of ['zh', 'en']) {
     await openApp(page, { storage: { 'lumi-workbench-v1': JSON.stringify({ lang }) } });
     await page.locator('[data-action="firstRunSample"], [data-action="loadSample"]').first().evaluate((el) => el.click());
     await page.locator('#sidebar [data-page="build"]').evaluate((el) => el.click());
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect(page.locator('#content .deck-thumb').first()).toBeVisible();
     // Resize after the first render too, so the fluid mobile thumbnail is covered.
     for (const width of [1512, 1280, 1100, 721, 390]) {

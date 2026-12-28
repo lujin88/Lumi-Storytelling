@@ -111,6 +111,27 @@ test('Static files answer byte ranges, so the page can seek a clip', async () =>
   } finally { server.close(); }
 });
 
+test('index.html stays free of an analytics key unless LUMI_ANALYTICS_KEY is set', async () => {
+  const prev = process.env.LUMI_ANALYTICS_KEY;
+  delete process.env.LUMI_ANALYTICS_KEY;
+  const { server, port } = await start();
+  try {
+    const host = `127.0.0.1:${port}`;
+    const off = await request(port, { headers: { host } });
+    expect(off.status).toBe(200);
+    expect(off.text).not.toContain("window.LUMI_ANALYTICS_KEY=");
+    process.env.LUMI_ANALYTICS_KEY = 'phc_TESTKEY_FROM_ENV';
+    const on = await request(port, { headers: { host } });
+    expect(on.status).toBe(200);
+    expect(on.text).toContain('window.LUMI_ANALYTICS_KEY="phc_TESTKEY_FROM_ENV"');
+    expect(on.text).not.toMatch(/phc_(?!TESTKEY_FROM_ENV)[A-Za-z0-9]+/);
+  } finally {
+    server.close();
+    if (prev === undefined) delete process.env.LUMI_ANALYTICS_KEY;
+    else process.env.LUMI_ANALYTICS_KEY = prev;
+  }
+});
+
 test('A malformed request gets an error and the service keeps running', async () => {
   const { server, port } = await start();
   try {
