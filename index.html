@@ -752,6 +752,7 @@ html.dark :is(#content .deck-thumb,.modal .deck-zoom){color:var(--ink)}
 /* deck: motion + full script */
 .play[data-anim=fade]>:not(img){animation:lmFade .7s ease both}.play[data-anim=rise]>:not(img){animation:lmRise .7s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=zoom]>:not(img){animation:lmZoom .7s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=stagger]>:not(img){animation:lmRise .6s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=stagger]>:nth-child(2){animation-delay:.12s}.play[data-anim=stagger]>:nth-child(3){animation-delay:.24s}.play[data-anim=stagger]>:nth-child(4){animation-delay:.36s}.play[data-anim=stagger]>:nth-child(5){animation-delay:.48s}.play[data-anim=stagger]>:nth-child(n+6){animation-delay:.6s}@keyframes lmFade{from{opacity:0}}@keyframes lmRise{from{opacity:0;transform:translateY(24px)}}@keyframes lmZoom{from{opacity:0;transform:scale(.92)}}@media(prefers-reduced-motion:reduce){.play[data-anim]>*{animation:none!important}}
 #content .deck-meta{display:flex;gap:var(--s-2);align-items:center;flex-wrap:wrap}
+#content .deck-meta[data-number-review]{height:auto;overflow-wrap:anywhere}
 #content .script-seg{margin-left:auto}
 #content .page-build .section-head{display:flex;align-items:center;gap:var(--s-2)}
 #content .deck-say-wrap{margin-top:var(--s-3);padding:var(--s-3) var(--s-4);background:var(--sunken);border-radius:var(--r-control)}
@@ -1834,6 +1835,10 @@ function finish(stat){
  }
  const bound=src&&sources(answer).includes(src);
  const base={lang:L,previous:previous===stat?old?.previous:previous||undefined};
+ if(stat&&previous&&src){
+  base.reviewSource=previous===stat?old.reviewSource:src;
+  base.reviewClosed=previous===stat&&old.reviewClosed
+ }
  state.numberChoices[view.key]=stat?{...base,status:'done',stat,draft:{...getDraft()},src,answer:bound?null:answer,page:src?null:pageText(s,L)}:{...base,status:'skipped',sig:signature(candidates(s,L))};
  ensureThreeDraft();
  reminded='';
@@ -1865,8 +1870,9 @@ function remind(action){
 }
 const actions={ack:x=>{
  const [i,k]=x.split('-').map(Number),s=getScenes()[i],old=alerts(s)[k];
- if(!old)return;
- s.numberAcknowledged=[...list(s.numberAcknowledged),normal(old)];
+ if(old===undefined)return;
+ if(old===null)state.numberChoices[s.slideId].reviewClosed=true;
+ else s.numberAcknowledged=[...list(s.numberAcknowledged),normal(old)];
  persist();render()
 },keep:()=>{
  delete view.scene.numberStale;view.scene[state.lang+'Kept']=true;
@@ -1945,7 +1951,7 @@ function mentions(text,value){
  if(typeof value!=='string')return false;
  const key=normal(value);
  if(!key||typeof text!=='string')return false;
- const line=text.toLowerCase().replace(/(?<![a-z])(days?|hours?|minutes?)\b/g,u=>normal(u)).replace(/\s+/g,'')
+ const line=text.toLowerCase().replace(/(?<![a-z])(days?|hours?|minutes?)\b/g,u=>normal(u)).replace(/([^–-])[ \t]+(?=\d)/g,'$1\n').replace(/[ \t]+/g,'')
   .replace(/(\d+(?:\.\d+)?)[–-](\d+(?:\.\d+)?)(天|小时|分钟|%)/g,'$1$3–$2$3');
  for(let i=line.indexOf(key);i>=0;i=line.indexOf(key,i+1)){
   const before=line.slice(0,i),after=line.slice(i+key.length);
@@ -1963,21 +1969,54 @@ function alerts(s){
   if(sections.length===1&&s.job==='outcome')texts.push(sections[0]);
   for(let j=1;j<sections.length;j+=2)if(+sections[j]===getScenes().indexOf(s)+1)texts.push(sections[j+1])
  }
+ const r=state.numberChoices[s.slideId];
+ let matched=false;
  for(const old of getScenes().flatMap(historyOf)){
   const key=normal(old);
-  if(!muted.includes(key)&&texts.some(x=>mentions(x,old)))found.set(key,old)
+  if(texts.some(x=>mentions(x,old))){
+   matched=true;
+   if(!muted.includes(key))found.set(key,old)
+  }
  }
+ // Shared units can leave no literal old value in the confirmed sentence.
+ if(!matched&&s.job==='outcome'&&r?.status==='done'&&!r.reviewClosed&&r.reviewSource&&
+    r.src===r.reviewSource&&sources(s[L+'p']).concat(sources(s[L])).includes(r.src))return [null];
  return [...found.values()]
 }
-const message=(x,i)=>i===undefined?t(`这页的文字里还有 ${x}，请核对。`,`This slide still says ${x}. Please check it.`):t(`第 ${i+1} 页的文字里还有 ${x}。`,`Slide ${i+1} still says ${x}.`);
+function message(x,i){
+ if(x===null)return i===undefined?t('数字改过了，请核对这页的文字。','You changed the number. Please check the text on this slide.')
+  :t(`数字改过了，请核对第 ${i+1} 页的文字。`,`You changed the number. Please check the text on slide ${i+1}.`);
+ return i===undefined?t(`这页的文字里还有 ${x}，请核对。`,`This slide still says ${x}. Please check it.`)
+  :t(`第 ${i+1} 页的文字里还有 ${x}。`,`Slide ${i+1} still says ${x}.`)
+}
 function notices(s,i){
  return alerts(s).map((x,k)=>`<div class="deck-meta" data-number-review><span data-old-number>${esc(message(x))}</span>${act('ack:'+i+'-'+k,t('知道了','Got it'),'text-link')}</div>`).join('')
 }
-function checkEdit(s,i){
- const r=state.numberChoices[s.slideId],L=state.lang;
- if(r?.status==='done'&&r.lang===L&&r.src&&mentions(r.src,r.previous)){
-  const corrected=candidates(s,L).find(c=>mentions(c.src,r.stat)&&!mentions(c.src,r.previous));
-  if(corrected){r.src=corrected.src;r.answer=sourceAnswer(s)}
+// Compare only the sentence in the field being edited. A matching number
+// elsewhere on this slide cannot become evidence for this choice.
+let editing;
+document.addEventListener('focusin',e=>{
+ const el=e.target;
+ if(!el.matches?.('[data-deck-field="pt"],[data-deck-field="title"]'))return;
+ const s=getScenes()[+el.dataset.i],r=state.numberChoices[s?.slideId];
+ editing=r?.status==='done'&&r.lang===state.lang&&r.src&&sources(el.innerText).includes(r.src)
+  ?{el,src:r.src,line:el.innerText.trim(),record:r}:null
+});
+function checkEdit(s,i,el){
+ const r=state.numberChoices[s.slideId];
+ if(r&&editing?.el===el&&editing.record===r){
+  const {line,src}=editing,now=el.innerText.trim(),start=line.indexOf(src);
+  const next=now.slice(start,now.length-(line.length-start-src.length));
+  if(now===line.slice(0,start)+next+line.slice(start+src.length)){
+   const compact=x=>x.replace(/\s+/g,'');
+   for(const old of historyOf(s)){
+    const before=compact(src),key=compact(old),at=before.indexOf(key);
+    if(at<0||!mentions(src,old))continue;
+    if(compact(next)===before.slice(0,at)+compact(r.stat)+before.slice(at+key.length)){
+     r.src=next;r.answer=sourceAnswer(s);break
+    }
+   }
+  }
  }
  const body=$(`[data-deck="${i}"] .deck-body`);
  if(body){
@@ -2608,8 +2647,8 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details.
 document.addEventListener('click',e=>{const o=e.target.closest?.('[data-styleopt]');if(!o)return;const [k,v]=o.dataset.styleopt.split(':');$('#modal').dataset[k]=v;o.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===o))});
 document.addEventListener('click',e=>{if(state.scoreOpen&&!e.target.closest('.score-wrap')){state.scoreOpen=false;const c=document.querySelector('.score-card.open');if(c){c.classList.remove('open');c.querySelector('.sc-head')?.setAttribute('aria-expanded','false')}}},true);
 document.addEventListener('change',async e=>{if(e.target.dataset?.pkg){const k=e.target.dataset.pkg,sel=pkgSel();state.pkgSel=e.target.checked?[...new Set([...sel,k])]:sel.filter(x=>x!==k);persist();showPkgError(null);const db=$('.pkg-download');if(db){db.disabled=!pkgSel().length;db.textContent=pkgBtnText(pkgSel())}const pn=$('#pkgNote');if(pn)pn.textContent=pkgNoteText(pkgSel());return}if(e.target.id==='styleMd'){const f=e.target.files?.[0];if(!f)return;if(f.size>200000){notify(t('文件太大了，控制在 200KB 以内。','File too large. Keep it under 200KB.'));return}const txt=await f.text();const ta=$('#styleNote');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+txt.trim();notify(t('已读入 ','Loaded ')+f.name);return}if(e.target.id!=='styleImg')return;const f=e.target.files?.[0];if(!f)return;try{await setStyleImg(f)}catch(err){notify(t('这张图片读不了，换一张试试。','Could not read that image.'))}});
-document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||el.dataset.deckField===undefined)return;const i=+el.dataset.i,s=getScenes()[i];if(!s)return;s.userEdited=true;if(el.dataset.deckField==='say'){s[state.lang+'s']=el.innerText.trim();s[state.lang+'sd']=false;delete s[state.lang+'Review'];resultNumbers.checkEdit(s,i);return}invalidateSpeech(s,state.lang);if(el.dataset.deckField==='title'){s[state.lang]=el.innerText.trim()}else{const pts=[...el.closest('.deck-points').querySelectorAll('[data-deck-field="pt"]')].map(x=>x.innerText.trim());s[state.lang+'p']=pts.filter(Boolean).join('\n')}if(s.ev==='missing'&&s[state.lang]&&deckPoints(s).length)s.ev='stated';resultNumbers.checkEdit(s,i);deckRefresh(i)});
-document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.deckField!==undefined){deckCommit();const el=e.target;if(el.dataset.deckField==='pt'&&!el.innerText.trim())setTimeout(render,0);else if(el.dataset.deckField!=='say'&&getScenes()[+el.dataset.i]?.type==='number')setTimeout(()=>{if(state.page==='build'&&!document.activeElement.closest('[data-deck-field],.num-block'))render()},0)}});
+document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||el.dataset.deckField===undefined)return;const i=+el.dataset.i,s=getScenes()[i];if(!s)return;s.userEdited=true;if(el.dataset.deckField==='say'){s[state.lang+'s']=el.innerText.trim();s[state.lang+'sd']=false;delete s[state.lang+'Review'];resultNumbers.checkEdit(s,i,el);return}invalidateSpeech(s,state.lang);if(el.dataset.deckField==='title'){s[state.lang]=el.innerText.trim()}else{const pts=[...el.closest('.deck-points').querySelectorAll('[data-deck-field="pt"]')].map(x=>x.innerText.trim());s[state.lang+'p']=pts.filter(Boolean).join('\n')}if(s.ev==='missing'&&s[state.lang]&&deckPoints(s).length)s.ev='stated';resultNumbers.checkEdit(s,i,el);if(!state.numberChoices[s.slideId]?.src)deckRefresh(i)});
+document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.deckField!==undefined){deckCommit();const el=e.target;if(el.dataset.deckField!=='say'&&getScenes()[+el.dataset.i]?.type==='number')deckRefresh(+el.dataset.i);if(el.dataset.deckField==='pt'&&!el.innerText.trim())setTimeout(render,0);else if(el.dataset.deckField!=='say'&&getScenes()[+el.dataset.i]?.type==='number')setTimeout(()=>{if(state.page==='build'&&!document.activeElement.closest('[data-deck-field],.num-block'))render()},0)}});
 document.addEventListener('keydown',e=>{const el=e.target;if(!el.dataset||el.dataset.deckField===undefined||el.dataset.deckField==='say')return;if(e.key==='Enter'&&!imeKey(e)){e.preventDefault();if(el.dataset.deckField==='pt'||el.dataset.deckField==='title'){const i=+el.dataset.i;deckCommit();if(el.dataset.deckField==='pt'){$(`#content [data-action="deckPt:${i}"]`)?.click()}else{const f=el.closest('.deck-row').querySelector('[data-deck-field="pt"]');f?f.focus():$(`#content [data-action="deckPt:${i}"]`)?.click()}}}else if(e.key==='Escape'&&!imeKey(e)){el.blur()}});
 document.addEventListener('change',e=>{if(e.target.dataset?.deckAnim!==undefined){const i=+e.target.dataset.deckAnim,sc=getScenes()[i];sc.anim=e.target.value;deckCommit();deckRefresh(i);if($('#modal').open){openZoom(i);playAnim(i)}return}if(e.target.dataset?.deckVideo!==undefined){const i=+e.target.dataset.deckVideo,f=e.target.files?.[0];if(!f)return;e.target.value='';if(f.size>VIDEO_MAX_MB*1024*1024){notify(tv('视频太大了，控制在 {size} 以内。','Video too large. Keep it under {size}.'));return}const s=getScenes()[i];if(s)videoPlayable(f).then(ok=>{if(!ok){notify(tv('这个格式放不了，换成 {formats} 再试。','This format won’t play here. Use {formats} instead.'));return}return attachVideo(s,f)}).catch(()=>notify(t('没能换成视频。再试一次，或者换一个文件。','Couldn’t add the video. Try again or use another file.')));return}if(e.target.dataset?.deckType===undefined)return;const i=+e.target.dataset.deckType,s=getScenes()[i];s.type=e.target.value;deckCommit();deckRefresh(i);if($('#modal').open)openZoom(i)});
 let deckDrag=null;document.addEventListener('dragstart',e=>{const r=e.target.closest?.('.deck-row');if(!r)return;if(e.target.closest('[contenteditable]')){e.preventDefault();return}deckDrag=+r.dataset.deck;r.classList.add('dragging')});

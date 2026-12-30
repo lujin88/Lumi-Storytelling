@@ -766,3 +766,81 @@ for(const lang of ['zh','en'])for(const path of ['reload','project']){
   });
  }
 }
+
+for(const lang of ['zh','en']){
+ const zh=lang==='zh',line=zh?'完成率为 42%。':'Completion was 42%.',ack=zh?'知道了':'Got it';
+ async function revise(page,value){
+  await page.click('[data-num=again]');await page.fill('#num-a',value);await page.click('[data-num=save]');
+ }
+ for(const width of [320,390,768,1440])for(const all of [false,true]){
+  test('reminder layout '+[lang,width,all?'all':'single'].join(' '),async({page})=>{
+   await page.setViewportSize({width,height:width<720?844:1024});
+   await build(page,line,lang);await page.click('[data-num=save]');
+   await revise(page,'76');await revise(page,'89');
+   await page.evaluate(all=>{
+    const s=getScenes()[4];s[state.lang+'b']='76%';state.lessonAll=all;render();lumiHush();
+   },all);
+   const row=page.locator('[data-deck="4"]'),reviews=row.locator('[data-number-review]');
+   for(const n of [2,1]){
+    await expect(reviews).toHaveCount(n);
+    await reviews.first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    const title=await row.locator('.deck-title').boundingBox(),pts=await row.locator('.deck-points').boundingBox();
+    let bottom=0;
+    for(const el of await reviews.all()){
+     const box=await el.boundingBox(),btn=await el.locator('button').boundingBox();
+     expect(box.y).toBeGreaterThanOrEqual(bottom);
+     bottom=box.y+box.height;
+     expect(btn.y+btn.height).toBeLessThanOrEqual(bottom+0.5);
+     expect(bottom).toBeLessThanOrEqual(Math.min(title.y,pts.y));
+    }
+    if(process.env.LUMI_LAYOUT_DIR)await page.screenshot({path:process.env.LUMI_LAYOUT_DIR+'/'+[lang,width,all?'all':'single',n].join('-')+'.png',animations:'disabled'});
+    await reviews.first().getByRole('button',{name:ack,exact:true}).click();
+   }
+   await expect(reviews).toHaveCount(0);
+  });
+ }
+ for(const [mode,text,a,b,unit] of [
+  ['range',zh?'耗时为 3 到 5 天之间。':'Time was between 3 and 5 days.','3','5',zh?'天':'days'],
+  ['change',zh?'耗时从 8 降到 3 天。':'Time fell from 8 to 3 days.','8','3',zh?'天':'days'],
+  ['change',zh?'成绩从 60 提高到 80 分。':'It rose from 30 to 42%.',zh?'60':'30',zh?'80':'42',zh?'分':'%']
+ ]){
+  test('shared unit reminder '+text,async({page})=>{
+   await build(page,text,lang);await page.click('[data-num="mode:'+mode+'"]');
+   await page.fill('#num-a',a);await page.fill('#num-b',b);await page.fill('#num-au',unit);
+   if(mode==='change')await page.fill('#num-bu',unit);
+   await page.click('[data-num=save]');await revise(page,'2');
+   await reopenReview(page,'reload',lang);
+   await expect(page.locator('[data-old-number]')).toHaveText(zh?'数字改过了，请核对这页的文字。':'You changed the number. Please check the text on this slide.');
+   const zip=await files(page);
+   expect(zip['storyboard.md']).toContain(text);
+   expect(zip['talk.md']).toMatch(/请核对讲稿|Check the numbers/);
+   await page.getByRole('button',{name:ack,exact:true}).click();
+   await reopenReview(page,'project',lang);
+   await expect(page.locator('[data-old-number]')).toHaveCount(0);
+   expect((await files(page))['storyboard.md']).not.toMatch(/请核对讲稿|Check the numbers/);
+  });
+ }
+ for(const how of ['wrong','paste','typing'])test('original point only '+lang+' '+how,async({page})=>{
+  await build(page,line,lang);await page.click('[data-num=save]');await revise(page,'76');
+  if(how!=='wrong')await revise(page,'89');
+  await page.evaluate(()=>{
+   const sc=getScenes(),L=state.lang;
+   sc[4][L+'p']+='\n'+(L==='zh'?'流失率为 76%。':'Churn was 76%.');
+   sc[5][L+'p']='42%\n76%';sc[3][L+'p']='42% 2026 survey';persist()
+  });
+  await reopenReview(page,'project',lang);
+  if(how!=='wrong')expect(await page.evaluate(()=>[3,5].map(i=>resultNumbers.alerts(getScenes()[i])))).toEqual([['42%'],['42%','76%']]);
+  const pt=page.locator('[data-deck-field=pt]').first(),updated=line.replace('42',how==='wrong'?'35':'89');
+  if(how==='typing'){await pt.fill('');await pt.pressSequentially(updated)}else await pt.fill(updated);
+  await pt.blur();await reopenReview(page,'reload',lang);
+  const zip=await files(page);
+  if(how==='wrong'){
+   expect(zip['index.html']).toContain(zh?'[待补数字]':'[number needed]');
+   expect(Object.values(JSON.parse(zip['lumi-project.json']).numberChoices)).toEqual([]);
+  }else{
+   expect(zip['index.html']).toContain('class="stat">89%');
+   expect(Object.values(JSON.parse(zip['lumi-project.json']).numberChoices)[0].src).toBe(updated);
+   await expect(page.locator('[data-old-number]')).not.toContainText('42%');
+  }
+ });
+}
