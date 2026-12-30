@@ -47,8 +47,8 @@ test('manage, describe and restore slide images on another browser profile',asyn
   }finally{await fresh.close()}
 });
 test('invalid type and storage failure are visible and preserve the slide',async({page})=>{
-  await page.setViewportSize({width:390,height:844});
   await editor(page);
+  await page.setViewportSize({width:390,height:844});
   const addButton=page.locator('[data-photo-pick]');
   const box=await addButton.boundingBox();
   expect(box.width).toBeGreaterThanOrEqual(44);
