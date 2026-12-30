@@ -14,9 +14,9 @@ const example = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, 'prompts', 'e
 const OPENAI = 'https://api.openai.com/v1/images/edits';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/**';
 // OpenAI's "edited" image: a marker, so the test can tell it from the upload.
-const EDITED_B64 = Buffer.from('edited-image').toString('base64');
+const EDITED_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQEdkCAAEcAN27h8qkAAAAAElFTkSuQmCC';
 // 1×1 PNG, the uploaded image.
-const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/wHwAEAQH/7yMK/wAAAABJRU5ErkJggg==';
+const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP438AAAAQBAYDFKhhdAAAAAElFTkSuQmCC';
 
 async function openBuild(page, ids) {
   const out = await openWithKeys(page, ids);
@@ -40,9 +40,16 @@ function claudeReplies(page, output, seen = []) {
   });
 }
 
+async function currentImage(page) {
+  return page.evaluate(async () => {
+    const photo = photos(getScenes()[state.selected || 0]).at(-1);
+    return photo ? readDataURL(await readPhoto(photo)) : null;
+  });
+}
+
 async function uploadImage(page) {
   await page.setInputFiles('#fileInput', { name: 'shot.png', mimeType: 'image/png', buffer: Buffer.from(PNG_B64, 'base64') });
-  await expect.poll(() => page.evaluate(() => /^data:image\/png/.test(state.generatedImage || ''))).toBe(true);
+  await expect.poll(() => currentImage(page)).toBe('data:image/png;base64,' + PNG_B64);
 }
 
 const slideTitle = (page, i) => page.locator(`#slide-${i} h2`);
@@ -102,7 +109,7 @@ test.describe('step 3 send', () => {
     expect(sent.body).toContain('name="image"; filename="image.png"');
     await expect(page.locator('#guideText')).toHaveValue('');
     await expect(inlineError(page)).toHaveCount(0);
-    expect(await page.evaluate(() => state.generatedImage)).toBe('data:image/png;base64,' + EDITED_B64);
+    expect(await currentImage(page)).toBe('data:image/png;base64,' + EDITED_B64);
     expectNoKeyIn(logs);
     expect(errors).toEqual([]);
   });
@@ -169,7 +176,7 @@ test.describe('step 3 send', () => {
     const ex = example('image-edit');
     const { errors } = await openBuild(page, ['claude', 'openai']);
     await uploadImage(page);
-    const before = await page.evaluate(() => state.generatedImage);
+    const before = await currentImage(page);
     await claudeReplies(page, ex.claudeOutput);
     let pending = null;
     const aborted = [];
@@ -184,14 +191,14 @@ test.describe('step 3 send', () => {
     expect(aborted[0]).toContain('ABORTED');
     await pending.fulfill({ json: { created: 0, data: [{ b64_json: EDITED_B64 }] } }).catch(() => {});
     await page.waitForTimeout(300);
-    expect(await page.evaluate(() => state.generatedImage)).toBe(before);
+    expect(await currentImage(page)).toBe(before);
     await expect(inlineError(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
   test('an image request with no image says to upload one, without calling OpenAI', async ({ page }) => {
     const { errors } = await openBuild(page, ['claude', 'openai']);
-    await page.evaluate(() => { state.generatedImage = null; });
+    expect(await currentImage(page)).toBeNull();
     await claudeReplies(page, example('image-edit').claudeOutput);
     let openaiCalls = 0;
     await page.route(OPENAI, (route) => { openaiCalls++; return route.abort(); });
@@ -243,12 +250,12 @@ test.describe('step 3 send', () => {
   test('an OpenAI failure shows its own line and leaves the image as it was', async ({ page }) => {
     const { errors } = await openBuild(page, ['claude', 'openai']);
     await uploadImage(page);
-    const before = await page.evaluate(() => state.generatedImage);
+    const before = await currentImage(page);
     await claudeReplies(page, example('image-edit').claudeOutput);
     await page.route(OPENAI, (route) => route.fulfill({ status: 429, json: { error: { type: 'insufficient_quota', code: 'insufficient_quota', message: 'You exceeded your current quota.' } } }));
     await sendOnBuild(page, '把图里的背景换成深蓝色');
     await expect(inlineError(page)).toContainText('OpenAI 账户没有额度了。充值后再试。');
-    expect(await page.evaluate(() => state.generatedImage)).toBe(before);
+    expect(await currentImage(page)).toBe(before);
     expect(errors).toEqual([]);
   });
 });
