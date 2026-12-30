@@ -12,9 +12,9 @@ const ROOT = path.resolve(__dirname, '..');
 test.describe.configure({ timeout: 120000 }); // each test draws about 200 views
 
 // ---- markers. Field names use letters only: Lumi rewrites digits it can't find in the source.
-const TAIL = `<b id=lumi-marker>M</b> "><i id=lumi-marker2> ' onmouseover=' " data-lumi-attr="x`;
+const TAIL = `<b id=lumi-marker>M</b> "><i id=lumi-markertwo> ' onmouseover=' " data-lumi-attr="x`;
 const m = (field) => `${field} ${TAIL}`;
-const BAD = '#lumi-marker,#lumi-marker2,[onmouseover],[data-lumi-attr]';
+const BAD = '#lumi-marker,#lumi-marker2,#lumi-markertwo,[onmouseover],[data-lumi-attr]';
 const SHORT = ['<b id=lumi-marker>M</b>', '"><i id=lumi-marker2>', `' onmouseover='`]; // audience names: maxlength 24
 const IDS = ['stake', 'challenge', 'reframe', 'decision', 'outcome', 'wisdom'];
 
