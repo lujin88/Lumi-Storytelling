@@ -15,6 +15,18 @@ async function typeClaudeKey(page) {
   await page.fill('#key-claude', KEY);
 }
 
+for (const http of [true, false]) {
+  test(`Settings discloses where text and images go (${http ? 'http' : 'file'})`, async ({ page }) => {
+    await openApp(page, { http });
+    await page.click('#sidebar [data-page="settings"]');
+    const note = page.locator('.settings-note');
+    await expect(note).toContainText('你写的内容和图片会发给处理它的服务商（Claude、OpenAI 或 Gemini）。');
+    await page.evaluate(() => { state.lang = 'en'; render(); });
+    await expect(note).toContainText('What you write and any images you add are sent to the provider that handles them (Claude, OpenAI or Gemini).');
+    if (!http) await expect(note).toContainText('Lumi doesn’t save keys');
+  });
+}
+
 test('file://: a typed key is not saved and is gone after reload', async ({ page }) => {
   const errors = await openApp(page);
   await typeClaudeKey(page);
