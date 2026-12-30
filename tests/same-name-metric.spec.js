@@ -156,14 +156,14 @@ test('reading copies preserve text and mark only result statements and quotes',a
   await build(page,'R&D 用时 < 3 天，满意度 42%。');
   await page.evaluate(()=>{
     const sc=getScenes();
-    sc[0].zh='等了三天';sc[0].zhp='改成每一步由研究员确认。\nR&D 用时 < 3 天，满意度 42%。\n<img onerror=alert(1)>';
+    sc[0].ev='stated';sc[0].zh='等了三天';sc[0].zhp='改成每一步由研究员确认。\nR&D 用时 < 3 天，满意度 42%。\n<img onerror=alert(1)>';
   });
   const zip=await files(page);
   for(const name of ['talk.md','storyboard.md']){
     expect(zip[name]).toContain('R&D 用时 < 3 天');
     expect(zip[name]).not.toContain('<img');
     const marked=zip[name].split('\n').filter(x=>x.includes('[待补数字]'));
-    expect(marked.length).toBeGreaterThanOrEqual(2);
+    expect(marked,zip[name]).toHaveLength(2);
     for(const row of marked)expect(row).toContain('42%');
   }
 });
