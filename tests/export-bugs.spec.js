@@ -14,8 +14,50 @@ const NOTES = [
 const IDS = ['stake', 'challenge', 'reframe', 'decision', 'outcome', 'wisdom'];
 
 test.describe('result slide number', () => {
+  const exportCases = [
+    ['耗时三天，经一周试点缩短到四小时', '三天 → 四小时'],
+    ['耗时从三天，经两次优化降至一天', '三 → 一天'],
+    ['耗时从3天（经2次优化）降至1天', '3 → 1 天'],
+    ['等待时间三天，四周后缩短到四小时', '三天 → 四小时'],
+    ['转化率 12%，两周后提升到 18%', '12% → 18%'],
+    ['耗时三天或四天缩短到两小时', ''],
+    ['同比 -20%', '-20%'],
+    ['同比负20%', '-20%'],
+    ['耗时从2个半小时缩短到一小时', '2 个半小时 → 一小时'],
+    ['等待时间三天，审批时间四天，缩短到两小时', ''],
+    ['发布 2.0 版', ''],
+    ['利润率从-20%提升至-5%', '-20% → -5%'],
+    ['Revenue fell to −20%', '−20%'],
+    ['耗时从三点五天缩短到一天半', '三点五天 → 一天半'],
+    ['从两小时三十分钟缩短到半小时', '两小时三十分钟 → 半小时'],
+    ['从一百零二天缩短到一个半小时', '一百零二天 → 一个半小时'],
+    ['耗时从３天降至４小时', '3 天 → 4 小时'],
+    ['变化为－２０％', '-20%'],
+    ['２０２６年１２月３０日发布 v1.2.3', ''],
+    ['2026-12-30 发布版本 2.3', ''],
+  ];
+  test('exported HTML preserves the complete metric or marks a gap', async ({ page }) => {
+    const errors = await openApp(page);
+    const stats = await page.evaluate(async cases => {
+      state.lang = 'zh';
+      loadSample();
+      const slide = getScenes()[4];
+      const results = [];
+      for (const [text] of cases) {
+        slide.zh = '结果';
+        slide.zhp = text;
+        const doc = new DOMParser().parseFromString(await presentationExport(), 'text/html');
+        results.push(doc.querySelector('#slide-4 .stat')?.textContent);
+      }
+      return results;
+    }, exportCases);
+    expect(stats).toEqual(exportCases.map(([, stat]) => stat || '[待补数字]'));
+    expect(errors).toEqual([]);
+  });
+
   const cases = [
     // [title, body, shown]
+    ...exportCases.map(([text, shown]) => [text, '', shown]),
     ['核对时间从 12 分钟降到 3 分钟', '同一组 5 位研究员\n两周试用，按每条引语计时', '12 → 3 分钟'],
     ['核对引语快多了', '5 位研究员参与\n从 12 分钟降到 3 分钟', '12 → 3 分钟'],
     ['试点四周后，从三天缩短到四小时', '', '三天 → 四小时'],

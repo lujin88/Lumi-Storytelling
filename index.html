@@ -1573,22 +1573,56 @@ function storyComplete(){return !openFoundations().length||state.gapsAccepted}
 /* The big number on a result slide. A before→after change wins, then a single change (降了 40%, 3x faster),
    then any number. At each level the title is read before the body; pickChange() chooses within a text. A number after 从/from is only the
    starting point, so it never stands in for the result; a comparison with a [待补] in it shows as a gap. */
-const TIME_UNIT=/^(?:天|个?小时|分钟|秒钟?|毫秒|周|个月|ms|hours?|hrs?|days?|weeks?|months?|minutes?|mins?|seconds?|secs?)$/i;
-const Q_UNIT='(?:%|％|个百分点|[万亿]?(?:倍|天|个?小时|分钟|秒钟?|毫秒|周|个月|美元|欧元|元|人|位|名|次|个|件|条|步)|[万亿]|(?:x|ms|hours?|hrs?|days?|weeks?|months?|minutes?|mins?|seconds?|secs?|people|users|steps?|times|(?:percentage )?points?)\\b)';
-const Q_DIGITS='\\d+(?:,\\d{3})*(?:\\.\\d+)?',Q_MONEY=`[$¥€£]\\s?${Q_DIGITS}(?:[kmb]\\b)?`;
-const Q_NUM=`(?:${Q_MONEY}|${Q_DIGITS}|(?<![几数第一二两三四五六七八九十百千万半])[一二两三四五六七八九十百千万半]+|\\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)\\b)`;
+const ZH_DIGITS='零〇一二两三四五六七八九十百千万亿半';
+const ZH_DURATION=`(?:天|个半小时|个?小时|分钟|秒钟?|毫秒|周|个月)(?:半|[\\d${ZH_DIGITS}]+(?:小时|分钟|秒钟?))?`;
+const TIME_UNIT=new RegExp(`^(?:${ZH_DURATION}|ms|hours?|hrs?|days?|weeks?|months?|minutes?|mins?|seconds?|secs?)$`,'i');
+const Q_UNIT=`(?:%|％|个百分点|[万亿]?(?:倍|${ZH_DURATION}|美元|欧元|元|人|位|名|次|个|件|条|步)|[万亿]|(?:x|ms|hours?|hrs?|days?|weeks?|months?|minutes?|mins?|seconds?|secs?|people|users|steps?|times|(?:percentage )?points?)\\b)`;
+// Keep numeric tokens whole. Mask dates and version labels without
+// moving offsets used by the title and metric selectors.
+const Q_DIGITS='(?<![\\d.−-])[-−]?\\d+(?:,\\d{3})*(?:\\.\\d+)?(?!\\d|\\.\\d)',Q_MONEY=`[-−]?[$¥€£]\\s?${Q_DIGITS}(?:[kmb]\\b)?`;
+const Q_NUM=`(?:${Q_MONEY}|${Q_DIGITS}|(?<![几数第点${ZH_DIGITS}])负?[${ZH_DIGITS}]+(?:点[零〇一二三四五六七八九]+|个半)?(?![点${ZH_DIGITS}])|\\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)\\b)`;
+const NON_METRIC=/\d+(?:\.\d+)*(?=\s*版)|(?:19|20)\d{2}\.(?:0?[1-9]|1[0-2])(?![\d.%])|\b(?:v(?:ersion)?\s*)?\d+(?:\.\d+){2,}|(?:\bv(?:ersion)?\s*|版本\s*|第(?=\d+版))\d+(?:\.\d+)*|(?:19|20)\d{2}[-/年]\d{1,2}(?:[-/月]\d{1,2}日?|月)?|\d{1,2}月\d{1,2}日|\d{4}年|\d{1,2}[/-]\d{1,2}[/-]\d{4}/gi;
+const metricText=s=>readText(s).replace(/￥/g,'¥').replace(/[０-９．－％]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(NON_METRIC,m=>'；'.repeat(m.length)).replace(/([−负-])([ \t]*)(?=\d)/g,(_,sign,gap)=>gap+(sign==='负'?'-':sign));
 const Q_FROM=`(${Q_NUM})\\s*(${Q_UNIT})`,Q_BARE=`(${Q_NUM})()`,Q_ANY=Q_FROM+'?',Q_ALL=`((?:${Q_MONEY}|${Q_NUM}\\s*${Q_UNIT}))`;
 const Q_TO='\\s+(?:(?:just|only|about|under)\\s+)?'+Q_ANY,ZH_TO=`[降减缩省升增涨提变改压跌翻扩][^\\d，,。；;\\n]{0,4}?[到至成为]了?\\s*(?:大?约|不到|只要)?\\s*${Q_ANY}`;
 const EN_VERB='\\b(?:cut|reduc|drop|fell|fall|down|went|go|decreas|shorten|grew|grow|rose|ris|up|increas|improv|lower|rais|chang|mov)\\w*\\b';
-// Stop before another quantity, including 三天 in 试点四周后，从三天缩短到四小时.
-const ZH_GAP=`(?:进一步|(?!${Q_NUM}\\s*${Q_UNIT})[^\\d。；;\\n]){0,8}?`;
-const CHANGES=[`${Q_FROM}${ZH_GAP}${ZH_TO}`,`${Q_BARE}[\\s，,]*(?:直接|大幅|明显|显著|快速|逐步|进一步)?${ZH_TO}`,`[从由]\\s*${Q_FROM}\\s*[到至]\\s*${Q_ANY}`,`[从由]\\s*${Q_BARE}\\s*[到至]\\s*${Q_FROM}`,`${Q_ANY}\\s*(?:→|->|=>)\\s*${Q_ANY}`,`from\\s+(?:about\\s+|around\\s+)?${Q_FROM}[^\\d.;\\n]{0,24}?\\bto${Q_TO}`,`from\\s+(${Q_NUM})\\s+([a-z]+)\\s+to\\s+(${Q_NUM})\\s+(\\2)\\b`,`from\\s+${Q_BARE}\\s+to${Q_TO}`,`${Q_FROM}[^\\d.;\\n]{0,16}?\\b(?:became|turned into|(?:cut|reduced|dropped|fell|down|went|decreased|shortened|grew|rose|up|increased|improved)\\s+to)${Q_TO}`].map(x=>new RegExp(x,'gi'));
+// Rank compatible baselines before each change verb. A pilot duration or a
+// deadline describes the circumstances, even if its unit matches the result.
+const ZH_RESULT=new RegExp(ZH_TO,'g'),QUANTITY=new RegExp(Q_FROM,'gi');
+function chinesePairs(s){
+ const out=[];let start=0;
+ for(const m of s.matchAll(ZH_RESULT)){
+  if(out.length>MAX_CHANGES)break;
+  const [verb,to,tu='']=m,offset=Math.max(start,m.index-48),prefix=s.slice(offset,m.index).split(/[。；;\n]/).pop();
+  start=m.index+verb.length;
+  if(!tu&&!/\d/.test(to))continue;
+  const candidates=[];
+  for(const q of prefix.matchAll(QUANTITY)){
+   const [value,from,fu]=q,before=prefix.slice(0,q.index),after=prefix.slice(q.index+value.length),explicit=/[从由]\s*$/.test(before);
+   if(offset>0&&prefix.length===48&&q.index===0)continue; // The search window may start inside a number.
+   if(tu&&fu!==tu&&!(TIME_UNIT.test(fu)&&TIME_UNIT.test(tu)))continue;
+   if(!explicit&&/[从由]\s*[-−]?\d/.test(after))continue;
+   if(!explicit&&(/(?:试点|试用|经过?|历时|持续)\s*$/.test(before)||/^\s*(?:之?[后内前]|试点|试用|优化|迭代)/.test(after)))continue;
+   if(/^(?:或|、|以及)/.test(after.trim()))return [{ambiguous:true}];
+   if(!explicit&&after.length>8&&!/[（(经]/.test(after))continue;
+   const metric=/(?:耗时|用时|时间|时长|等待|成本|率|数量)(?:为|是|约)?\s*$/.test(before);
+   candidates.push({from,fu,index:m.index-prefix.length+q.index,rank:4*explicit+2*metric+Number(fu===tu)});
+  }
+  candidates.sort((a,b)=>b.rank-a.rank);
+  if(!candidates.length)continue;
+  if(candidates[1]?.rank===candidates[0].rank)return [{ambiguous:true}];
+  const {from,fu,index}=candidates[0];
+  out.push({text:s.slice(index,start),index,from,fu,to,tu});
+ }
+ return out
+}
+const CHANGES=[`${Q_BARE}[\\s，,]*(?:直接|大幅|明显|显著|快速|逐步|进一步)?${ZH_TO}`,`[从由]\\s*${Q_FROM}\\s*[到至]\\s*${Q_ANY}`,`[从由]\\s*${Q_BARE}\\s*[到至]\\s*${Q_FROM}`,`${Q_ANY}\\s*(?:→|->|=>)\\s*${Q_ANY}`,`from\\s+(?:about\\s+|around\\s+)?${Q_FROM}[^\\d.;\\n]{0,24}?\\bto${Q_TO}`,`from\\s+(${Q_NUM})\\s+([a-z]+)\\s+to\\s+(${Q_NUM})\\s+(\\2)\\b`,`from\\s+${Q_BARE}\\s+to${Q_TO}`,`${Q_FROM}[^\\d.;\\n]{0,16}?\\b(?:became|turned into|(?:cut|reduced|dropped|fell|down|went|decreased|shortened|grew|rose|up|increased|improved)\\s+to)${Q_TO}`].map(x=>new RegExp(x,'gi'));
 /* Both numbers must measure the same kind of thing, so "5 位研究员，时间降到 3 分钟" is not a pair. Without a
    unit, "from A to B" needs a change verb and must not be years. A number word needs its own unit (第一版改成两个). */
 /* With more changes than this in a text, no rule can say which is the result: the search stops, and nothing is picked. */
 const MAX_CHANGES=300;
 const overlaps=(x,index,text)=>index<x.index+x.text.length&&x.index<index+text.length;
-function pairsIn(s){const out=[],word=(n,u)=>!/\d/.test(n)&&!u,unit=(n,u)=>u?u.toLowerCase().replace(/s$/,''):/^[$¥€£]/.test(n)?n[0]:'',year=n=>/^(?:19|20)\d\d$/.test(n);for(const re of CHANGES)for(const m of s.matchAll(re)){if(out.length>MAX_CHANGES)return out;const [text,from,fu='',to,tu='']=m,a=unit(from,fu),b=unit(to,tu);if(word(from,fu)||word(to,tu))continue;if(!a&&!b&&((year(from)&&year(to))||(/^from/i.test(text)&&!new RegExp(EN_VERB,'i').test(s.slice(Math.max(0,m.index-400),m.index).split(/[.;\n]/).pop()))))continue;if(a&&b&&a!==b&&!(TIME_UNIT.test(fu)&&TIME_UNIT.test(tu)))continue;if(!out.some(x=>overlaps(x,m.index,text)))out.push({text,index:m.index,from,fu,to,tu})}return out}
+function pairsIn(s){const out=chinesePairs(s);if(out[0]?.ambiguous)return out;const word=(n,u)=>!/\d/.test(n)&&!u,unit=(n,u)=>u?u.toLowerCase().replace(/s$/,''):/^[$¥€£]/.test(n)?n[0]:'',year=n=>/^(?:19|20)\d\d$/.test(n);for(const re of CHANGES)for(const m of s.matchAll(re)){if(out.length>MAX_CHANGES)return out;const [text,from,fu='',to,tu='']=m,a=unit(from,fu),b=unit(to,tu);if(word(from,fu)||word(to,tu))continue;if(TIME_UNIT.test(fu)&&/\b(?:after|within|over)\s*$/i.test(s.slice(0,m.index))&&!/^from/i.test(text))continue;if(!a&&!b&&((year(from)&&year(to))||(/^from/i.test(text)&&!new RegExp(EN_VERB,'i').test(s.slice(Math.max(0,m.index-400),m.index).split(/[.;\n]/).pop()))))continue;if(a&&b&&a!==b&&!(TIME_UNIT.test(fu)&&TIME_UNIT.test(tu)))continue;if(!out.some(x=>overlaps(x,m.index,text)))out.push({text,index:m.index,from,fu,to,tu})}return out}
 const ONE_CHANGE=[`(?:降|减|缩|节省|省了|提升|提高|增|涨)[^\\d，,。；;\\n从由]{0,6}?${Q_ALL}`,`\\b(?:cut|reduc|drop|fell|down|decreas|sav|shorten|grew|rose|increas|improv)\\w*\\b(?:(?!\\bfrom\\b)[^\\d.;\\n$¥€£]){0,24}?${Q_ALL}`,`${Q_ALL}\\s+(?:faster|slower|fewer|less|more|higher|lower|shorter)\\b`].map(x=>new RegExp(x,'gi'));
 const Q_GAP='[$¥€£]?\\[(?:待补[^\\]]*|Needed|number needed)\\]',UNFINISHED=new RegExp(`(?:(?:从|由|\\bfrom\\b)(?:[^，,。；;.\\n]|[.,](?=\\d)){0,40}?|${Q_NUM}\\s*${Q_UNIT}?[^\\d，,。；;.\\n]{0,12}?(?:[到至成为]了?|\\bto\\b|→)\\s*)${Q_GAP}[^，,。；;\\n]*`,'gi');
 /* Which change is the result, when a text has several. In order: not headcount, not a turn for the worse, the metric
@@ -1615,7 +1649,7 @@ const unitOf=c=>(c.tu||c.fu||'').toLowerCase().replace(/s$/,''),sameNum=(a,b)=>a
 const sameName=(a,b)=>!b.noun&&!b.name.length||a.noun===b.noun&&(b.noun?!b.name.length||(!!a.name.length&&(endsWith(a.name,b.name)||endsWith(b.name,a.name))):a.name.join()===b.name.join());
 /* Two changes that share a noun but are not one metric: different qualifiers, or the same words with numbers that do not meet. */
 const rivals=(a,b)=>!!a.noun&&a.noun===b.noun&&(a.name.length&&b.name.length&&!sameName(a,b)||(a.pair&&b.pair?!(sameName(a,b)||sameName(b,a))||unitOf(a)!==unitOf(b)||!(sameNum(a.from,b.from)||sameNum(a.to,b.to)):false));
-function changesIn(s){const pairs=pairsIn(s),out=[...pairs];if(out.length>MAX_CHANGES)return out;const masked=s.replace(UNFINISHED,m=>'；'.repeat(m.length));for(const re of ONE_CHANGE)for(const m of masked.matchAll(re))if(out.length>MAX_CHANGES)return out;else if(!out.some(x=>overlaps(x,m.index,m[0])))out.push({text:m[0],index:m.index,value:m[1].trim()});return out}
+function changesIn(s){s=metricText(s);const pairs=pairsIn(s);if(pairs[0]?.ambiguous)return pairs;const out=[...pairs];if(out.length>MAX_CHANGES)return out;const masked=s.replace(UNFINISHED,m=>'；'.repeat(m.length));for(const re of ONE_CHANGE)for(const m of masked.matchAll(re))if(out.length>MAX_CHANGES)return out;else if(!out.some(x=>overlaps(x,m.index,m[0])))out.push({text:m[0],index:m.index,value:m[1].trim()});return out}
 /* The goal is what the user says it is: clauses with a goal word, in all of the notes and the story answers. yes: goals. no: goal clauses with a
    negation. out: what is taken out of the goals. */
 const METRIC_ASK=['结果页要突出哪项变化？','Which change should the result slide highlight?','你写了不止一个','You gave more than one'],isMetricQ=x=>x.parent==='outcome'&&METRIC_ASK.some(a=>x.q.startsWith(a));/* the last two: wording saved by earlier versions */
@@ -1680,15 +1714,15 @@ function choose(answer,list,question){const t=plain(answer),squash=x=>plain(x).r
 /* A page asks for the same pick many times, so the last few are kept, each with everything it was read from. */
 const picks=[];
 function pickResult(raw){const from=[raw,state.brief,...Object.values(state.found).map(x=>x?.text),...(state.followups||[]).flatMap(x=>[x,x.parent,x.q,x.text])],hit=picks.find(p=>p.from.length===from.length&&p.from.every((x,i)=>x===from[i]));if(hit)return hit.pick;const pick=readResult(raw,storyGoal());picks.unshift({from,pick});picks.length=Math.min(picks.length,8);return pick}
-function readResult(raw,goal){const none={best:null,asked:[],choice:null,shared:false,crowded:false},list=sentences(readText(raw)),num=n=>parseFloat(n.replace(/[^\d.]/g,''))*({k:1e3,m:1e6,b:1e9}[n.slice(-1).toLowerCase()]||1);
- const rows=[];let count=0;for(const s of list){const row=changesIn(s).sort((a,b)=>a.index-b.index);rows.push(row);if((count+=row.length)>MAX_CHANGES)return {...none,crowded:true}}
+function readResult(raw,goal){const none={best:null,asked:[],choice:null,shared:false,crowded:false},list=sentences(readText(raw)),num=n=>parseFloat(n.replace(/−/g,'-').replace(/[^\d.-]/g,''))*({k:1e3,m:1e6,b:1e9}[n.slice(-1).toLowerCase()]||1);
+ const rows=[];let count=0;for(const s of list){const row=changesIn(s).sort((a,b)=>a.index-b.index);if(row[0]?.ambiguous)return {...none,crowded:true};rows.push(row);if((count+=row.length)>MAX_CHANGES)return {...none,crowded:true}}
  const bare=list.map((s,i)=>rows[i].reduceRight((t,c)=>t.slice(0,c.index)+'\0'+t.slice(c.index+c.text.length),s).split(/[，,；;]/).filter(x=>!x.includes('\0')).map(x=>exclusions(x).kept).filter(x=>!negated(x)).join('，'));
  /* first(key, test): the first sentence, read without its changes, that passes; each question is put to the text once. */
  const seen=new Map(),first=(key,test)=>{if(!seen.has(key)){const i=bare.findIndex(test);seen.set(key,i<0?Infinity:i)}return seen.get(key)},fits=new Map(),fitOf=m=>{const key=m.name.join(' ')+'|'+m.noun;if(!fits.has(key)){const fit=goalFit(m,goal.yes);fits.set(key,{fit,no:!fit&&goalFit(m,goal.no)>0,out:!fit&&isOut(m,goal.out)})}return fits.get(key)};let bareWords=null;const wordsOf=i=>(bareWords??=[])[i]??=tokens(bare[i]);
  const all=list.flatMap((s,i)=>{if(!rows[i].length)return [];const nouns=[...s.matchAll(MEASURE)],at=re=>{const m=s.match(re);return m?m.index+m[0].length:Infinity},cueEnd=at(RESULT_CUE),userEnd=at(USERS);return rows[i].map((c,k,row)=>{const pair=!!c.to,end=c.index+c.text.length,unit=c.tu||c.fu||'',noun=nouns.findLast(m=>m.index+m[0].length<=end),m=measureOf(s,c,row[k-1]),rest=s.slice(end).search(/[，,；;]/);
   const delta=pair&&(c.fu||unit).toLowerCase()===unit.toLowerCase()?Math.sign(num(c.to)-num(c.from))||0:/[增涨升](?!级)|\b(?:grew|rose|increas\w*|up|more|higher|slower)\b/i.test(c.text.replace(/提升/g,''))?1:/[降减缩省跌少]|\b(?:cut|reduc\w*|drop\w*|fell|down|decreas\w*|fewer|less|lower|shorter)\b/i.test(c.text)?-1:0;
   const start=pair?(c.from+c.fu).replace(/\s/g,''):'',base=pair&&!!c.fu&&first('#'+start,x=>new RegExp(`(?<![\\d.,])${start.replace(/[$.]/g,'\\$&')}`,'i').test(x.replace(/\s/g,'')))<i;
-  return {...c,...m,sentence:s,order:i,pair,...fitOf(m),scope:pair&&(HEADS.test(unit)?userEnd>end:!unit&&TEAM_SIZE.test(s.slice(Math.max(0,c.index-100),c.index).replace(/(?:从|由|\bfrom)\s*$/i,''))),worse:!!noun&&(noun[1]?delta<0:delta>0),cue:cueEnd<=(rest<0?s.length:end+rest),stated:base||!!m.noun&&first('@'+m.name.join(' '),(x,j)=>nameIn(m,wordsOf(j))>0)<i,known:!!noun&&first('='+noun[0].toLowerCase(),x=>x.toLowerCase().includes(noun[0].toLowerCase()))<i}})});
+  return {...c,...m,text:s.slice(c.index,end),sentence:s,order:i,pair,...fitOf(m),scope:pair&&(HEADS.test(unit)?userEnd>end:!unit&&TEAM_SIZE.test(s.slice(Math.max(0,c.index-100),c.index).replace(/(?:从|由|\bfrom)\s*$/i,''))),worse:!!noun&&(noun[1]?delta<0:delta>0),cue:cueEnd<=(rest<0?s.length:end+rest),stated:base||!!m.noun&&first('@'+m.name.join(' '),(x,j)=>nameIn(m,wordsOf(j))>0)<i,known:!!noun&&first('='+noun[0].toLowerCase(),x=>x.toLowerCase().includes(noun[0].toLowerCase()))<i}})});
  const replaced=new Set();all.forEach((b,i)=>{const a=b.pair&&all.slice(0,i).reverse().find(a=>a.pair&&sameNum(b.from,a.to)&&(!a.tu||!b.fu||a.tu.toLowerCase()===b.fu.toLowerCase())&&sameName(a,b)&&!(b.name.length&&b.noun&&!a.name.length));if(a){replaced.add(a);if(!b.name.length)Object.assign(b,{noun:a.noun,name:a.name,no:a.no,out:a.out})}});
  const meaning=(a,b)=>a.out-b.out||a.scope-b.scope||a.worse-b.worse||b.fit-a.fit||b.cue-a.cue||b.stated-a.stated,left=all.filter(x=>!replaced.has(x)).sort((a,b)=>meaning(a,b)||b.known-a.known||b.pair-a.pair||b.order-a.order||a.index-b.index),best=left[0];if(!best)return none;
  /* A metric the goals rule out is never picked by the rules. If nothing else is left the number is a gap; next to a namesake, the user is asked. */
@@ -1712,8 +1746,9 @@ function followupFeedback(i){const x=state.followups[i];if(!isMetricQ(x))return 
 /* The title of a result slide while the user has not said which metric it is. It has no marker, so the gap checks and Claude's input look for it by name. */
 const PICK_TITLE=['请在第 2 步选择结果','Choose a result in step 2'],isPick=x=>PICK_TITLE.includes(String(x||'').trim()),titleForAI=(s,L)=>isPick(s[L])?(L==='zh'?'[待补] 结果':'[Needed] What happened'):s[L]||'';
 const withUnit=(n,u)=>n+(u?(/^[%％x]$/i.test(u)||!/[\da-z]/i.test(n)?'':' ')+u:''),showChange=c=>c.to?(c.fu===c.tu&&!/[%％]/.test(c.tu)?c.from:withUnit(c.from,c.fu))+' → '+withUnit(c.to,c.tu):c.value;
-function statFrom(...texts){const list=texts.map(readText);
- const rest=list.map(s=>s.replace(UNFINISHED,'')),found=list.map((s,i)=>{const share=rest[i].match(/\d+(?:\.\d+)?\s*(?:%|％|倍|x\b)/i)?.[0];const r=pickResult(s);return r.asked.length?null:r.best||(share?{value:share.trim()}:null)}).filter(Boolean),good=c=>!c.scope&&!c.worse,best=found.find(c=>c.pair&&good(c))||found.find(good)||found[0];if(best)return showChange(best);if(list.some(s=>pickResult(s).asked.length||pickResult(s).crowded))return '';if(rest.some((s,i)=>s!==list[i]))return '';
+const SHARE=new RegExp(`${Q_DIGITS}\\s*(?:%|％|倍|x\\b)`,'i');
+function statFrom(...texts){const list=texts.map(readText),normalized=list.map(metricText);
+ const rest=normalized.map(s=>s.replace(UNFINISHED,'')),found=list.map((s,i)=>{const share=rest[i].match(SHARE)?.[0];const r=pickResult(s);return r.asked.length||r.crowded?null:r.best||(share?{value:share.trim()}:null)}).filter(Boolean),good=c=>!c.scope&&!c.worse,best=found.find(c=>c.pair&&good(c))||found.find(good)||found[0];if(best)return showChange(best);if(list.some(s=>pickResult(s).asked.length||pickResult(s).crowded))return '';if(rest.some((s,i)=>s!==normalized[i]))return '';
  const any=new RegExp(`(?<![\\d.,$¥€£])(?<!(?:从|由|from)\\s*)(?:${Q_MONEY}|${Q_DIGITS})\\s*(?:%|倍|天|小时|分钟|周|个月|x\\b|(?:hours?|days?|weeks?|minutes?)\\b)?`,'gi');for(const s of rest)for(const [m] of s.matchAll(any))if(!/^(?:19|20)\d\d$/.test(m.trim()))return m.trim();return ''}
 /* The title is only a statement of the result if the user or Claude wrote it; the rule title is the first sentence of the body, cut.
    So when the body names two metrics alike, or one that is the goal, the body decides, and '' (a gap) means the user has not said yet. */
