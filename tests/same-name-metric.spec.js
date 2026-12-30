@@ -75,7 +75,7 @@ for (const lang of ['zh','en']) {
   test('the drafted takeaway follows the decision, including skip and reselect '+lang, async ({page})=>{
     const errors=await build(page,lang==='zh'?'从 3 天缩短到 4 小时。客服电话少了 27%。':'From 3 days to 4 hours. Calls fell 27%.',lang);
     await page.locator('.num-opt').filter({hasText:'27%'}).click();
-    await page.click('[data-num=use]');
+    await page.click('[data-num=save]');
     const line = lang==='zh'?'我能拿到结果：27%':'I deliver: 27%';
     expect(await page.evaluate(()=>threeDraft()[2])).toBe(line);
     expect((await files(page))['talk.md']).toContain(line);
@@ -95,7 +95,7 @@ for (const lang of ['zh','en']) {
       render();return [s[state.lang],ruleFollowups().some(isMetricQ),cleanReview({followups:[{parent:'outcome',q:'结果页要突出哪项变化？',text:'开发时间'}]}).followups];
     });
     expect(before).toEqual([lang==='zh'?'项目带来的变化':'What changed',false,[]]);
-    await page.locator('.num-opt').last().click();await page.click('[data-num=use]');
+    await page.locator('.num-opt').last().click();await page.click('[data-num=save]');
     await expect(page.locator('.lesson .stat')).toHaveText('8 天 → 3 天');
     for(const skip of [false,true]){
       if(skip){
@@ -111,7 +111,7 @@ for (const lang of ['zh','en']) {
 test('a generated paraphrase loses its confirmation when the source answer changes',async ({page})=>{
   await build(page,'Completion was 42%.','en');
   await page.evaluate(()=>{applySlides({slides:[{id:'outcome',title:'Result',points:['Completion 42%']}]},'en',{outcome:'Completion was 42%.'});render()});
-  await page.click('[data-num=yes]');
+  await page.click('[data-num=save]');
   await page.evaluate(()=>{inlineSet('outcome','Completion was 71%.');state.mapStale=true;go('publish')});
   await page.click('.pkg-download');
   await expect(page.locator('#numRemind')).toBeVisible();
@@ -140,7 +140,7 @@ test('added identical slides keep independent IDs after moving, switching langua
     for(let i=0;i<2;i++)slides.push({job:'',type:'number',zh:'结果',en:'Result',zhp:'等待少了 77%',enp:'等待少了 77%'});
     state.selected=7;render();
   });
-  await page.click('[data-num=yes]');
+  await page.click('[data-num=save]');
   expect(await page.evaluate(()=>{
     const sc=getScenes();sc.splice(6,0,sc.pop());state.lang='en';render();
     return sc.slice(6).map(s=>sceneStat(s));
@@ -176,13 +176,13 @@ for(const [text,expected] of [
 ])test('whole quantity or source-only edit: '+text,async ({page})=>{
   await build(page,text);
   if(expected){
-    await expect(page.locator('#numValue')).toHaveText(expected);
-    await page.click('[data-num=yes]');
+    await expect(page.locator('#numOut b')).toHaveText(expected);
+    await page.click('[data-num=save]');
     await expect(page.locator('.lesson .stat')).toHaveText(expected);
   }else{
     await expect(page.locator('[data-num=yes]')).toHaveCount(0);
-    await expect(page.locator('.num-opt')).toContainText(text);
-    await page.click('.num-opt');await expect(page.locator('#num-a')).toBeFocused();
+    await expect(page.locator('.num-src')).toContainText(text);
+    await expect(page.locator('.lesson h1')).toBeFocused();
     await expect(page.locator('#num-a')).toHaveValue('');
   }
 });
@@ -209,7 +209,7 @@ for(const lang of ['en','zh'])test('mobile controls, focus ring and long input '
     const ok=css.outlineColor===getComputedStyle(span).color&&css.outlineWidth==='2px';span.remove();return ok;
   })).toBe(true);
   await ring('.num-opt');
-  await page.keyboard.press('Space');await page.click('[data-num=edit]');await ring('#num-a');
+  await page.keyboard.press('Space');await page.locator('#num-a').focus();await ring('#num-a');
   await check('.num-block .seg button');
   await page.fill('#num-a','9'.repeat(300));
   await page.click('[data-num=save]');await check('[data-num=again]');
@@ -241,7 +241,7 @@ for(const lang of ['zh','en']){
     applyStep3({slides:[{index:4,title:lang==='zh'?'结果':'Result',body}]},lang);render();
   },[lang,body]);
   test('a voice rewrite cannot revive the original choice via a translation '+lang,async ({page})=>{
-    await build(page,initial,lang);await page.click('[data-num=yes]');
+    await build(page,initial,lang);await page.click('[data-num=save]');
     await rewrite(page);
     await page.evaluate(()=>go('publish'));await page.click('.pkg-download');
     const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-num=export]')]);
@@ -256,11 +256,11 @@ for(const lang of ['zh','en']){
       state.scriptMode='full';
       applySlides({slides:[{id:'outcome',title:'Result',points:[text],say:text}]},L,{outcome:text});render();
     },[lang,initial]);
-    await page.click('[data-num=yes]');
+    await page.click('[data-num=save]');
     await page.evaluate(([L,text,manual])=>{
       const s=getScenes()[4];s[L+'s']=text;s[L+'sd']=!manual;
     },[lang,initial,manual]);
-    await rewrite(page);await page.click('[data-num=yes]');
+    await rewrite(page);await page.click('[data-num=save]');
     const zip=await files(page);
     expect(zip['index.html']).toContain('<div class="stat">71%</div>');
     expect(zip['storyboard.md']).toContain('71%');
@@ -277,19 +277,19 @@ for(const lang of ['zh','en']){
 test('a stale paraphrase explains both versions and offers a local rebuild after reload',async ({page})=>{
   await build(page,'Completion was 42%.','en');
   await page.evaluate(()=>{applySlides({slides:[{id:'outcome',title:'Result',points:['Completion 42%']}]},'en',{outcome:'Completion was 42%.'});render()});
-  await page.click('[data-num=yes]');
+  await page.click('[data-num=save]');
   await page.evaluate(()=>{inlineSet('outcome','Completion was 71%.');state.mapStale=true;go('publish')});
   await files(page);await page.reload();await page.evaluate(()=>go('build'));
-  await expect(page.locator('.num-block')).toContainText('Completion 42%');
+  await expect(page.locator('.num-block')).toContainText('Completion was 42%');
   await expect(page.locator('.num-block')).toContainText('Completion was 71%');
   await expect(page.locator('[data-num=yes]')).toHaveCount(0);
-  await page.click('[data-num=refresh]');await page.click('[data-num=yes]');
+  await page.click('[data-num=refresh]');await page.click('[data-num=save]');
   await expect(page.locator('.lesson .stat')).toHaveText('71%');
 });
 
 for(const value of ['1.5 million users','1.5 million'])test('multipliers stay attached: '+value,async ({page})=>{
   await build(page,'We reached '+value+'.','en');
-  await expect(page.locator('#numValue')).toHaveText(value);
+  await expect(page.locator('#numOut b')).toHaveText(value);
 });
 test('ordinary Chinese words starting with 一 are not numbers',async ({page})=>{
   await build(page,'团队一致认可。一定。一般。一起。一直。一样。');
@@ -305,13 +305,13 @@ for(const key of ['Enter','Space'])test('browse manual choices without activatio
     await expect(page.locator('#num-a')).toHaveCount(0);
     await expect(page.locator('.num-opt[aria-checked=true]')).toHaveCount(0);
   }
-  await page.keyboard.press(key);await expect(page.locator('#num-a')).toBeFocused();
+  await page.keyboard.press(key);await expect(page.locator('.lesson h1')).toBeFocused();await page.locator('#num-a').focus();
   await page.keyboard.press('Escape');await expect(opts.last()).toBeFocused();
 });
 
-test('one-click offers preserve the complete quantity across random unit boundaries',async ({page})=>{
+test('prefilled fields preserve the complete quantity across random unit boundaries',async ({page})=>{
   await build(page,'200 毫秒。');
-  await expect(page.locator('#numValue')).toHaveText('200 毫秒');
+  await expect(page.locator('#numOut b')).toHaveText('200 毫秒');
   const failures=await page.evaluate(()=>{
     let seed=118;
     const choose=xs=>xs[(seed=Math.imul(seed,1664525)+1013904223>>>0)%xs.length];
@@ -324,8 +324,8 @@ test('one-click offers preserve the complete quantity across random unit boundar
       const qty=n+space+unit;
       slide.zhp='结果 '+prefix+qty+rest+'。';
       const panel=document.createElement('div');panel.innerHTML=resultNumbers.panel(slide,4).html;
-      const yes=panel.querySelector('[data-num=yes]');
-      if(yes&&(i>=800||rest||!unit||unit==='家'||panel.querySelector('#numValue').textContent!==qty))bad.push(slide.zhp);
+      const yes=panel.querySelector('#numOut b');
+      if(yes&&(i>=800||rest||!unit||unit==='家'||yes.textContent.replace(/\s/g,'')!==qty.replace(/\s/g,'')))bad.push(slide.zhp);
     }
     return bad;
   });
@@ -336,8 +336,8 @@ for(const text of ['A third of users came back.','A quarter of the backlog is go
   test('ambiguous quantities require manual entry '+text,async ({page})=>{
     await build(page,text);
     await expect(page.locator('[data-num=yes]')).toHaveCount(0);
-    await expect(page.locator('.num-opt')).toHaveCount(1);
-    await page.click('.num-opt');await expect(page.locator('#num-a')).toHaveValue('');
+    await expect(page.locator('.num-src')).toHaveText(text);
+    await expect(page.locator('#num-a')).toHaveValue('');
   });
 }
 
@@ -357,7 +357,7 @@ test('generated numeric conclusions stay neutral before confirmation, after choo
     render();
   },text);
   for(const status of ['pending','confirmed','skipped']){
-    if(status==='confirmed'){await page.locator('.num-opt').first().click();await page.click('[data-num=use]')}
+    if(status==='confirmed'){await page.locator('.num-opt').first().click();await page.click('[data-num=save]')}
     if(status==='skipped'){await page.click('[data-num=again]');await page.click('[data-num=no]')}
     for(const mode of ['outline','full']){
       await page.evaluate(mode=>state.scriptMode=mode,mode);
@@ -393,8 +393,8 @@ for(const [text,value,lang] of [
 ])test('qualified values require an explicit entry before download '+text,async ({page})=>{
   await build(page,text,lang);
   await expect(page.locator('[data-num=yes]')).toHaveCount(0);
-  await expect(page.locator('.num-opt')).toContainText(text);
-  await page.click('.num-opt');await page.fill('#num-a',value);await page.click('[data-num=save]');
+  await expect(page.locator('.num-src')).toContainText(text);
+  await page.fill('#num-a',value);await page.click('[data-num=save]');
   const zip=await files(page);
   const hero=await page.evaluate(html=>new DOMParser().parseFromString(html,'text/html').querySelector('.stat').textContent,zip['index.html']);
   expect(hero).toBe(value);
@@ -405,7 +405,7 @@ for(const [text,value,lang] of [
 for(const value of ['-35%','负35%','+35%','−35%'])test('signed quantity requires entry and survives download '+value,async ({page})=>{
   await build(page,'收益为'+value+'。');
   await expect(page.locator('[data-num=yes]')).toHaveCount(0);
-  await page.click('.num-opt');await page.fill('#num-a',value);await page.click('[data-num=save]');
+  await page.fill('#num-a',value);await page.click('[data-num=save]');
   const zip=await files(page);
   expect(zip['index.html']).toContain('<div class="stat">'+value+'</div>');
   expect(Object.values(JSON.parse(zip['lumi-project.json']).numberChoices)[0].stat).toBe(value);
@@ -420,7 +420,7 @@ test('further and unified are words, while one step remains a quantity',async ({
 
 for(const lang of ['en','zh'])test('rewrite keeps the title neutral and warns only in the edited script '+lang,async ({page})=>{
   const zh=lang==='zh',title=zh?'完成率达到 71%':'Completion reached 71%',body=zh?'完成率 71%。':'Completion was 71%.';
-  await build(page,'Completion 42%.',lang);await page.click('[data-num=yes]');
+  await build(page,'Completion 42%.',lang);await page.click('[data-num=save]');
   await page.evaluate(([L,title,body])=>{
     state.scriptMode='outline';state.scriptEdited[L]=true;state.script[L]='Manual 42%';
     applyStep3({slides:[{index:4,title,body}]},L);render();
@@ -429,7 +429,7 @@ for(const lang of ['en','zh'])test('rewrite keeps the title neutral and warns on
   expect(pending['index.html']).not.toContain(title);
   expect(pending['storyboard.md']).toContain(zh?'[待补数字]':'[number needed]');
   expect(await page.evaluate(()=>getScenes()[4][state.lang])).toBe(zh?'项目带来的变化':'What changed');
-  await page.click('[data-num=yes]');
+  await page.click('[data-num=save]');
   const zip=await files(page),warning=zh?'请核对讲稿':'Check the numbers';
   expect(zip['talk.md']).toContain(warning);expect(zip['talk.md']).toContain('Manual 42%');
   expect(zip['storyboard.md']).not.toContain(warning);expect(zip['storyboard.md']).toContain(body);
@@ -452,7 +452,6 @@ for(const lang of ['zh','en']){
     const text=zh?'访问量涨了几十倍。':'It reached several thousand users.';
     await build(page,text,lang);
     await expect(page.locator('[data-num=use], [data-num=edit]')).toHaveCount(0);
-    await page.click('.num-opt');
     await expect(page.locator('.lesson h1')).toHaveText(zh?'填上你的结果数字。':'Add your result number.');
     await expect(page.locator('.num-block .num-src')).toHaveText(text);
     await expect(page.locator('#num-a')).toHaveValue('');
@@ -460,11 +459,11 @@ for(const lang of ['zh','en']){
   test('keep authored slide and confirm again after editing notes '+lang,async ({page})=>{
     await build(page,'Completion was 71%.',lang);
     await page.evaluate(()=>{const s=getScenes()[4];s[state.lang]='My title';s[state.lang+'p']='Completion 71%.';s.userEdited=true;render()});
-    await page.click('[data-num=yes]');
+    await page.click('[data-num=save]');
     await page.evaluate(()=>{inlineSet('outcome','Completion was 71%. Extra detail.');render()});
     await page.click('[data-num=keep]');
-    await expect(page.locator('[data-num=yes]')).toBeVisible();
-    await page.click('[data-num=yes]');
+    await expect(page.locator('[data-num=save]')).toBeVisible();
+    await page.click('[data-num=save]');
     const zip=await files(page);
     expect(zip['storyboard.md']).toContain('My title');expect(zip['storyboard.md']).toContain('Completion 71%.');
     expect(zip['index.html']).toContain('<div class="stat">71%</div>');
@@ -477,10 +476,81 @@ for(const lang of ['zh','en']){
       applySlides({slides:[{id:'outcome',title:'Result',points:[text],say:text},{id:'wisdom',title:text,points:[text],bridge:text,say:text}]},L,{outcome:text,wisdom:'Discuss first.'});
       render();
     },text);
-    await page.click('[data-num=yes]');
+    await page.click('[data-num=save]');
     const zip=await files(page);
     expect(zip['talk.md']).toContain(zh?'我的结果是从 8 天到 3 天。':'My result went from 8 days to 3 days.');
     expect(zip['talk.md']).not.toContain('→');
     expect(JSON.stringify(JSON.parse(zip['lumi-project.json']).scenes[5])).not.toContain(text);
   });
 }
+
+for(const lang of ['zh','en']){
+  const zh=lang==='zh';
+  test('review is mandatory even when prefilled, with a focus-safe return from the list '+lang,async ({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    const line=zh?'完成率达到 35%。':'Completion reached 35%.';
+    await build(page,line+(zh?'成本降到 8 元。':' Costs fell to 8 days.'),lang);
+    const list=page.locator('.num-opt'),h=page.locator('.lesson h1');
+    await expect(list).toHaveCount(2);
+    await expect(page.locator('[data-num=yes],[data-num=use]')).toHaveCount(0);
+    await list.first().press('Enter');await expect(h).toBeFocused();
+    await expect(h).toHaveText(zh?'看一下，这个数字对吗？':'Is this number right?');
+    await expect(page.locator('.num-src')).toHaveText(line);
+    await expect(page.locator('[data-num=save]')).toHaveText(zh?'放到页面上':'Put it on the slide');
+    await expect(page.locator('[data-num=no]')).toHaveText(zh?'不用':'Skip');
+    await page.keyboard.press('Enter');await page.keyboard.press('Enter');
+    await expect(page.locator('#numOut b')).toHaveText('35%');
+    await page.click('[data-num=cancel]');await expect(list.first()).toBeFocused();
+    await list.first().press('Space');await expect(h).toBeFocused();
+    const a=page.locator('#num-a');await a.fill('37');
+    for(const props of [{isComposing:true},{keyCode:229}])await a.dispatchEvent('keydown',{key:'Enter',...props});
+    await expect(page.locator('#numOut b')).toHaveText('37%');
+    expect(JSON.parse((await files(page))['lumi-project.json']).numberChoices).toEqual({});
+    for(const size of await page.locator('.num-block button,.num-block input').evaluateAll(els=>els.map(e=>Math.min(e.offsetWidth,e.offsetHeight))))expect(size).toBeGreaterThanOrEqual(44);
+    await a.press('Enter');await expect(page.locator('.lesson .stat')).toHaveText('37%');
+  });
+  test('keep my slide avoids a false script warning '+lang,async ({page})=>{
+    await build(page,'Completion was 42%.',lang);
+    await page.evaluate(()=>{const s=getScenes()[4];s[state.lang+'p']='Completion 42%.';render()});
+    await page.click('[data-num=save]');
+    await page.evaluate(()=>{const s=getScenes()[4];s[state.lang+'s']='My words 42%';s[state.lang+'sd']=false;state.scriptMode='full';inlineSet('outcome','Completion was 42%. Added context.');render()});
+    await page.click('[data-num=keep]');await page.click('[data-num=save]');
+    const talk=(await files(page))['talk.md'];
+    expect(talk).toContain('My words 42%');expect(talk).not.toMatch(/请核对讲稿|Check the numbers/);
+  });
+}
+
+for(const text of ['未达到 35%。','完成率不是 35%。','耗时并没有从 8 天降到 3 天。','Max. 3 days.','Min. 3 days.','ca. 3 days.','Response time was max. 3 days.','Retention was 40% vs. 35%.','est. 40%.','avg. 3 days.']){
+  test('complete quotation with no prefill or implicit confirmation '+text,async ({page})=>{
+    await build(page,text,/^[a-z]/i.test(text)?'en':'zh');
+    await expect(page.locator('.num-src')).toHaveText(text);
+    await expect(page.locator('#num-a')).toHaveValue('');
+    await expect(page.locator('[data-num=yes],[data-num=use]')).toHaveCount(0);
+    const zip=await files(page);
+    expect(zip['index.html']).toMatch(/class="stat">\[(待补数字|number needed)\]/);
+    expect(JSON.parse(zip['lumi-project.json']).numberChoices).toEqual({});
+    expect(zip['storyboard.md']).toContain(text);
+  });
+}
+
+for(const [source,wrong] of [['收益为负 35%。','收益为 35%。'],['耗时不超过 3 天。','耗时是 3 小时。'],['用户表示认可。','从八天降到三天。'],['Positive feedback.','Time fell from eight days to three days.'],['Happy users.','Wait was five days.']]){
+  test('the model cannot replace evidence with '+wrong,async ({page})=>{
+    await build(page,source,/^[A-Z]/.test(source)?'en':'zh');
+    await page.evaluate(([source,wrong])=>{
+      applySlides({slides:[{id:'outcome',title:wrong,points:[wrong],bridge:wrong,say:wrong}]},state.lang,{outcome:source,wisdom:wrong});render();
+    },[source,wrong]);
+    expect(await page.evaluate(()=>getScenes()[4][state.lang+'p'])).toBe(source);
+    await expect(page.locator('#numOut b')).toHaveCount(0);
+    for(const name of ['index.html','talk.md','storyboard.md'])expect((await files(page))[name]).not.toContain(wrong);
+  });
+}
+
+test('other pages retain their own quantities and drop only borrowed results, without duplicating points',async ({page})=>{
+  await build(page,'从 8 天降到 3 天。完成率 4%。');
+  const got=await page.evaluate(()=>{
+    const own='砍掉 4 个步骤。',outcome=state.found.outcome.text;
+    applySlides({slides:[{id:'wisdom',title:'砍掉4个步骤',points:[own,'四个步骤','four steps','One lesson','No one','1 个试点','从八天降到三天。'],bridge:'降到 3 天',say:'完成率 4%'}]},'zh',{wisdom:own,outcome});
+    const s=getScenes()[5];return [s.zh,s.zhp,s.zhb,s.zhs||''];
+  });
+  expect(got).toEqual(['砍掉4个步骤','砍掉 4 个步骤。\n四个步骤\nfour steps\nOne lesson\nNo one\n1 个试点','','']);
+});

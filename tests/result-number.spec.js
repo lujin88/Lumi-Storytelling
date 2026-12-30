@@ -21,10 +21,10 @@ for (const lang of ['zh', 'en']) {
   const zh = lang === 'zh', gap = zh ? '[待补数字]' : '[number needed]';
   test('sample requires a deliberate choice, including after a rebuild and reload ' + lang, async ({page}) => {
     const errors = await start(page, lang);
-    const hero = page.locator('.lesson .stat'), options = page.getByRole('radio');
+    const hero = page.locator('.lesson .stat'), options = page.locator('.num-opt');
     await expect(hero).toHaveText(gap);
-    await expect(page.locator('[data-num=use]')).toBeDisabled();
-    await expect(options.first()).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('[data-num=use],[data-num=yes]')).toHaveCount(0);
+    await expect(options.first()).toHaveAttribute('role','button');
     await options.first().focus();
     await page.keyboard.press('End');
     await expect(options.last()).toBeFocused();
@@ -33,9 +33,10 @@ for (const lang of ['zh', 'en']) {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Space');
     await expect(hero).toHaveText(gap);
-    const pair = options.filter({hasText: zh ? '三天 → 四小时' : 'three days → four hours'});
-    await pair.first().click();
+    await expect(page.locator('.lesson h1')).toBeFocused();
     await page.keyboard.press('Enter');
+    await expect(hero).toHaveText(gap);
+    await page.click('[data-num=save]');
     await expect(page.locator('[data-num=again]')).toBeFocused();
     const value = zh ? '三天 → 四小时' : 'three days → four hours';
     await expect(hero).toHaveText(value);
@@ -92,9 +93,9 @@ for (const lang of ['zh', 'en']) {
 
 test('manual edits preserve the old value until save and escape markup', async ({page}) => {
   const errors = await start(page, 'zh', '完成率 42%');
-  await page.click('[data-num=yes]');
+  await page.click('[data-num=save]');
   await page.click('[data-num=again]');
-  await expect(page.locator('#num-a')).toBeFocused();
+  await expect(page.locator('.lesson h1')).toBeFocused();
   await page.fill('#num-a','');
   await page.keyboard.press('Enter');
   await expect(page.locator('#num-a')).toHaveAttribute('aria-invalid','true');
@@ -123,7 +124,7 @@ test('manual edits preserve the old value until save and escape markup', async (
 
 test('the real package round-trips a decision and only a changed source prompts again', async ({page}) => {
   await start(page, 'en', 'Completion 42%. We added training.');
-  await page.click('[data-num=yes]');
+  await page.click('[data-num=save]');
   await page.evaluate(() => {
     applyStep3({slides:[{index:4,title:'Result',body:'Completion 42%. Training changed.'}]}, 'en');
     state.defend[4]='<img src=x onerror=alert(1)>';
@@ -150,18 +151,15 @@ test('mobile layout and keyboard access from the all-slides view', async ({page}
   await page.click('[data-action=lessonAll]');
   await page.click('[data-num="goto:4"]');
   await expect(page.locator('.lesson h1')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('[data-num=yes]')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Space');
-  await expect(page.locator('#num-a')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#num-a')).toBeVisible();
+  await page.locator('#num-a').focus();
   const thumb = await page.locator('.lesson .deck-thumb').boundingBox();
   const body = await page.locator('.lesson .deck-body').boundingBox();
   expect(body.y).toBeGreaterThanOrEqual(thumb.y+thumb.height-1);
   await page.keyboard.press('Escape');
-  await expect(page.locator('[data-num=edit]')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Enter');
+  await expect(page.locator('.lesson h1')).toBeFocused();
+  await page.locator('[data-num=no]').press('Enter');
   await expect(page.locator('[data-num=again]')).toBeFocused();
   expect(await page.evaluate(() => presentationHTML().includes('<div class="stat">'))).toBe(false);
 });

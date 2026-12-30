@@ -1264,8 +1264,7 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
   #content .lesson-bubble h1,#content .page-dump .lesson-bubble h1{font-size:24px!important}
 }
 
-#content .num-value{margin:0;font-size:var(--fs-24);line-height:1.35;font-weight:var(--fw-semibold);color:var(--ink)}
-#content .num-src{margin:var(--s-1) 0 0;font-size:var(--fs-14);color:var(--muted)}
+#content .num-src{margin:var(--s-1) 0 var(--s-3);font-size:var(--fs-14);color:var(--muted)}
 #content .num-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);margin-top:var(--s-4)}
 #content .num-actions .secondary{height:var(--control-h);min-height:var(--control-h);min-width:96px;padding:0 var(--s-4)}
 #content .num-actions .text-link{margin-left:var(--s-2)}
@@ -1273,12 +1272,9 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
 #content .num-block{padding-bottom:var(--s-5)}
 #content .num-block+.lesson-deck{margin-top:0}
 #content .num-list{display:grid;gap:var(--s-2)}
-#content .num-opt{display:grid;grid-template-columns:136px minmax(0,1fr);gap:var(--s-3);align-items:baseline;min-height:var(--control-h);padding:var(--s-2) var(--s-4);border:1px solid var(--line);border-radius:var(--r-control);background:var(--surface);font-size:var(--fs-14);cursor:pointer}
-#content .num-opt b{font-weight:var(--fw-semibold);color:var(--ink)}
+#content .num-opt{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s-3);align-items:baseline;min-height:var(--control-h);padding:var(--s-2) var(--s-4);border:1px solid var(--line);border-radius:var(--r-control);background:var(--surface);font-size:var(--fs-14);cursor:pointer}
 #content .num-opt span{color:var(--muted)}
-#content .num-opt[aria-checked=true]{background:var(--action-bg);border-color:var(--action-line)}
-#content .num-opt[aria-checked=true] span{color:var(--ink)}
-@media(hover:hover){#content .num-opt[aria-checked=false]:hover{background:var(--sunken)}}
+@media(hover:hover){#content .num-opt:hover{background:var(--sunken)}}
 #content .num-opt:focus-visible{outline:2px solid var(--info);outline-offset:2px}
 #content .num-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s-3);margin-top:var(--s-4)}
 #content .num-pair{display:grid;grid-template-columns:96px 88px;gap:var(--s-2);margin:0;padding:0;border:0;min-width:0}
@@ -1587,15 +1583,40 @@ function guardNumbers(text,source,L){const have=new Set((source.match(NUM_RE)||[
 const defendKey=()=>textKey(state.lang+JSON.stringify(getScenes().map(s=>[s.job,s.ev]))+storyKey());
 async function draftDefend(){if(!aiReady('claude')||aiTask)return;const key=defendKey();if(defTried===key)return;const L=state.lang,values=storyValues(),open=getScenes().map((s,i)=>({s,i,f:FOUNDATION.find(x=>x.id===s.job)})).filter(x=>x.f&&!(state.defend?.[x.i]||'').trim());if(!open.length)return;defTried=key;const task=startAiTask('defend','defend');try{const out=await claudeJSON('draft-defend',{language:L,purpose:state.purpose,audience:audienceLabel(),questions:open.map(({s,i,f})=>({index:i,question:f.probe[L==='zh'?0:1],evidence:s.ev||'stated',answer:values[f.id]||''})),story:STORY_IDS.map(id=>({id,answer:values[id]||''}))},DEFEND_SCHEMA,task.ctl.signal);if(!aiLive(task))return;const want=new Set(open.map(x=>x.i)),source=Object.values(values).join('\n');state.defend=state.defend||{};state.defIsDraft=state.defIsDraft||{};(Array.isArray(out.answers)?out.answers:[]).forEach(a=>{const text=typeof a?.text==='string'?a.text.trim():'';if(!want.has(a?.index)||!text||(state.defend[a.index]||'').trim())return;want.delete(a.index);state.defend[a.index]=guardNumbers(text,source,L);state.defIsDraft[a.index]=true});persist()}catch(err){if(aiLive(task))state.aiError={page:'defend',provider:err.provider,kind:err.kind,text:err.message}}finally{if(aiTask===task){endAiTask(task);aiRefresh()}}}
 const slidesKey=()=>textKey(state.lang+storyKey());
-function applySlides(out,L,values,sc=getScenes()){let n=0;(Array.isArray(out?.slides)?out.slides:[]).forEach(item=>{const id=item?.id;if(!SCENE_ORDER.includes(id)||!(values[id]||'').trim())return;const s=sc.find(x=>x.job===id);if(!s||s.userEdited)return;
- const source=values[id],result=id==='outcome';
- const guard=(text,fallback='')=>{
-  const checked=guardNumbers(text,source,L);
-  if(result)return checked;
-  return checked!==text||resultNumbers.unsupported(text,source)?fallback:checked
- };
- const ti=typeof item.title==='string'?guard(item.title.trim().replace(/[。．.!！？?]$/,'')) :'',pts=Array.isArray(item.points)?item.points.map(p=>typeof p==='string'?guard(p.trim(),source) :'').filter(Boolean):[],br=typeof item.bridge==='string'?guard(item.bridge.trim()) :'',sy=typeof item.say==='string'?guard(item.say.trim()) :'';const numeric=x=>result&&resultNumbers.hasAmount(x);
- if(ti){s[L]=generatedTitle(s,ti,L,true);n++}if(pts.length){s[L+'p']=pts.join('\n');n++}if(item.bridge||s.job==='stake')s[L+'b']=s.job==='stake'||numeric(br)?'':br;if(s[L+'sd'])invalidateSpeech(s,L);if(sy&&!s[L+'s']){if(result)s[L+'Generated']=true;s[L+'s']=numeric(sy)?neutralResult(L):sy;s[L+'sd']=true;n++}});if(n&&!state.scriptEdited[L])state.script[L]=talkDraft();return n}
+function applySlides(out,L,values,sc=getScenes()){
+ const outcome=sc.find(s=>s.job==='outcome');
+ const saved=outcome?resultNumbers.info(outcome,0,L).stat:'';
+ let n=0;
+ for(const item of Array.isArray(out?.slides)?out.slides:[]){
+  const id=item?.id,s=sc.find(x=>x.job===id);
+  if(!SCENE_ORDER.includes(id)||!s||s.userEdited||!values[id]?.trim())continue;
+  const source=values[id],result=id==='outcome';
+  const guard=x=>{
+   const text=typeof x==='string'?x.trim():'';
+   if(!text)return '';
+   // Numeric model prose is never evidence. On the result slide retain
+   // only a verbatim, confirmed quote, otherwise use the original answer.
+   if(result&&resultNumbers.hasAmount(text))
+    return saved&&source.includes(text)&&resultNumbers.matchesSaved(text,saved)?text:'';
+   return resultNumbers.crossesOutcome(text,source,values.outcome||'',saved)?'':text
+  };
+  const title=guard(item.title),bridge=guard(item.bridge),say=guard(item.say);
+  const points=Array.isArray(item.points)?item.points:[],kept=points.map(guard).filter(Boolean);
+  if(title||result||item.title){
+   s[L]=title?generatedTitle(s,title,L,true):result?neutralResult(L):ruleSlideTitle(source,L);n++
+  }
+  if(points.length){
+   const quoted=result&&points.some(p=>resultNumbers.hasAmount(p)&&!guard(p));
+   s[L+'p']=quoted||!kept.length?source:kept.join('\n');n++
+  }
+  if(item.bridge||id==='stake')s[L+'b']=id==='stake'?'':bridge;
+  if(s[L+'sd'])invalidateSpeech(s,L);
+  if(result&&item.say)s[L+'Generated']=true;
+  if(say&&!s[L+'s']){s[L+'s']=say;s[L+'sd']=true;n++}
+ }
+ if(n&&!state.scriptEdited[L])state.script[L]=talkDraft();
+ return n
+}
 async function draftSlides(force=false){const prov=storyProvider();if(!prov||aiTask)return;const L=state.lang,key=slidesKey(),sc=getScenes(),values=storyValues();if(!Object.values(values).some(v=>(v||'').trim()))return;if(!force&&(state.slidesDrafted===key||slidesTried===key||!sc.some(s=>s.job&&!s.userEdited)))return;slidesTried=key;const task=startAiTask('slides','build');try{const out=await aiJSON('story-slides',{language:L,purpose:state.purpose,audience:audienceLabel(),duration:state.duration||'',answers:SCENE_ORDER.map(id=>{const f=FOUNDATION.find(x=>x.id===id);return {id,question:f.q[L==='zh'?0:1],answer:values[id]||''}}),three:state.three.filter(x=>(x||'').trim()),skill:CASE_STUDY_SKILL},SLIDES_SCHEMA,task.ctl.signal,prov);if(!aiLive(task))return;if(applySlides(out,L,values,sc)){state.slidesDrafted=key;persist()}}catch(err){if(aiLive(task)){slidesTried=null;state.aiError={page:'build',provider:err.provider,kind:err.kind,text:err.message}}}finally{if(aiTask===task){endAiTask(task);aiRefresh()}}}
 const pages=['dump','story','build','defend','publish'];
 const PHASES=[['plan',['dump','story'],'构思','Plan it'],['make',['build'],'制作','Make it'],['tell',['defend','publish'],'讲述','Tell it']];
@@ -1617,7 +1638,7 @@ const FOUNDATION=[
 {id:'outcome',tip:['只说你能证明的数字。没有数字，就说真实的反馈，并说明这是估计。','Only use numbers you can prove. Without them, give real feedback and say it is an estimate.'],type:'number',label:['结果','What happened'],q:['结果是什么？哪些数字或反馈是你能确认的？','What happened? Which numbers or feedback can you actually stand behind?'],re:/结果|上线|提升|下降|减少|增加|反馈|采用|\d+\s*(%|倍|天|小时|分钟|周|个月)|result|launch|shipped|increase|decrease|reduc|adopt|feedback/i,emotion:['释然','relief'],probe:['这个结果是怎么算出来的？单位、时间范围、对比对象是什么？','How was that measured? What unit, time window and baseline?'],testing:['诚实度：结果有没有被说大','Honesty: whether the result is overstated'],next:['结果的口径：按人、按账户还是按次，统计了多长时间','How the result is counted: per user, account or session, over what period']},
 {id:'wisdom',tip:['说一件你现在会不一样做的事，不要说口号。','Name one thing you now do differently. No slogans.'],type:'statement',label:['学到了什么','What you learned'],q:['你从中学到了什么？下次会怎么做不一样？','What did you learn? What would you do differently next time?'],re:/学到|教训|下次|重来|反思|现在我会|learn|lesson|next time|differently|reflect/i,emotion:['平静的自豪','quiet pride'],probe:['这个经验后来在哪个项目里用上了？','Where have you used that lesson since?'],testing:['成长性：项目有没有真的改变你的做法','Growth: whether the project changed how you work'],next:['一个之后的例子，证明你确实这样做了','A later example showing you actually did this']}];
 const EV={supported:['有证据','Supported'],stated:['仅陈述','Stated only'],inferred:['推断','Inferred'],missing:['缺失','Missing']};
-const sentences=s=>String(s||'').split(/(?<=[。！？!?]|(?<!\bapprox)\.(?!\d))\s*|\n+/i).map(x=>x.trim()).filter(Boolean);
+const sentences=s=>String(s||'').split(/(?<=[。！？!?])\s*|(?<=\.)\s+(?=[A-Z])|\n+/).map(x=>x.trim()).filter(Boolean);
 /* A text as the rules read it: every kind of line break is \n, a long run of spaces is one space, and a run of 40 or
    more digits, which is no number and slow to search, is left out.
    A line is never cut, however long it is: a cut could fall between a goal and the metric it names. */
@@ -1654,7 +1675,7 @@ const token=new RegExp('([+−负正-]?(?:[百千]分之)?(?:'+Q_MONEY+'|'+Q_DIG
 const continuation=new RegExp('^(?:'+token.source+')','i');
 function sources(text){
  const lines=[];
- for(const part of String(text||'').split(/(?<=[。！？!?；;]|(?<!\bapprox)\.(?!\d))\s*|\n+/i)){
+ for(const part of String(text||'').split(/(?<=[。！？!?；;])\s*|(?<=\.)\s+(?=[A-Z])|\n+/)){
   const line=part.trim(),prev=lines.at(-1);
   if(!line)continue;
   if(prev&&!/[。！？!?；;.]$/.test(prev)&&continuation.test(line))lines[lines.length-1]+='\n'+line;
@@ -1675,14 +1696,15 @@ const singleLead=/(?:^|[了是]|达到|降到|缩短到|完成率|等待|(?:率|
 const changeLead=/(?:从|^from|\b(?:rose|fell|went|cut|dropped|grew|reduced|increased|decreased)\s+from)\s*$/i;
 const endMark=/^\s*[。！？!?；;.,]*\s*$/;
 const manualOnly=src=>[{src,manual:true}];
-const canConfirm=cs=>cs.length===1&&!cs[0].manual;
+
 function amounts(src){
  if(src.length>4096)return /[0-9０-９%％零一二三四五六七八九十]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(src)?[{src,manual:true}]:[];
  const manual=manualOnly(src);
+ if(/未达到|不是|没有|\b(?:not|never)\b/i.test(src)&&src.search(token)>=0)return manual;
  // Two separate changes may share a sentence. Preserve the source quote.
  const clauses=src.split(/[，,](?!\d)/);
  if(clauses.length>1&&clauses.some(part=>/从|\bfrom\b/i.test(part))){
-  const choices=clauses.flatMap(x=>amounts(x.trim()).map(c=>({...c,src})));
+  const choices=clauses.flatMap(x=>amounts(x.trim()).map(c=>({...c,excerpt:c.src,src})));
   if(choices.length>1&&choices.some(c=>c.v?.length===4)&&choices.every(c=>c.manual||c.v.length===4))return choices
  }
  if(/\b(?:a (?:third|quarter|half)|doubled?|tripled?|halved?|quadrupled?|(?:two|three|four|five|six|seven|eight|nine|ten)fold)\b|翻倍|翻番|分之|[０-９]/i.test(src))return manual;
@@ -1724,7 +1746,7 @@ function info(s,i,L=state.lang){
  if(record?.status==='done'&&(!['zh','en'].includes(record.lang)||!matches(record.lang)||!current)){
   if(!current&&['zh','en'].includes(record.lang)&&matches(record.lang))s.numberStale=true;
   delete state.numberChoices[key];
-  invalidateSpeech(s,record.lang)
+  if(!s.numberStale)invalidateSpeech(s,record.lang)
  }
  const valid=!s.numberStale&&state.numberChoices[key]?.status==='done'&&typeof record.stat==='string'&&record.stat.trim()&&record.stat.length<=100&&
   matches(L);
@@ -1754,38 +1776,47 @@ function forExport(){
 let view={},reminded='',resume;
 const cands=()=>view.cs;
 const join=(n,u)=>{n=(n||'').trim();u=(u||'').trim();return !n?'':u&&!/^(?:[kmh]|[km] users?)$/i.test(u)&&(/^[a-z]/i.test(u)||(/\d$/.test(n)&&/^[\u4e00-\u9fff]/.test(u)))?n+' '+u:n+u};
-const show=v=>v[4]==='range'?join(v[0]+'–'+v[2],v[1]):v.length===4?join(v[0],v[1])+' → '+join(v[2],v[3]):join(v[0],v[1]);
+
 const act=(a,label,cls='secondary',x='')=>`<button type="button" class="${cls}" data-num="${a}" ${x}>${label}</button>`;
-function askOne(){const c=cands()[0];return [t('这是你的结果吗？','Is this your result?'),'',`<p class="num-value" id="numValue">${esc(c.manual?t('自己填一个','Add a number'):(c.literal||show(c.v)))}</p><p class="num-src">${t('来自你的材料：','From your notes: ')}${t('「','“')}${esc(c.src)}${t('」','”')}</p><div class="num-actions" role="group" aria-labelledby="numValue">${act('yes',t('是','Yes'))}${act('edit',t('改一下','Edit'))}${act('no',t('不用','Skip'))}</div>`]}
-function askMany(){const cs=cands();return [cs.length===1?t('填上你的结果数字。','Add your result number.'):t('哪个是你的结果？','Which one is your result?'),cs.length===1?'':t(`你的材料里有 ${cs.length} 个数字，选一个放到页面上。`,`Your notes have ${cs.length} numbers. Pick one for the slide.`),`<div class="num-list" role="radiogroup" aria-label="${t('材料里的数字','Numbers in your notes')}">${cs.map((c,i)=>`<div class="num-opt" role="radio" aria-checked="${view.pick===i}" tabindex="${(view.pick<0?0:view.pick)===i?0:-1}" data-num="pick:${i}"><b>${esc(c.manual?t('自己填一个','Add a number'):(c.literal||show(c.v)))}</b><span>${t('「','“')}${esc(c.src)}${t('」','”')}</span></div>`).join('')}</div><div class="num-actions">${cs.length===1?'':act('use',t('用这个','Use this'),'secondary',view.pick<0?'disabled':'')+act('edit',t('改一下','Edit'),'secondary',view.pick<0?'disabled':'')}${act('no',t('都不用','Skip all'))}</div>`]}
+function askMany(){
+ const cs=cands();
+ return [t('哪个是你的结果？','Which one is your result?'),'',`<div class="num-list" role="group" aria-label="${t('材料里的原句','Source sentences')}">${cs.map((c,i)=>`<div class="num-opt" role="button" tabindex="${(view.pick<0?0:view.pick)===i?0:-1}" data-num="pick:${i}"><span>${esc(c.excerpt||c.src)}</span></div>`).join('')}</div><div class="num-actions">${act('no',t('不用','Skip'))}</div>`]
+}
 function askNone(){return [t('没找到结果数字。','No result number found.'),t('可以自己填一个。不填，这一页就不放大数字。','Add one yourself. If you don’t, this slide has no big number.'),`<div class="num-actions" style="margin-top:0">${act('edit',t('自己填一个','Add a number'))}</div>`]}
 const getDraft=()=>view.draft||(view.draft={mode:'one',a:'',au:'',b:'',bu:''});
-function draftStat(){const d=getDraft();if(d.mode==='one')return join(d.a,d.au);if(!d.a.trim()||!d.b.trim())return '';return d.mode==='change'?join(d.a,d.au)+' → '+join(d.b,d.bu):join(d.a.trim()+'–'+d.b.trim(),d.au)}
+function draftStat(d=getDraft()){if(d.mode==='one')return join(d.a,d.au);if(!d.a.trim()||!d.b.trim())return '';return d.mode==='change'?join(d.a,d.au)+' → '+join(d.b,d.bu):join(d.a.trim()+'–'+d.b.trim(),d.au)}
 const field=(k,label,ph='')=>`<div class="num-f"><label for="num-${k}">${label}</label><input id="num-${k}" maxlength="24" data-numf="${k}" autocomplete="off" value="${esc(getDraft()[k])}" placeholder="${ph}" ${view.err&&(k==='a'||k==='b')&&!getDraft()[k].trim()?'aria-invalid="true" aria-describedby="numOut"':''}></div>`;
 const outHTML=()=>{const v=draftStat();return view.err&&!v?`<span class="num-err">${t('先填数字，再保存。','Fill in the number, then save.')}</span>`:v?`${t('页面上会显示：','On the slide: ')}<b>${esc(v)}</b>`:t('填好后，页面上会显示这个数字。','The number you enter goes on the slide.')};
-function editor(){const d=getDraft(),U=t('单位','Unit'),modes=[['one',t('一个数','One number')],['change',t('前后变化','Before → after')],['range',t('范围','Range')]];
+function editor(){const d=getDraft(),U=t('单位','Unit'),modes=[['one',t('单个数字','One number')],['change',t('前后变化','Before → after')],['range',t('范围','Range')]];
  const pair=(...f)=>`<div class="num-pair ${f.length<2?'one':''}">${f.join('')}</div>`,mid=x=>`<span class="num-to" aria-hidden="true">${x}</span>`;
  const f=d.mode==='one'?pair(field('a',t('数字','Number')),field('au',U,t('如 天、%','e.g. days, %'))):d.mode==='change'?pair(field('a',t('原来','Before')),field('au',U))+mid('→')+pair(field('b',t('现在','After')),field('bu',U)):pair(field('a',t('最低','Lowest')))+mid('–')+pair(field('b',t('最高','Highest')),field('au',U));
- const quote=view.status!=='done'&&chosen()?.manual?chosen().src:'';
- return [quote?t('填上你的结果数字。','Add your result number.'):t('把数字改对。','Fix the number.'),'',`${quote?`<p class="num-src">${esc(quote)}</p>`:''}<div class="seg" role="group" aria-label="${t('写法','Format')}">${modes.map(([k,n])=>`<button type="button" class="${d.mode===k?'on':''}" aria-pressed="${d.mode===k}" data-num="mode:${k}">${n}</button>`).join('')}</div><div class="num-form">${f}</div><p class="num-out" id="numOut" aria-live="polite">${outHTML()}</p><div class="num-actions">${act('save',t('保存','Save'))}${act('cancel',t('取消','Cancel'),'text-link')}${view.status==='done'?act('no',t('不用','Skip'))+act('reselect',t('重新选','Choose again'),'text-link'):''}</div>`]}
+ const quote=view.status==='done'?state.numberChoices[view.key].src:chosen()?.src;
+ const title=view.prefilled?t('看一下，这个数字对吗？','Is this number right?'):t('填上你的结果数字。','Add your result number.');
+ return [title,'',`${quote?`<p class="num-src">${esc(quote)}</p>`:''}<div class="seg" role="group" aria-label="${t('写法','Format')}">${modes.map(([k,n])=>`<button type="button" class="${d.mode===k?'on':''}" aria-pressed="${d.mode===k}" data-num="mode:${k}">${n}</button>`).join('')}</div><div class="num-form">${f}</div><p class="num-out" id="numOut" aria-live="polite">${outHTML()}</p><div class="num-actions">${act('save',t('放到页面上','Put it on the slide'),'primary')}${act('no',t('不用','Skip'))}${view.status==='done'||view.cs.length!==1?act('cancel',view.status==='done'||!view.cs.length?t('取消','Cancel'):t('返回重选','Choose another'),'text-link'):''}${view.status==='done'&&view.cs.length>1?act('reselect',t('重新选','Choose again'),'text-link'):''}</div>`]}
 function panel(s,i){
  if(sceneType(s,i)!=='number')return {};
  const r=info(s,i);
- if(view.key!==r.key||view.sig!==r.sig||view.scene!==s)view={pick:-1,scene:s};
+ if(view.key!==r.key||view.sig!==r.sig||view.scene!==s||view.lang!==state.lang)view={pick:-1,scene:s,lang:state.lang};
  Object.assign(view,r,{i});
  if(s.numberStale)return {ask:t('回答已更新，请核对这一页。','Your answer changed. Check this slide.'),html:`<div class="num-block"><p class="num-src">${t('旧页面：','Previous slide: ')}${esc(s[state.lang+'p']||'')}</p><p class="num-src">${t('最新回答：','Latest answer: ')}${esc(sourceAnswer(s))}</p><div class="num-actions">${act('refresh',t('用最新回答更新这一页','Update this slide from the answer'))}${act('keep',t('保留我的页面','Keep my slide'))}</div></div>`};
  if(!view.editing&&(view.status==='done'||view.status==='skipped')){
   const d=view.status==='done';
   return {html:`<p class="num-status"><span>${d?t(`已放到页面上：${esc(view.stat)}`,`On the slide: ${esc(view.stat)}`):t('没用材料里的数字，这一页不放大数字。','No number used. This slide has no big number.')}</span>${act('again',d?t('改一下','Edit'):t('重新选','Choose again'),'text-link')}</p>`}
  }
- const [ask,detail,body]=view.editing?editor():canConfirm(view.cs)?askOne():view.cs.length?askMany():askNone();
- return {ask:view.editing&&!view.cs.length?t('填上你的结果数字。','Add your result number.'):ask,detail,html:`<div class="num-block">${body}</div>`}
+ if(!view.editing&&view.cs.length===1)Object.assign(view,review(0));
+ const [ask,detail,body]=view.editing?editor():view.cs.length?askMany():askNone();
+ return {ask,detail,html:`<div class="num-block">${body}</div>`}
 }
 function link(s,i){
  if(lessonOn()||sceneType(s,i)!=='number'||info(s,i).status!=='pending')return '';
  return `<div class="deck-meta">${evMark('inferred')} ${act('goto:'+i,t('确认结果数字','Confirm the number'),'text-link')}</div>`
 }
 function set(o,focus){Object.assign(view,o);render();$(focus)?.focus()}
+const heading='#content .lesson h1';
+function review(pick){
+ const v=view.cs[pick]?.v;
+ return {pick,editing:true,err:false,prefilled:!!v,draft:toDraft(v)}
+}
 const chosen=()=>view.cs[view.cs.length===1?0:view.pick];
 const toDraft=v=>v?{mode:v[4]|| (v.length===4?'change':'one'),a:v[0],au:v[1],b:v[2]||'',bu:v[3]||''}:null;
 function finish(stat){
@@ -1793,7 +1824,8 @@ function finish(stat){
  if(s!==view.scene||info(s,view.i).sig!==view.sig){render();return}
  const source=view.status==='done'?old:chosen(),src=source?.src||'',answer=sourceAnswer(s);
  const bound=src&&sources(answer).includes(src);
- if(old?.stat!==stat)invalidateSpeech(s,state.lang);
+ if(old?.stat!==stat&&!view.kept)invalidateSpeech(s,state.lang);
+ delete view.kept;
  state.numberChoices[view.key]=stat?{status:'done',lang:state.lang,stat,draft:{...getDraft()},src,answer:bound?null:answer,page:src?null:pageText(s,state.lang)}:{status:'skipped',lang:state.lang,sig:view.sig};
  ensureThreeDraft();
  reminded='';
@@ -1801,7 +1833,10 @@ function finish(stat){
  lumiSay(stat?'numberSaved':'numberSkipped',view.i+1)
 }
 function save(){const v=draftStat();if(!v)return set({err:true},!getDraft().a.trim()?'#num-a':'#num-b');finish(v)}
-function cancel(){set({editing:false,err:false,draft:null},view.status==='done'?'#content [data-num="again"]':chosen()?.manual?`#content [data-num="pick:${Math.max(0,view.pick)}"]`:'#content [data-num="edit"]')}
+function cancel(){
+ const focus=view.status==='done'?'#content [data-num="again"]':view.cs.length>1?`#content [data-num="pick:${view.pick}"]`:view.cs.length?heading:'#content [data-num="edit"]';
+ set({editing:false,err:false,draft:null},focus)
+}
 function goConfirm(i){state.lessonAll=false;state.styleAsked=true;state.selected=+i;go('build');$('#content h1')?.focus({preventScroll:true});window.scrollTo(0,0)}
 function remind(action){
  const rows=pending(),key=JSON.stringify(rows.map(({key,sig})=>[key,sig])),n=rows.length;
@@ -1818,26 +1853,26 @@ function remind(action){
  m.addEventListener('close',()=>{m.removeEventListener('keydown',cycle);m.removeAttribute('aria-labelledby');m.removeAttribute('aria-describedby')},{once:true});
  m.querySelector('[data-num^=review]').focus();return true
 }
-function accept(){const c=chosen();if(c?.manual)return actions.edit();if(c){view.draft=toDraft(c.v);finish((c.literal||show(c.v)))}}
 const actions={keep:()=>{
  delete view.scene.numberStale;
- set({pick:-1,editing:false,draft:null},'#content [data-num=yes], #content .num-opt, #content [data-num=edit]')
+ view.kept=true;
+ set({pick:-1,editing:false,draft:null},heading)
 },refresh:()=>{
  const s=view.scene,L=state.lang;
  s[L+'p']=sourceAnswer(s);s[L]=t('项目带来的变化','What changed');
  s.ev=s[L+'p']?'stated':'missing';delete s.numberStale;
  invalidateSpeech(s,L);
- set({pick:-1},'#content [data-num=yes], #content .num-opt, #content [data-num=edit]')
-},reselect:()=>{delete state.numberChoices[view.key];reminded='';set({editing:false,pick:-1},'#content .num-opt[tabindex="0"], #content .num-actions button')},yes:accept,use:accept,no:()=>finish(''),
- edit:()=>set({editing:true,err:false,draft:toDraft(chosen()?.v)},'#num-a'),
+ set({pick:-1},heading)
+},reselect:()=>{delete state.numberChoices[view.key];reminded='';set({editing:false,pick:-1},'#content .num-opt[tabindex="0"], #content .num-actions button')},no:()=>finish(''),
+ edit:()=>set(review(-1),heading),
  again:()=>{
   if(view.status==='done'){
    const d=state.numberChoices[view.key].draft;
    const ok=d&&['one','change','range'].includes(d.mode)&&['a','au','b','bu'].every(k=>typeof d[k]==='string');
-   set({editing:true,err:false,draft:ok?{...d}:toDraft([view.stat,''])},'#num-a')
-  }else{delete state.numberChoices[view.key];reminded='';set({pick:-1},'#content .num-opt[tabindex="0"], #content .num-actions button')}
+   set({editing:true,err:false,prefilled:true,draft:ok?{...d}:toDraft([view.stat,''])},heading)
+  }else{delete state.numberChoices[view.key];reminded='';set({pick:-1},heading)}
  },
- pick:i=>view.cs[+i].manual?(view.pick=+i,actions.edit()):set({pick:+i},`#content .num-opt[data-num="pick:${i}"]`),mode:m=>{getDraft().mode=m;set({err:false},`#content [data-num="mode:${m}"]`)},save,cancel,goto:goConfirm,
+ pick:i=>set(review(+i),heading),mode:m=>{getDraft().mode=m;set({err:false},`#content [data-num="mode:${m}"]`)},save,cancel,goto:goConfirm,
  review:i=>{$('#modal').close();goConfirm(i)},export:()=>{$('#modal').close();resume()}};
 window.addEventListener('click',e=>{
  const n=e.target.closest?.('[data-num]');
@@ -1848,14 +1883,32 @@ window.addEventListener('click',e=>{
 },true);
 window.addEventListener('input',e=>{const k=e.target.dataset?.numf;if(!k)return;getDraft()[k]=e.target.value;if(e.target.value.trim())e.target.removeAttribute('aria-invalid');$('#numOut').innerHTML=outHTML()},true);
 window.addEventListener('keydown',e=>{if(imeKey(e)||e.metaKey||e.ctrlKey||e.altKey)return;const T=e.target,stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
- if(T.matches?.('.num-opt')){const n=cands().length,i=+T.dataset.num.split(':')[1],to={ArrowDown:i+1,ArrowRight:i+1,ArrowUp:i-1,ArrowLeft:i-1,Home:0,End:n-1}[e.key];if(to!==undefined){stop();const next=T.parentNode.children[(to+n)%n];T.tabIndex=-1;next.tabIndex=0;next.focus()}else if(e.key===' '){stop();actions.pick(i)}else if(e.key==='Enter'){stop();view.pick===i?actions.use():actions.pick(i)}return}
- if(view.editing&&T.closest?.('.num-block')){if(e.key==='Escape'){stop();cancel()}else if(e.key==='Enter'&&T.matches('input')){stop();save()}}},true);
+ if(T.matches?.('.num-opt')){const n=cands().length,i=+T.dataset.num.split(':')[1],to={ArrowDown:i+1,ArrowRight:i+1,ArrowUp:i-1,ArrowLeft:i-1,Home:0,End:n-1}[e.key];if(to!==undefined){stop();const next=T.parentNode.children[(to+n)%n];T.tabIndex=-1;next.tabIndex=0;next.focus()}else if(e.key===' '||e.key==='Enter'){stop();actions.pick(i)}return}
+ if(view.editing&&(T.closest?.('.num-block')||($('#num-a')&&T.matches?.(heading)))){if(e.key==='Escape'){stop();cancel()}else if(e.key==='Enter'&&T.matches('input')){stop();save()}}},true);
 const hasAmount=text=>typeof text==='string'&&amounts(text).length>0;
-function unsupported(text,source){
- const evidence=new Set([...source.matchAll(token)].map(m=>m[0].toLowerCase()));
- return [...text.matchAll(token)].some(m=>(m[2]||/^[a-z]/i.test(m[1]))&&!evidence.has(m[0].toLowerCase()))
+// Compare quantities, not formatting, across answers. Only a result
+// borrowed by a different slide needs filtering there.
+const digits='零一二三四五六七八九十'.split('');
+const words='zero one two three four five six seven eight nine ten'.split(' ');
+function quantities(text){
+ const keys=[];
+ for(const [,value,unit] of text.matchAll(token)){
+  const v=value.toLowerCase(),i=Math.max(digits.indexOf(v),words.indexOf(v));
+  if(!unit&&!/\d/.test(v))continue;
+  const u=(unit||'').toLowerCase().replace(/\s/g,'').replace(/^days?$/,'天').replace(/^hours?$/,'小时').replace(/^steps?$/,'个步骤').replace(/^percent$/,'%');
+  keys.push((i<0?v:String(i))+u)
+ }
+ return keys
 }
-return {panel,link,info,hero,pending,needed,hasAmount,unsupported,forExport,reset(){view={};reminded=''}}
+function crossesOutcome(text,own,outcome,saved){
+ const other=quantities(outcome),allowed=quantities(own).concat(quantities(saved));
+ return quantities(text).some(q=>other.includes(q)&&!allowed.includes(q))
+}
+function matchesSaved(text,saved){
+ const cs=amounts(text);
+ return cs.length===1&&!!cs[0].v&&draftStat(toDraft(cs[0].v))===saved
+}
+return {panel,link,info,hero,pending,needed,hasAmount,crossesOutcome,matchesSaved,forExport,reset(){view={};reminded=''}}
 })();
 
 function sceneStat(s,i=getScenes().indexOf(s)){return resultNumbers.hero(s,i)}
@@ -2149,7 +2202,7 @@ function render(){if(state.page==='map')state.page='story';if(state.page==='talk
  shell();
  if(state.restoreOpen){$('#content').classList.add('restore-active');$('#content').innerHTML=`<section class="page page-restore">${restoreView()}</section>`;lumiAnim.page=null;$('#footer').innerHTML='';persist();return}
  $('#content').classList.remove('restore-active');
- const back=focusKey();
+ const back=focusKey(),hadNumberForm=!!$('#num-a');
  const stay=state.page===lumiAnim.page,keep=stay?lumiAnim.keep():[];
  const views={dump:dumpView,story:foundationView,map:mapView,build:deckView,talk:scriptView,defend:defendView,publish:publishViewV2,settings:settingsViewV3,support:supportView,privacy:privacyView};
  $('#content').innerHTML=`<section class="page page-${state.page}${LEGACY[state.page]?' page-'+LEGACY[state.page]:''}${stay?' stay':''}">${views[state.page]()}</section>`;
@@ -2164,7 +2217,8 @@ function render(){if(state.page==='map')state.page='story';if(state.page==='talk
  if(state.page==='build'){initBuildNavigation();fitDeckThumbs()}
  if(state.page==='publish')fitDeckThumbs();
  lumiAnim.afterRender(keep);
- if(stay&&back&&document.activeElement===document.body)($(back)||$('#content h1'))?.focus({preventScroll:true});
+ if(!hadNumberForm&&$('#num-a'))$('#content .lesson h1')?.focus({preventScroll:true});
+ else if(stay&&back&&document.activeElement===document.body)($(back)||$('#content h1'))?.focus({preventScroll:true});
  persist()
 }
 function go(p){if(p==='map')p='story';if(p==='talk')p='build';if(p!==state.page){state.aiError=null;state.aiNote=null;lumiHush()}if(p!=='settings')state.firstRunReturn=false;capture();stopMic();state.restoreOpen=false;$('#sidebar')?.classList.remove('open');const from=state.page;state.page=p;if(p==='story'&&from!=='story')draftAnswers();if(p==='build'&&from!=='build')draftSlides();if(p==='defend'&&from!=='defend')draftDefend();render();window.scrollTo(0,0);$('#content h1')?.focus({preventScroll:true})}

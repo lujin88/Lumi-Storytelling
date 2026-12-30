@@ -120,7 +120,7 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
 });
 
 test.describe('with key: all three providers draft slides & script and guard numbers', () => {
-  test('Claude drafts causal slides & script and guardNumbers replaces invented 90% with [待补] (example: story-slides)', async ({ page }) => {
+  test('Claude drafts causal slides & script and invented 90% falls back to the original answer (example: story-slides)', async ({ page }) => {
     const ex = example('story-slides');
     const { errors, logs } = await openWithKeys(page, ['claude']);
     const seen = [];

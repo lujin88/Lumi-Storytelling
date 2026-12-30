@@ -1,5 +1,5 @@
 {
-  "about": "The sample project in Chinese, in causal order (stake -> challenge -> reframe -> decision -> outcome -> wisdom). The outcome slide adds a made-up 90% number; code replaces 90 with [待补] via guardNumbers while keeping फोर/三天/四小时 from step 2.",
+  "about": "The sample project in Chinese, in causal order (stake -> challenge -> reframe -> decision -> outcome -> wisdom). The outcome slide adds a made-up 90% number; use the original step 2 evidence instead of the invented result.",
   "modelOutput": {
     "slides": [
       {
@@ -67,9 +67,8 @@
   "expect": {
     "order": ["stake", "challenge", "reframe", "decision", "outcome", "wisdom"],
     "outcomePoints": [
-      "试点四周后，交付从三天缩短到四小时，提速 [待补]%",
-      "研究团队开始主动复用我们的模板"
+      "试点四周后，从三天缩短到四小时；研究团队开始复用我们的模板。"
     ],
-    "outcomeSay": "项目带来的变化"
+    "outcomeSay": "项目带来了变化。"
   }
 }
