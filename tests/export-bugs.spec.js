@@ -63,6 +63,7 @@ test.describe('result slide number', () => {
     const stat = await page.evaluate((lang) => {
       state.lang = lang;
       const d = document.createElement('div');
+      state.visualSource = 'empty'; // Exercise the Clean number layout.
       d.innerHTML = slideHTML({ type: 'number', job: 'outcome', ev: 'stated', zh: '核对时间从 12 分钟降到 3 分钟', zhp: '同一组 5 位研究员', en: 'Checking fell from 12 minutes to 3 minutes', enp: '5 researchers' }, 4);
       return d.querySelector('.stat').textContent;
     }, lang);

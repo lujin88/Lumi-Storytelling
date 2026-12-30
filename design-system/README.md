@@ -38,6 +38,8 @@ Never use white-on-track, a grey fill or an ink border for selection; those read
 
 **Type.** System sans for everything in the UI, list numbers and the story score included. Georgia appears only inside slide thumbnails and exported slides. Even sizes from the 14px body: 12, 14, 16, 20, 24, 32. Page titles 24/600, the intro headline 32/600. Weights 400 / 500 / 600; 700 only for the wordmark. Headings use 600 with no extra tracking.
 
+**作品图 / Your work.** The default slide template uses a 1280 × 720 navy canvas (#202632), a soft radial light and warm serif titles. Supporting text is at least 22px on this canvas. Images retain their full aspect ratio and sit above a soft shadow. A missing image leaves a centered typographic slide. Preview and presentation export scale the same canvas.
+
 **Spacing.** 4px base: `s-1`…`s-8` = 4, 8, 12, 16, 24, 32, 48, 64. Controls are `control-h` (40px) tall; the composer and its CTA are `composer-h` (48px).
 
 **Radius.** Small and quiet: `r-chip` 4px for status chips, `r-control` 6px for anything you press or type into (the language toggle included), `r-surface` 8px for things that hold content. `r-tag` 12px is for multi-select tags; `r-pill` only for round numbered markers.

@@ -119,7 +119,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
 }
 
 // V02: the zoomed slide is light in both themes, so its text must keep light-mode colours.
-for (const style of ['empty', 'guizang', 'zara']) {
+for (const style of ['gallery', 'empty', 'guizang', 'zara']) {
   test(`dark mode: the zoomed ${style} slide keeps its light-mode text colours`, async ({ browser }) => {
     const colors = {};
     for (const [name, time] of [['light', DAY], ['dark', NIGHT]]) {
