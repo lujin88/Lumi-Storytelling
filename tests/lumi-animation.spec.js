@@ -1434,7 +1434,7 @@ test('reply wording in both languages', async ({ page }) => {
     [['duration', '30'], '好，按 30 分钟来排。', 'OK, 30 min.'],
     [['saved'], '材料收到了。', 'Got your notes.'],
     [['story', 6, 6], '故事问题答完了。', 'Story questions done.'],
-    [['metric'], '请选择一项变化。', 'Choose a result.'],
+    [['numberSkipped'], '好，不放数字。', 'OK, no number.'],
     [['template'], '换好了，预览已更新。', 'Preview updated.'],
     [['packed', 5], '已打包 5 个文件。', 'Packed 5 files.'],
   ]) {

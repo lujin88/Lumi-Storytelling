@@ -44,8 +44,8 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     })));
 
     expect(scenes.map((s) => s.job)).toEqual(['stake', 'challenge', 'reframe', 'decision', 'outcome', 'wisdom']);
-    // Slide 05 (outcome, index 4) has a 5-char first clause ("试点四周后"), so accumulating clauses up to <=20 chars yields the full two-clause prefix without mid-word clipping ("…研究团…")
-    expect(scenes[4].title).toBe('试点四周后，从三天缩短到四小时');
+    // The title must not select a result before the user does.
+    expect(scenes[4].title).toBe('项目带来的变化');
     for (const s of scenes) {
       expect(s.titleLen, `title "${s.title}" should be <= 20 chars`).toBeLessThanOrEqual(20);
       expect(s.titleLen, `title "${s.title}" should not be a tiny fragment`).toBeGreaterThanOrEqual(6);
