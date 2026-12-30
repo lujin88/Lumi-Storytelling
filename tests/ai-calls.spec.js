@@ -641,3 +641,81 @@ test.describe('step 3 video prompt', () => {
     expect(errors).toEqual([]);
   });
 });
+
+/** Two slides with one image each; an image edit sent from slide 0 is held at `phase` until release(). */
+async function heldImageEdit(page,phase){
+  await openBuild(page,['claude','openai']);
+  await uploadImage(page);
+  await page.evaluate(()=>{state.selected=1});await uploadImage(page);
+  await page.evaluate(()=>{state.selected=0});
+  const ids=()=>page.evaluate(()=>getScenes().map(s=>photos(s).map(p=>p.id)));
+  const before=await ids(),ex=example('image-edit'),sent=[];
+  let release,started;
+  const gate=new Promise(resolve=>release=resolve),waiting=new Promise(resolve=>started=resolve);
+  await page.route(CLAUDE,async route=>{
+    if(phase==='classification'){started();await gate}
+    await fulfillClaude(route,ex.claudeOutput);
+  });
+  await page.route(OPENAI,async route=>{
+    sent.push(route.request().postDataBuffer());
+    if(phase==='image edit'){started();await gate}
+    await route.fulfill({json:{data:[{b64_json:EDITED_B64}]}});
+  });
+  await sendOnBuild(page,ex.request);await waiting;
+  const finish=async()=>{release();await expect.poll(()=>page.evaluate(()=>state.aiBusy)).toBe(false)};
+  return {ids,before,sent,finish};
+}
+for(const phase of ['classification','image edit']){
+  test('switching slides during '+phase+' still edits the original image only',async({page})=>{
+    const {ids,before,sent,finish}=await heldImageEdit(page,phase);
+    // Give slide 1 different bytes, so sending the wrong image is visible in the request.
+    const other=await page.evaluate(async()=>{
+      const c=document.createElement('canvas');c.width=c.height=33;c.getContext('2d').fillRect(0,0,33,33);
+      const blob=await new Promise(ok=>c.toBlob(ok)),id=photos(getScenes()[1])[0].id;
+      await photoStore('readwrite',store=>store.put(blob,id));
+      return (await readDataURL(blob)).split(',')[1];
+    });
+    await page.evaluate(()=>openZoom(1));await finish();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].includes(Buffer.from(other,'base64'))).toBe(false);
+    const after=await ids();
+    expect(after[1]).toEqual(before[1]);
+    expect(after[0]).toHaveLength(1);expect(after[0]).not.toEqual(before[0]);
+    expect(await page.evaluate(async()=>(await readDataURL(await readPhoto(photos(getScenes()[0])[0]))).split(',')[1])).toBe(EDITED_B64);
+  });
+  test('an edit is dropped when its image is removed during '+phase,async({page})=>{
+    const {ids,before,sent,finish}=await heldImageEdit(page,phase);
+    await page.evaluate(()=>openZoom(0));await page.locator('[data-photo-op="remove"]').click();
+    await page.evaluate(()=>openZoom(1));await finish();
+    expect(sent).toHaveLength(phase==='classification'?0:1);
+    const after=await ids();
+    expect(after[0]).toEqual([]);expect(after[1]).toEqual(before[1]);
+    await expect(page.locator('#toast')).toContainText('已经不在了');
+    // Nothing is left behind in storage for the dropped result.
+    await expect.poll(()=>page.evaluate(()=>photoStore('readonly',store=>store.count()))).toBe(1);
+  });
+  test('an edit is dropped when the project changes during '+phase,async({page})=>{
+    const {ids,sent,finish}=await heldImageEdit(page,phase);
+    await page.evaluate(()=>importWithPhotos({brief:'other',scenes:[{zh:'别的项目'}]},'other'));
+    const before=await ids();await finish();
+    expect(sent).toHaveLength(phase==='classification'?0:1);
+    expect(await ids()).toEqual(before);
+  });
+}
+test('switching language in the sample keeps a running image edit on its slide',async({page})=>{
+  const {ids,before,finish}=await heldImageEdit(page,'classification');
+  await page.evaluate(()=>document.querySelector('[data-action="lang:en"]').click());
+  await expect.poll(()=>page.evaluate(()=>state.lang)).toBe('en');await finish();
+  const after=await ids();
+  expect(after[1]).toEqual(before[1]);expect(after[0]).toHaveLength(1);expect(after[0]).not.toEqual(before[0]);
+});
+test('a text edit is dropped when the project changes while Claude works',async({page})=>{
+  await openBuild(page,['claude']);
+  let release,started;
+  const gate=new Promise(resolve=>release=resolve),waiting=new Promise(resolve=>started=resolve);
+  await page.route(CLAUDE,async route=>{started();await gate;await fulfillClaude(route,{target:'text',reply:'ok',slides:[{index:0,title:'WRONG PROJECT',body:''}],script:'',image_instruction:''})});
+  await sendOnBuild(page,'Shorten the first title');await waiting;
+  await page.evaluate(()=>clearSample());release();
+  await expect.poll(()=>page.evaluate(()=>state.aiBusy)).toBe(false);
+  expect(await page.evaluate(()=>getScenes().some(s=>Object.values(s).includes('WRONG PROJECT')))).toBe(false);
+});

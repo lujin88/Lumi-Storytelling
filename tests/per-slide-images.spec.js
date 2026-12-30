@@ -77,3 +77,115 @@ test('a missing local image is identified in the editor and blocks incomplete do
   await expect(page.locator('.photo-item [role="alert"]')).toContainText('无法读取');
   expect(await page.evaluate(()=>portableProject().then(()=>false,()=>true))).toBe(true);
 });
+
+test('keyboard reorder keeps focus with the moved image',async({page})=>{
+  await editor(page);
+  for(const color of ['red','blue']){
+    await page.setInputFiles(add,await imageFile(page,color));
+    await expect(page.locator('.photo-item')).toHaveCount(color==='red'?1:2);
+  }
+  await page.locator('[data-photo-op="up"]').last().press('Enter');
+  await expect(page.locator('.photo-item').first().locator('[data-photo-op="down"]')).toBeFocused();
+});
+
+test('a late import never replaces a newer one, and leaves no staged image behind',async({page})=>{
+  await openApp(page,{http:true});await reachNotes(page);
+  const data='data:image/png;base64,'+(await imageFile(page,'green')).buffer.toString('base64');
+  // Hold the older import after its first image is stored.
+  await page.evaluate(()=>{
+    const original=savePhoto;
+    savePhoto=async(...args)=>{const photo=await original(...args);window.staged=photo;await new Promise(resolve=>window.resume=resolve);return photo};
+  });
+  const file=(name,value)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+  await page.setInputFiles('#fileInput',file('old.json',{brief:'old',scenes:[{zh:'旧',photos:[{data}]}]}));
+  await page.waitForFunction(()=>window.resume);
+  expect(await page.evaluate(()=>photoStore('readonly',store=>store.count()))).toBe(1);
+  await page.evaluate(()=>handleFile(new File([JSON.stringify({brief:'new',scenes:[{zh:'新'}]})],'new.json')));
+  await expect.poll(()=>page.evaluate(()=>state.brief)).toBe('new');
+  await page.evaluate(()=>window.resume());
+  await expect.poll(()=>page.evaluate(()=>photoStore('readonly',store=>store.count()))).toBe(0);
+  expect(await page.evaluate(()=>[state.brief,state.uploadedFile,getScenes()[0].zh,photoURLs.has(window.staged.id)])).toEqual(['new','new.json','新',false]);
+});
+
+test('a slow ZIP cannot replace a project opened after it',async({page})=>{
+  await openApp(page,{http:true});
+  const result=await page.evaluate(async()=>{
+    const zip=new File([zipBlob({'lumi-project.json':JSON.stringify({brief:'old',scenes:[{zh:'旧'}]})})],'old.zip');
+    const original=readZipEntries;let resume;
+    readZipEntries=async file=>{const entries=await original(file);await new Promise(resolve=>resume=resolve);return entries};
+    const old=importProjectZip(zip);
+    while(!resume)await new Promise(resolve=>setTimeout(resolve));
+    importWithPhotos({brief:'new',scenes:[{zh:'新'}]},'new');resume();await old;
+    return [state.brief,state.uploadedFile];
+  });
+  expect(result).toEqual(['new','new']);
+});
+
+test('choosing an unsupported file does not cancel a running import',async({page})=>{
+  await openApp(page,{http:true});
+  const data='data:image/png;base64,'+(await imageFile(page,'green')).buffer.toString('base64');
+  await page.evaluate(data=>{
+    importWithPhotos({brief:'project',scenes:[{zh:'页',photos:[{data}]}]},'project');
+    handleFile(new File(['x'],'notes.docx'));
+  },data);
+  await expect.poll(()=>page.evaluate(()=>state.brief)).toBe('project');
+});
+
+test('legacy GIF cover stays portable while new GIF uploads are refused',async({page})=>{
+  await editor(page);
+  const gif='R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  await page.setInputFiles(add,{name:'old.gif',mimeType:'image/gif',buffer:Buffer.from(gif,'base64')});
+  await expect(page.locator('.photo-error')).toContainText('PNG');
+  await page.evaluate(data=>importWithPhotos({generatedImage:data,scenes:[{zh:'封面'}]},'old'),'data:image/gif;base64,'+gif);
+  await expect.poll(()=>page.evaluate(async()=> (await portableProject()).scenes[0].photos?.[0]?.data)).toBe('data:image/gif;base64,'+gif);
+});
+
+test('all ZIP entries retain the project that started the export',async({page})=>{
+  await editor(page);await page.setInputFiles(add,await imageFile(page,'orange'));
+  await expect(page.locator('.photo-item')).toHaveCount(1);
+  const entries=await page.evaluate(async()=>{
+    getScenes()[1].zh='Original slide';state.brief='Original project';
+    let resume;
+    const gate=new Promise(resolve=>resume=resolve),original=readPhoto;
+    readPhoto=async p=>{await gate;return original(p)};
+    let zip;saveFile=blob=>{zip=blob};
+    const exporting=buildPackage(['index.html','storyboard.md','lumi-project.json']);
+    restoreProjectData({brief:'Other project',scenes:[{zh:'Other slide'}]},'other');
+    resume();await exporting;return Object.fromEntries(await readZipEntries(zip));
+  });
+  for(const body of Object.values(entries)){
+    expect(body).toContain('Original slide');expect(body).toContain('data:image/png;base64,');expect(body).not.toContain('Other slide');
+  }
+});
+
+test('a legacy GIF cover in this browser migrates on load and exports',async({page})=>{
+  const gif='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  await openApp(page,{http:true,storage:{'lumi-workbench-v1':JSON.stringify({brief:'old',generatedImage:gif,scenes:[{zh:'封面'},{zh:'摘要'}]})}});
+  await expect.poll(()=>page.evaluate(()=>getScenes().map(s=>photos(s).length))).toEqual([1,0]);
+  expect(await page.evaluate(()=>state.generatedImage)).toBe(null);
+  expect(await page.evaluate(()=>presentationExport())).toContain(gif);
+  expect(await page.evaluate(async()=>(await portableProject()).scenes[0].photos[0].data)).toBe(gif);
+});
+
+test('a legacy cover that is really SVG is refused',async({page})=>{
+  await openApp(page,{http:true});
+  const svg='data:image/gif;base64,'+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  await page.evaluate(data=>importWithPhotos({brief:'svg',generatedImage:data,scenes:[{zh:'封面'}]},'old'),svg);
+  await expect(page.locator('#toast')).toContainText('PNG');
+  expect(await page.evaluate(async()=>[state.brief,await photoStore('readonly',store=>store.count())])).toEqual(['',0]);
+});
+
+test('removing an image during an export does not leave a gap in it',async({page})=>{
+  await editor(page);
+  for(const color of ['red','blue']){
+    await page.setInputFiles(add,await imageFile(page,color));
+    await expect(page.locator('.photo-item')).toHaveCount(color==='red'?1:2);
+  }
+  const count=await page.evaluate(async()=>{
+    const pending=portableProject();
+    document.querySelectorAll('[data-photo-op="remove"]')[1].click();
+    return (await pending).scenes[1].photos.filter(p=>p.data).length;
+  });
+  expect(count).toBe(2);
+  await expect(page.locator('.photo-item')).toHaveCount(1);
+});
