@@ -361,6 +361,31 @@ async function startMic(page) {
 }
 
 test.describe('microphone', () => {
+  for (const [lang, gemini, vendor] of [
+    ['zh', '停止录音就会把音频发给 Gemini', '音频可能会发给浏览器厂商'],
+    ['en', 'stopping the recording sends the audio to Gemini', 'may send your audio to the browser vendor'],
+  ]) test(`connected Gemini without MediaRecorder discloses browser speech before start (${lang})`, async ({ page }) => {
+    await fakeMic(page, { speech: true });
+    const { errors } = await openWithKeys(page, ['claude', 'gemini']);
+    await page.evaluate(lang => { state.lang = lang; go('settings'); }, lang);
+    const details = page.locator('.settings-note details');
+    await details.locator('summary').click();
+    await expect(details).toContainText(gemini);
+    await page.evaluate(() => { window.MediaRecorder = undefined; render(); });
+    await details.locator('summary').click();
+    await expect(details).toContainText(vendor);
+    await expect(details).not.toContainText(gemini);
+    await page.evaluate(() => go('dump'));
+    await reachNotes(page);
+    await page.click('#footer [data-action="mic"]');
+    await expect(page.locator('#modal')).toContainText(vendor);
+    await expect(page.locator('#modal')).not.toContainText(gemini);
+    expect(await page.evaluate(() => window.__speechStarted)).toBe(0);
+    await page.click('#modal [data-action="startMic"]');
+    expect(await page.evaluate(() => window.__speechStarted)).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
   test('with Gemini, the recording is transcribed by Gemini into the box (example: transcribe)', async ({ page }) => {
     const ex = example('transcribe');
     await fakeMic(page, { speech: true });
