@@ -1272,7 +1272,8 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
 .photo-actions{display:flex;flex-wrap:wrap;gap:var(--s-2)}
 .photo-panel input{width:100%;min-width:0}
 .photo-picker{width:fit-content}
-#modal .photo-panel button{min-height:44px;min-width:44px}
+/* The shared modal secondary button resets min-height with !important. */
+#modal .photo-panel button{min-height:44px!important;min-width:44px}
 </style></head><body><aside id="sidebar" class="sidebar"></aside><main class="main"><header id="topbar" class="topbar"></header><div id="content" class="content"></div></main><footer id="footer" class="footer"></footer><dialog id="modal" class="modal"></dialog><p id="lumiLive" role="status"></p><div id="toast" class="toast" role="status" hidden></div>
 <script type="text/plain" id="prompt-draft-answers">You are Lumi, a calm senior colleague helping someone build a case-study talk. You are on step 2, Find the story. The user has pasted their project notes. Draft an answer to each story question from the notes alone. The message holds a JSON object:
 
