@@ -15,7 +15,67 @@
 #content .publish-main{display:grid;grid-template-columns:1.05fr .95fr;gap:60px;align-items:center}#content .package-card{padding:28px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}#content .package-art{position:relative;min-height:310px;display:flex;align-items:center;justify-content:center}#content .package-art img{width:250px;height:250px;object-fit:contain;animation:lumiCelebrate 2.7s ease-in-out infinite}@keyframes fileFloat{50%{transform:translateY(-9px) rotate(2deg)}}@media(max-width:850px){#content .publish-main{grid-template-columns:1fr}#content .package-art{min-height:220px}}
 #content .settings{max-width:1040px}#content .api{grid-template-columns:minmax(220px,.8fr) minmax(0,1.7fr);gap:38px}#content .api>div{min-width:0}#content .api h3{word-break:keep-all;overflow-wrap:normal}#content .connection-status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);white-space:nowrap}#content .connection-status:before{content:'';width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#a7abb1}#content .connection-status.configured:before{background:#c69a4c}#content .connection-status.connected:before{background:#6d966b}#content .connection-status.checking:before{background:#7e8fae;animation:pulse 1.2s infinite}#content .connection-status.error{color:#9d4b49}#content .connection-status.error:before{background:#b85d58}#content .text-link{min-height:40px;padding:6px 0;border:0;border-radius:0;background:transparent;color:#526787;text-decoration:underline;text-underline-offset:5px}#content .text-link:hover{background:transparent;color:var(--ink)}.modal .row.between{justify-content:space-between}@media(max-width:720px){#content .api{grid-template-columns:1fr;gap:18px}}
 #content .support>div>.row{justify-content:space-between}#content .support>div>.row button:first-child{padding-left:0;border-color:transparent;background:transparent;color:#526787;text-decoration:underline;text-underline-offset:5px}#content .support>div>.row button:last-child{margin-left:auto;background:var(--ink);border-color:var(--ink);color:#fff}
-.content.restore-active{padding-bottom:64px}.restore-page{max-width:1080px;margin:0 auto}.restore-head{margin-bottom:34px}.restore-head .eyebrow{margin-bottom:9px}.restore-head h1{margin-bottom:5px}.restore-head p{margin:0;color:var(--muted);font-size:16px}.restore-label{margin:0 0 14px;font-size:14px;font-weight:600}.restore-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.restore-card{position:relative;min-height:184px;width:100%;padding:24px 26px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 26px #252a3803;overflow:hidden}.restore-card>*{position:relative}.restore-card:hover{background:var(--surface);border-color:var(--blue);box-shadow:0 14px 34px #252a3809;transform:translateY(-2px)}.restore-card-top{width:100%;display:flex;justify-content:space-between;align-items:flex-start}.restore-card-number{font:32px/1 Georgia,"Songti SC",serif;color:var(--muted)}.restore-card-arrow{color:var(--muted);font-size:20px;transition:transform .18s}.restore-card:hover .restore-card-arrow{transform:translateX(3px)}.restore-card-icon{width:38px;height:38px;margin-top:27px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;color:var(--ink);background:var(--paper)}.restore-card-icon i{font-size:20px}.restore-card-copy{margin-top:14px;display:grid;gap:3px}.restore-card strong{font-size:16px;font-weight:600;letter-spacing:-.2px}.restore-card small{color:var(--muted);font-size:12px;line-height:1.55}.restore-note{display:flex;align-items:center;gap:8px;margin:28px 0 0;padding-top:17px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.restore-note i{font-size:16px}@media(max-width:900px){.restore-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.content.restore-active{padding-bottom:36px}.restore-head{margin-bottom:26px}.restore-grid{grid-template-columns:1fr}.restore-card{min-height:150px}.restore-card-icon{margin-top:18px}}
+.content.restore-active{padding-bottom:64px}.restore-page{max-width:1080px;margin:0 auto}.restore-head{margin-bottom:34px}.restore-head .eyebrow{margin-bottom:9px}.restore-head h1{margin-bottom:5px}.restore-head p{margin:0;color:var(--muted);font-size:16px}.restore-label{margin:0 0 14px;font-size:14px;font-weight:600}.restore-page{container-type:inline-size}
+.restore-grid{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5) var(--s-4);--art-height:min(150px,17cqi)}
+.restore-card{display:flex;flex-direction:column;align-items:stretch;gap:var(--s-3);padding:var(--s-4);white-space:normal;text-align:left;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-surface)}
+.restore-card:hover{background:var(--surface);border-color:var(--action-line)}
+.restore-head h1,.restore-label{letter-spacing:0}
+.restore-grid:not(.art-ready) :is(.restore-yarn,.restore-art,.restore-end){visibility:hidden}
+.restore-grid.art-failed :is(.restore-yarn,.restore-art,.restore-end){display:none}
+.restore-grid.art-failed .restore-card{display:flex}
+@container (min-width:901px){
+ .restore-end{min-width:0}
+ .restore-grid .restore-end p{white-space:nowrap}
+}
+.restore-card-top{display:flex;justify-content:space-between;color:var(--muted);line-height:1}
+.restore-card-number{font:var(--fs-14)/1 var(--font-serif)}
+.restore-card .restore-card-arrow{font-size:var(--fs-16)}
+.restore-card-copy{display:grid;gap:var(--s-1)}
+.restore-card strong{font-size:var(--fs-16);font-weight:var(--fw-semibold);line-height:var(--lh-tight)}
+.restore-card small{font-size:var(--fs-12);line-height:var(--lh-body);color:var(--muted)}
+.restore-yarn,.restore-yarn canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.restore-yarn svg{position:absolute;width:0;height:0}
+.restore-yarn,.restore-art,.restore-end img,.restore-art img{pointer-events:none}
+.restore-art{position:relative;display:flex;align-items:flex-end;justify-content:center;height:var(--art-height);margin-top:auto;flex:none}
+.restore-grid img{position:relative;z-index:2;height:96%;width:auto;max-width:none;border-radius:0}
+.restore-art .ball{height:46%;margin-right:-8%}
+.restore-art .yarn-slide{height:92%}
+.restore-art .folder{height:88%}
+.restore-art .star{position:absolute;height:27%;transform:translate(-50%,-50%);left:10%;top:74%}
+.restore-art .star:nth-child(2){left:29%;top:50%}
+.restore-art .star:nth-child(3){left:47%;top:64%}
+.restore-art .star:nth-child(4){left:66%;top:36%}
+.restore-art .star:last-child{left:87%;top:26%;height:42%}
+.restore-end{display:flex;align-items:flex-end;justify-content:center;gap:var(--s-4);padding:0 0 var(--s-4) var(--s-4)}
+.restore-end img{height:min(172px,16cqi)}
+.restore-end p{position:relative;margin:0 0 8cqi;padding:var(--s-3);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-surface);font-size:var(--fs-14);font-weight:var(--fw-semibold);text-wrap:balance}
+.restore-end p:before{content:"";position:absolute;left:0;top:50%;width:var(--s-2);height:var(--s-2);background:var(--surface);border:solid var(--line);border-width:0 0 1px 1px;transform:translate(-50%,-50%) rotate(45deg)}
+@container (max-width:900px){
+ .restore-end p{text-align:center}
+}
+@container (560px < width <= 900px){
+ .restore-grid{grid-template-columns:repeat(2,minmax(0,1fr));--art-height:132px}
+ .restore-card[data-action="rework:build"]{position:relative;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;align-items:start}
+ .restore-card[data-action="rework:build"] .restore-art{grid-column:2;grid-row:1/3;align-self:center;margin:0}
+ .restore-card[data-action="rework:build"] .restore-card-arrow{position:absolute;right:var(--s-4)}
+ .restore-end{grid-column:2;padding:0}
+ .restore-end img{height:140px}
+ .restore-end p{margin:0 0 68px}
+}
+@container (max-width:560px){
+ .restore-grid{grid-template-columns:1fr;gap:var(--s-3);--art-height:min(96px,27cqi)}
+ .restore-card{display:grid;grid-template-columns:minmax(0,1fr) min(136px,38cqi);grid-template-rows:auto 1fr;padding:var(--s-3) var(--s-4)}
+ .restore-art{grid-column:2;grid-row:1/3;align-self:center;margin:0}
+ .restore-art .star:nth-child(even){display:none}
+ .restore-art .star{height:32%;left:14%;top:70%}
+ .restore-art .star:nth-child(3){left:46%;top:52%}
+ .restore-art .star:last-child{height:50%;left:82%;top:34%}
+ .restore-end{flex-direction:row-reverse;justify-content:flex-start;align-items:flex-end;gap:var(--s-5);padding:var(--s-4) var(--s-3) 0 0}
+ .restore-end img{height:min(128px,36cqi)}
+ .restore-end p{margin-bottom:var(--s-8)}
+ .restore-end p:before{left:100%;transform:translate(-50%,-50%) rotate(-135deg)}
+}
+.restore-note{display:flex;align-items:center;gap:8px;margin:var(--s-6) 0 0;color:var(--muted);font-size:var(--fs-12)}.restore-note i{font-size:16px}
 :root{--motion-delay-cheer-replay:4000ms;--paper:#f7f5f0;--ink:#252a38;--muted:#5c6675;--blue:#7e8fae;--soft:#e7ecf3;--line:#e3e1db;--white:#fff;--side:216px}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}button,input,textarea,select{font:inherit;color:inherit}button,a,input,textarea,select{ -webkit-tap-highlight-color:transparent}button,a{touch-action:manipulation}button{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:10px 17px;background:white;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;transition:background .18s,transform .18s}button:hover{background:#edeff2}button:active{transform:translateY(1px)}button:disabled{opacity:.4;cursor:not-allowed}button.primary{background:var(--ink);border-color:var(--ink);color:white}button.primary:hover{background:#404b61}button.quiet{border-color:transparent;background:transparent}button.icon{padding:10px;min-width:42px}button.selected{background:var(--soft);border-color:var(--blue)}i{font-size:18px;font-weight:normal}a{color:inherit;text-underline-offset:4px}a:hover{color:#526787}input,textarea,select{width:100%;border:1px solid var(--line);background:#fff;border-radius:8px;padding:12px 14px}textarea{resize:vertical;min-height:110px;line-height:1.8}input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}label{display:block;margin:20px 0 8px;font-weight:550}h1,h2,h3,p{margin-top:0}h1{font-weight:500;letter-spacing:-1.8px;font-size:46px;line-height:1.22;margin-bottom:18px}html[lang=zh-CN] h1{font-size:40px;letter-spacing:-1px;line-height:1.45}h2{font-weight:500;letter-spacing:-.7px;font-size:28px;line-height:1.4}h3{font-weight:550;font-size:18px;line-height:1.55}.muted{color:var(--muted)}.small{font-size:12px}.serif{font-family:Georgia,"Songti SC",serif;font-weight:normal}.eyebrow{font-size:12px;letter-spacing:2.2px;text-transform:uppercase;color:var(--muted);margin-bottom:20px}.row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.sidebar{position:fixed;inset:0 auto 0 0;width:var(--side);border-right:1px solid var(--line);padding:31px 18px;display:flex;flex-direction:column;background:var(--paper);z-index:30}.brand{font-weight:750;letter-spacing:-2.4px;font-size:32px;padding:0 17px;line-height:1}.brand small{display:block;font-size:10px;letter-spacing:3px;font-weight:500;margin-top:10px}.project{margin:40px 12px 24px;padding-bottom:20px;border-bottom:1px solid var(--line);font-size:12px}.project span{display:block;font-size:10px;color:var(--muted);margin-bottom:6px}.nav{display:grid;gap:5px}.nav button{justify-content:flex-start;padding:12px 14px;border:0;background:transparent;color:var(--muted);font-size:14px}.nav button b{font-size:12px;min-width:23px;font-weight:450}.nav button.active{background:#e6e9ed;color:var(--ink);font-weight:600}.nav button .done{margin-left:auto;font-size:14px}.bottomnav{margin-top:auto;padding-top:25px}.main{margin-left:var(--side);min-height:100dvh}.topbar{height:78px;border-bottom:1px solid var(--line);padding:0 45px;display:flex;align-items:center;justify-content:space-between;gap:15px}.breadcrumb{font-size:12px;color:var(--muted)}.breadcrumb span{color:var(--ink)}.content{max-width:1280px;margin:auto;padding:47px 54px 220px}.page{animation:arrive .25s ease}.page.stay{animation:none}.heading{margin-bottom:35px}.heading p{color:var(--muted);max-width:680px;font-size:14px}.intro{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;min-height:400px;gap:28px}.intro h1{font-size:56px;max-width:580px}.intro p{color:var(--muted);font-size:16px;max-width:380px}.character{width:100%;height:350px;object-fit:contain;filter:drop-shadow(0 22px 24px #6b6b7412)}.intro-art{position:relative}.questions{display:grid;grid-template-columns:.95fr 1.05fr;gap:35px 80px;margin:45px 0;max-width:880px}.question:first-child{grid-row:span 2}.question .number{font:56px/1 Georgia,serif;color:#91a0b5;margin-bottom:17px}.question h2{font-size:24px;max-width:330px}.question p{font-size:12px;color:var(--muted)}.page-clarify .heading{margin-bottom:18px}.page-clarify .questions{margin:22px 0;gap:20px 65px}.page-clarify .number{font-size:42px;margin-bottom:8px}.page-clarify .question h2{font-size:24px;margin-bottom:7px}.page-clarify .question:first-child{align-self:start}.answer{max-width:790px;border-left:2px solid var(--blue);padding:10px 0 10px 25px;white-space:pre-wrap;font-size:18px;line-height:1.9}.footer{position:fixed;bottom:0;left:var(--side);right:0;padding:12px 35px 18px;background:linear-gradient(transparent,var(--paper) 15%);z-index:40}.guide{max-width:1172px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 7px 24px #252a3809;overflow:hidden}.script-layout{display:grid;grid-template-columns:minmax(0,720px) 190px;gap:65px}.paper{background:#fff;border:1px solid var(--line);padding:46px 52px;min-height:550px;box-shadow:0 6px 15px #252a3803}.paper h2{font:32px/1.3 Georgia,"Songti SC",serif;margin-bottom:30px}.prose{font:18px/2 Georgia,"Songti SC",serif;white-space:pre-wrap}.scene{display:grid;grid-template-columns:60px 1fr auto;gap:22px;padding:26px 0;border-top:1px solid var(--line)}.scene-num{font:32px Georgia,serif;color:#8b98aa}.scene h3{font-size:24px;margin-bottom:8px}.scene p{margin:0 0 8px;max-width:650px;color:var(--muted)}.scene small{color:#7e8795}.palette{display:flex;gap:7px;margin-top:15px}.palette span{height:22px;width:22px;border-radius:50%;border:1px solid #0001}.preview-shell{border:1px solid #d8dbe0;border-radius:10px;background:#e9ebee;padding:16px 54px 16px 16px;position:relative}.preview-scroll{height:610px;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;scrollbar-width:none;border-radius:4px;overscroll-behavior:contain;scroll-snap-type:y mandatory;scroll-padding-top:0}.preview-scroll::-webkit-scrollbar{display:none}.preview-progress{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:grid;gap:8px;z-index:3}.preview-progress button{width:36px;padding:5px 0;border:0;background:transparent;border-radius:4px;display:grid;justify-items:center;gap:3px;color:#8993a1;font-size:10px;font-variant-numeric:tabular-nums}.preview-progress button:hover{background:#ffffff88}.preview-progress .marker-line{display:block;width:18px;height:2px;border-radius:2px;background:#adb5c0;transition:width .2s,background .2s}.preview-progress button.active{color:var(--ink);font-weight:650;background:#fff}.preview-progress button.active .marker-line{width:28px;height:3px;background:var(--ink)}.slide{min-height:430px;position:relative;padding:40px 46px;background:var(--paper);margin-bottom:15px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;scroll-snap-align:start;scroll-snap-stop:always}.slide h2{font:46px/1.12 Georgia,"Songti SC",serif;max-width:620px;position:relative}.slide p{max-width:490px;position:relative;font-size:16px}.slide .slide-index{font-size:10px;letter-spacing:2px;position:absolute;left:45px;top:28px}.slide.cover{color:white;justify-content:flex-end;min-height:460px}.slide.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.63) saturate(.7)}.slide.cover h2{font-size:52px;max-width:530px}.slide .stat{font:84px/1 Georgia,serif;color:#7e8fae;margin-bottom:28px}.publish{display:grid;grid-template-columns:1.1fr 1fr;gap:70px}.publish .character{height:310px}.settings{max-width:1040px}.setting-section{border-top:1px solid var(--line);padding:27px 0}.api{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.7fr);gap:38px}.api h3{margin:0 0 6px}.api p{font-size:12px;color:var(--muted)}.api a{font-size:12px}.api label{font-size:12px;margin:0 0 6px}.notice{background:#e9edf2;border-radius:8px;padding:15px 18px;font-size:12px;line-height:1.8;margin:20px 0}.support{display:grid;grid-template-columns:1.4fr .8fr;gap:60px}details{border-top:1px solid var(--line);padding:23px 0}summary{cursor:pointer;font-size:16px;list-style:none;display:flex;justify-content:space-between;align-items:center}summary:after{content:'+';color:var(--muted)}details[open] summary:after{content:'−'}details p{margin:16px 0 0;color:var(--muted);font-size:14px}details .support-inline-guide{margin-top:10px;font-size:12px}.support-art{background:#eeede8;border-radius:12px;padding:28px;text-align:center;height:max-content}.support-art img{height:200px;width:100%;object-fit:contain}.support-art h3{font:24px Georgia,"Songti SC",serif}.modal{border:1px solid var(--line);border-radius:14px;max-width:540px;width:calc(100% - 32px);padding:30px;background:var(--paper);color:var(--ink);box-shadow:0 30px 90px #0002}.modal::backdrop{background:#252a3855;backdrop-filter:blur(3px)}.modal h2:not(:where(.slide *)){margin:25px 0 15px}.modal p:not(:where(.slide *)),.modal li{color:var(--muted);font-size:14px}.modal ol{padding-left:20px;line-height:2}.modal .row{justify-content:flex-end;margin-top:22px}.modal .close{float:right}.toast{position:fixed;top:90px;left:calc(50% + 108px);transform:translateX(-50%);background:#252a38;color:#fff;border-radius:9px;padding:13px 22px;z-index:100;box-shadow:0 6px 30px #0002;max-width:80vw;font-size:14px}.listening{background:#f3e7e3!important;color:#9c514b;animation:pulse 1.8s infinite}.mobilemenu{display:none}.empty{padding:60px 0;color:var(--muted)}.old{background:#f5eae6;margin-bottom:15px}.file-caption{font-size:12px;color:var(--muted);margin-top:12px}.composer{max-width:1172px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 7px 24px #252a3808;transition:border-color .2s,box-shadow .2s}.composer.dragging{border-color:var(--blue);box-shadow:0 0 0 4px #7e8fae18}.composer-row{min-height:72px;display:flex;align-items:center;gap:8px;padding:10px 12px}.composer-row textarea{flex:1;min-width:120px;border:0;background:transparent;resize:none;height:48px;min-height:48px;max-height:110px;padding:12px 8px;font-size:14px}.composer-row select{width:auto;max-width:190px;border:0;background:transparent;padding:9px 30px 9px 10px;font-size:12px;color:var(--muted)}.composer-row .send-button{background:var(--ink);color:#fff;border-color:var(--ink);padding:10px 14px}.composer-row .send-button:hover{background:#404b61}.file-chip{display:inline-flex;align-items:center;gap:7px;max-width:190px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:12px}.file-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drop-hint{display:none;padding:18px;text-align:center;color:var(--muted);font-size:14px}.composer.dragging .composer-row{display:none}.composer.dragging .drop-hint{display:block}@keyframes arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}@keyframes pulse{50%{box-shadow:0 0 0 6px #9c514b12}}.content:has(.page-build){padding-top:30px}.page-build .heading{margin-bottom:20px}.page-build .heading .eyebrow{margin-bottom:10px}.page-build .heading h1{font-size:32px;margin-bottom:10px}.page-build .heading p{margin-bottom:0}.page-build .preview-scroll{height:max(260px,calc(100dvh - 440px))}.page-build .slide,.page-build .slide.cover{min-height:100%;padding:45px 40px 25px}.page-build .slide h2,.page-build .slide.cover h2,.dl-slide .slide h2,.dl-slide .slide.cover h2,.deck-zoom-scale .slide h2,.deck-zoom-scale .slide.cover h2{font-size:38px;margin-bottom:15px}.page-build .slide p,.dl-slide .slide p,.deck-zoom-scale .slide p{font-size:14px}.page-build .stat,.dl-slide .stat,.deck-zoom-scale .stat{font-size:50px;margin-bottom:15px}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}@media(min-width:1600px){.content{padding-top:65px}.intro{min-height:490px}.character{height:420px}}@media(max-width:1100px){:root{--side:178px}.sidebar{padding:28px 10px}.content{padding:35px 30px 230px}.topbar{padding:0 30px}.intro h1{font-size:44px}.character{height:290px}.script-layout{grid-template-columns:1fr}.footer{padding:12px 22px 16px}.questions{gap:25px 45px}.publish{gap:30px}}@media(max-width:720px){:root{--side:0px}.sidebar{visibility:hidden;width:215px;transform:translateX(-100%);box-shadow:20px 0 70px #0002}.sidebar.open{visibility:visible;transform:none}.mobilemenu{display:inline-flex}.topbar{height:65px;padding:0 18px}.content{padding:28px 22px 240px}h1,html[lang=zh-CN] h1{font-size:32px}.intro{display:flex;flex-direction:column-reverse;gap:20px;min-height:0;align-items:stretch}.intro-art{height:155px}.intro-art .character{height:155px}.intro h1{font-size:38px}.intro p{font-size:14px}.intro .eyebrow{display:none}.questions{grid-template-columns:1fr;gap:25px;margin:25px 0}.question{display:grid;grid-template-columns:42px 1fr;column-gap:18px}.question:first-child{grid-row:auto}.question .number{font-size:36px;grid-row:span 2;margin:0}.question h2{font-size:20px;max-width:none;margin-bottom:7px}.question p{margin:0}.footer{padding:9px 10px 10px}.script-layout{display:block}.paper{padding:25px}.paper h2{font-size:28px}.prose{font-size:16px}.scene{grid-template-columns:30px 1fr;gap:12px}.scene h3{font-size:18px}.publish,.support,.api{grid-template-columns:1fr;gap:20px}.publish .character{height:170px}.preview-shell{padding:8px 42px 8px 8px}.preview-scroll{height:520px}.slide{min-height:310px;padding:40px 25px 25px}.slide h2,.slide.cover h2{font-size:30px}.slide p{font-size:12px}.slide .slide-index{left:25px;top:18px}.slide.cover{min-height:330px}.slide .stat{font-size:58px}.toast{left:50%;width:max-content}.heading{margin-bottom:25px}.support-art{display:none}.heading .row{flex-wrap:wrap}.breadcrumb{font-size:12px}.api{padding:25px 0}.setting-section .row{flex-wrap:wrap}}
 @media(max-width:720px){.composer-row{min-height:64px;padding:8px;gap:2px}.composer-row select{max-width:105px;padding-left:5px;padding-right:18px}.composer-row textarea{font-size:12px;padding-left:5px}.composer-row .send-button{font-size:0;padding:10px}.composer-row .send-button i{font-size:18px}.file-chip{max-width:110px;padding:7px}}
 .nav-phase{margin:18px 14px 6px;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted)}.project+.nav-phase{margin-top:0}.nav button.locked{opacity:.5}.nav button.locked:hover{background:transparent}
@@ -1963,7 +2023,10 @@ function focusKey(){const el=document.activeElement;if(!el?.closest?.('#content'
 document.addEventListener('focusin',e=>{const el=e.target;if(!el.closest?.('#content')||!el.matches(':focus-visible'))return;requestAnimationFrame(()=>{const f=$('#footer');if(!f?.offsetHeight||document.activeElement!==el)return;const r=el.getBoundingClientRect(),over=r.bottom+12-f.getBoundingClientRect().top;if(over>0)window.scrollBy({top:Math.min(over,Math.max(0,r.top-12)),behavior:'instant'})})});
 function render(){if(state.page==='map')state.page='story';if(state.page==='talk')state.page='build';settleDraft();syncMetricQ();usageStep();
  shell();
- if(state.restoreOpen){$('#content').classList.add('restore-active');$('#content').innerHTML=`<section class="page page-restore">${restoreView()}</section>`;lumiAnim.page=null;$('#footer').innerHTML='';persist();return}
+ restoreLayout.disconnect();
+ if(state.restoreOpen){$('#content').classList.add('restore-active');$('#content').innerHTML=`<section class="page page-restore stay">${restoreView()}</section>`;
+  prepareRestoreArt($('.restore-grid'));
+  lumiAnim.page=null;$('#footer').innerHTML='';persist();return}
  $('#content').classList.remove('restore-active');
  const back=focusKey();
  const stay=state.page===lumiAnim.page,keep=stay?lumiAnim.keep():[];
@@ -2064,15 +2127,178 @@ return heading(t('设置','Settings'),'')+`<div class="settings settings-v2"><di
 const guidance={dump:['不用整理，先把你知道的都说出来，再选好用途和时长。','No need to organise. Get it all out, then pick a purpose and length.'],story:['一次只回答一个问题。答不上来就如实说，不要编。','Answer one question at a time. If you don’t know, say so; don’t make it up.'],map:['每页只做一件事，标题直接说结论。','One job per slide, and a title that states the point.'],build:['选定模板，逐页看故事是否成立。','Pick a template and check the story holds slide by slide.'],talk:['要点是提示，不是背稿。','Points are prompts, not lines to memorise.'],defend:['先想对方会怎么追问，再准备怎么答。','Anticipate the follow-up before you prepare the answer.'],publish:['准备好了，就把故事带出去吧。','When you’re ready, let your story travel.'],settings:['你的创作空间，由你决定。','Your space, your way.'],support:['有问题，随时来这里。','A little help is always close by.']};
 function restoreSteps(){
  const details={
-  dump:['file-text-line',t('回到原始材料、用途和时长','Return to your notes, purpose and length')],
-  story:['question-line',t('补上或改写六个关键点','Fill in or rewrite the six key points')],
-  build:['slideshow-line',t('换模板，逐页修改页面和讲稿','Change the template and edit each slide and its script')],
-  defend:['chat-quote-line',t('准备面试官的追问','Prepare for follow-up questions')],
-  publish:['download-2-line',t('选择要下载的文件','Choose which files to download')]
+  dump:t('回到原始材料、用途和时长','Return to your notes, purpose and length'),
+  story:t('补上或改写六个关键点','Fill in or rewrite the six key points'),
+  build:t('换模板，逐页修改页面和讲稿','Change the template and edit each slide and its script'),
+  defend:t('准备面试官的追问','Prepare for follow-up questions'),
+  publish:t('选择要下载的文件','Choose which files to download')
  };
- return pages.map(id=>({id,label:title(id),icon:details[id][0],description:details[id][1]}))
+
+ const img=(name,cls='')=>`<img class="${cls}" src="assets/restore/${name}.webp" alt="">`;
+ const art={
+  dump:img('yarn','ball')+img('c1'),story:img('cstar','star').repeat(5),
+  build:img('c3','yarn-slide'),defend:img('c4'),publish:img('c5','folder')
+ };
+ return pages.map(id=>({id,label:title(id),description:details[id],art:art[id]}))
 }
-function restoreView(){const steps=restoreSteps();return `<div class="restore-page"><div class="restore-head"><div class="eyebrow">${t('Lumi 项目 ZIP','LUMI PROJECT ZIP')}</div><h1>${t('项目已恢复。','Your project is ready.')}</h1><p>${t('之前的内容都已保留。选择一个位置，直接继续修改。','Your previous work is intact. Choose where you want to continue.')}</p></div><h2 class="restore-label">${t('从哪里继续？','Where would you like to continue?')}</h2><div class="restore-grid">${steps.map((step,i)=>`<button class="restore-card" data-action="rework:${step.id}" aria-label="${t('从'+step.label+'继续',`Continue from ${step.label}`)}"><span class="restore-card-top"><span class="restore-card-number">${String(i+1).padStart(2,'0')}</span><i class="ms restore-card-arrow" aria-hidden="true">arrow_forward</i></span><span class="restore-card-icon">${icon(step.icon)}</span><span class="restore-card-copy"><strong>${esc(step.label)}</strong><small>${step.description}</small></span></button>`).join('')}</div><p class="restore-note">${icon('lock-line')}${t('项目只在当前浏览器中读取；API 密钥不会从 ZIP 中恢复。','The project is read only in this browser; API keys are not restored from the ZIP.')}</p></div>`}
+// Smooth through the illustration anchors without starting a new subpath at the turn.
+function yarnCurve(points){
+ let d='';
+ for(let i=0;i<points.length-1;i++){
+  const b=points[i],c=points[i+1],a=points[i-1]||b,e=points[i+2]||c;
+  const control=(p,q,r)=>p.map((v,j)=>v+(q[j]-r[j])/6);
+  d+=`C${control(b,c,a)} ${control(c,b,e)} ${c}`;
+ }
+ return d
+}
+async function prepareRestoreArt(grid){
+ try{
+  await Promise.all([...grid.querySelectorAll('img')].map(img=>img.decode()));
+ }catch{
+  grid.classList.add('art-failed');
+  return
+ }
+ // A language switch or navigation can replace the grid while images decode.
+ if(!grid.isConnected)return;
+ grid.classList.add('art-ready');
+ restoreLayout.observe(grid);
+ grid.querySelectorAll('img,.restore-card').forEach(el=>restoreLayout.observe(el));
+}
+// The SVG supplies one continuous centreline. Sample it sparsely, then interpolate
+// along each chord so the fibre detail needs no per-fibre DOM geometry reads.
+function drawRestoreYarn(grid,d,box){
+ const path=grid.querySelector('.restore-yarn path'),canvas=grid.querySelector('.restore-yarn canvas');
+ const pad=Math.max(0,Math.min(32,Math.floor(document.documentElement.clientWidth-box.right)));
+ const w=grid.offsetWidth+pad*2,h=grid.offsetHeight+pad*2;
+ if(path.getAttribute('d')===d && canvas.width===w*2 && canvas.height===h*2)return;
+ path.setAttribute('d',d);
+ canvas.style.inset=-pad+'px';
+ canvas.style.width=w+'px';
+ canvas.style.height=h+'px';
+ canvas.width=w*2;
+ canvas.height=h*2;
+ const c=canvas.getContext('2d');
+ c.scale(2,2);
+ c.translate(pad,pad);
+ c.lineCap='round';
+ const mobile=box.width<=560, k=mobile ? .83 : 1;
+ const length=path.getTotalLength(),{sin,cos,PI}=Math;
+ // Seed the twist and fuzz so identical layouts always produce the same yarn.
+ let seed=175,phase=0;
+ const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ function line(x,y,u,v,width,color){
+  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.lineWidth=width;c.strokeStyle=color;c.stroke()
+ }
+ c.save();c.shadowColor='rgba(50,40,30,.26)';c.shadowOffsetY=3;c.shadowBlur=4.5;
+ c.strokeStyle=getComputedStyle(grid).getPropertyValue('--action-ink');c.lineWidth=4.7*k;c.stroke(new Path2D(d));c.restore();
+ let p=path.getPointAtLength(0);
+ const step=.6;
+ for(let start=0;start<length;start+=3){
+  const q=path.getPointAtLength(Math.min(start+3,length));
+  const a=Math.atan2(q.y-p.y,q.x-p.x),nx=-sin(a),ny=cos(a);
+  for(let j=0;j<5;j++){
+   const s=start+j*step;
+   const wiggle=.35*sin(.113*s)+.14*sin(.36*s)+.075*sin(.78*s);
+   const x=p.x+(q.x-p.x)*j/5+nx*wiggle,y=p.y+(q.y-p.y)*j/5+ny*wiggle;
+   const r=k*(2.76+.16*sin(.086*s)+.17*sin(.043*s)+.095*sin(phase*3)+.12*rnd());
+   phase+=step*(.338+.037*sin(.034*s)+.017*cos(.22*s))/k;
+   // Draw the far ply first, then scatter short fibres along the local tangent.
+   const strands=[0,1,2].map(j=>phase+2*PI*j/3).sort((a,b)=>cos(a)-cos(b));
+   for(const t of strands){
+    const u=x+nx*r*.55*sin(t),v=y+ny*r*.55*sin(t);
+    const light=cos(t)*.5+.5,shade=light*34-13*sin(t)*ny-7*sin(t)*nx+rnd()*9;
+    c.beginPath();c.arc(u,v,r*.58,0,2*PI);c.fillStyle='rgb('+Math.round(58+shade)+','+Math.round(82+shade)+','+Math.round(117+shade)+')';c.fill();
+    c.beginPath();c.arc(u-.22,v-.36,r*.38,0,2*PI);c.fillStyle='rgba(176,200,224,.32)';c.fill()
+   }
+   for(let fibre=0;fibre<5;fibre++){
+    const side=rnd()<.5?-1:1,offset=side*r*rnd(),u=x+nx*offset,v=y+ny*offset;
+    const len=.35+rnd()*2.3,drift=side*rnd()*(rnd()<.14?2.4:1.1);
+    line(u,v,u+ny*len+nx*drift,v-nx*len+ny*drift,.12+rnd()*.29,rnd()<.45?'rgba(43,65,101,.29)':'rgba(183,207,230,.39)')
+   }
+  }
+  p=q;
+ }
+ // Reveal the rear strand only in the gap. Darken its ends under the edges.
+ if(!mobile){
+  for(const card of [...grid.querySelectorAll('.restore-card')].slice(3)){
+   const b=card.getBoundingClientRect(),x=b.left-box.left,y=b.top-box.top;
+   c.save();c.beginPath();c.rect(-pad,y+18,w,96);c.clip();
+   c.clearRect(x,y,b.width,115);
+   for(const [edge,dir] of [[x,-1],[x+b.width,1]]){
+    const shade=c.createLinearGradient(edge,0,edge+dir*12,0);
+    shade.addColorStop(0,'rgba(16,22,32,.52)');shade.addColorStop(.38,'rgba(16,22,32,.19)');shade.addColorStop(1,'rgba(16,22,32,0)');
+    c.globalCompositeOperation='source-atop';c.fillStyle=shade;c.fillRect(edge,y,dir*12,115);
+   }
+   c.restore();
+  }
+ }
+}
+
+const restoreLayout=new ResizeObserver(()=>{
+ const grid=$('.restore-grid.art-ready');
+ if(!grid)return;
+ const bounds=grid.getBoundingClientRect();
+ const at=(el,x,y)=>{
+  const r=el.getBoundingClientRect();
+  return [r.left-bounds.left+x*r.width,r.top-bounds.top+y*r.height]
+ };
+ const cards=[...grid.querySelectorAll('.restore-card')];
+ const art=[...grid.querySelectorAll('.restore-art')];
+ const stars=[...grid.querySelectorAll('.star')].filter(el=>el.offsetWidth).map(el=>at(el,.5,.5));
+ const ball=at(grid.querySelector('.ball'),.5,.8);
+ const hand=at(grid.querySelector('.restore-end img'),.06,.585);
+ let d=`M${ball}`;
+ if(cards[0].offsetLeft===cards[1].offsetLeft){
+  d+=yarnCurve([ball,at(art[0],.32,1.14),at(art[1],.23,.13),...stars,
+   at(art[1],.9,.77),at(art[2],.58,.05),at(art[2],.5,.5),at(art[2],.28,1.06),at(art[3],.48,.23),
+   at(art[3],.5,.5),at(art[3],.69,1.08),at(art[4],.51,.17),at(art[4],.5,.5),
+   at(art[4],.34,1.13),[hand[0]-6,hand[1]-36],hand]);
+ }else{
+  const two=cards[2].offsetLeft===cards[0].offsetLeft;
+  const w=bounds.width,top=at(art[2],0,.67)[1],bottom=at(art[3],0,.65)[1];
+  const turn=Math.max(0,Math.min(1,(document.documentElement.clientWidth-bounds.right-4)/24));
+  const end=at(cards[4],1,0)[0],join=at(cards[3],1,0)[0]+8;
+  // The return crosses behind cards 5 and 4, above the loop on the front.
+  const back=at(cards[4],0,0)[1]+(two?67:62);
+  d+=yarnCurve([ball,at(art[0],.56,.85),at(art[0],.8,.91),at(art[0],1,.83),...stars,
+   ...(two?[at(art[1],.91,.77),at(art[2],.63,.04)]:[at(art[2],.05,.69)]),at(art[2],.5,.68)]);
+  if(two){
+   d+=`C${w-80} ${top+11} ${w+5*turn} ${top-30} ${w+17*turn} ${top+44}
+    C${w+25*turn} ${back-48} ${w+26*turn} ${back-15} ${end} ${back}`;
+  }else{
+   d+=`C${w-95} ${top+14} ${w-35} ${top-34} ${w-1} ${top+7}
+    C${w+61*turn} ${top+82} ${w-68} ${back+11} ${w-187} ${back-6}
+    C${w-256} ${back-16} ${end+62} ${back-23} ${end} ${back}`;
+  }
+  d+=`C${end-120} ${back+36} ${join+121} ${back-19} ${join} ${back+4}
+   S62 ${back-23} 0 ${back+17}
+   C${-43*turn} ${back+44} ${-41*turn} ${bottom+46} ${join*.47} ${bottom}
+   C${join*.68} ${bottom-17} ${join-56} ${bottom+40} ${join+2} ${bottom+7}
+   C${join+47} ${bottom-19} ${join-14} ${bottom-38} ${join-10} ${bottom-5}`;
+  if(two){
+   d+=`C${join-5} ${bottom+40} ${end-218} ${bottom-24} ${end-166} ${bottom}
+   C${end-190} ${bottom+86} ${hand[0]-95} ${hand[1]-117} ${hand[0]-58} ${hand[1]-43}
+   Q${hand[0]-41} ${hand[1]-10} ${hand}`;
+  }else{
+   d+=`C${join-5} ${bottom+40} ${end-104} ${bottom-12} ${end-70} ${bottom+3}
+   C${end-16} ${bottom+26} ${hand[0]-23} ${hand[1]+35} ${hand}`;
+  }
+ }
+ drawRestoreYarn(grid,d,bounds);
+});
+function restoreView(){
+ const steps=restoreSteps();
+ return `<div class="restore-page"><div class="restore-head"><div class="eyebrow">${t('Lumi 项目 ZIP','LUMI PROJECT ZIP')}</div><h1 tabindex="-1">${t('项目已恢复。','Your project is ready.')}</h1><p>${t('之前的内容都已保留。选择一个位置，直接继续修改。','Your previous work is intact. Choose where you want to continue.')}</p></div><h2 class="restore-label">${t('从哪里继续？','Where would you like to continue?')}</h2>
+ <div class="restore-grid">
+  <div class="restore-yarn" aria-hidden="true"><svg><path/></svg><canvas></canvas></div>
+  ${steps.map((step,i)=>`<button class="restore-card" data-action="rework:${step.id}" aria-label="${t('从'+step.label+'继续',`Continue from ${step.label}`)}">
+   <span class="restore-card-top"><span class="restore-card-number">${String(i+1).padStart(2,'0')}</span><i class="ms restore-card-arrow" aria-hidden="true">arrow_forward</i></span>
+   <span class="restore-card-copy"><strong>${esc(step.label)}</strong><small>${step.description}</small></span>
+   <span class="restore-art" aria-hidden="true">${step.art}</span>
+  </button>`).join('')}
+  <div class="restore-end"><img aria-hidden="true" alt="" src="assets/restore/build.webp"><p>${t('从哪一步都能继续','Pick up at any step.')}</p></div>
+ </div>
+ <p class="restore-note">${icon('lock-line')}${t('项目只在当前浏览器中读取；API 密钥不会从 ZIP 中恢复。','The project is read only in this browser; API keys are not restored from the ZIP.')}</p></div>`}
 function reworkModal(){state.restoreOpen=true;render();window.scrollTo(0,0);$('#content h1')?.focus({preventScroll:true})}
 /* The parts of a project file added after version 2 shipped. Older files don't have them, so they reset
    instead of keeping the previous project's. Only known ids and plain text or numbers get in. */
