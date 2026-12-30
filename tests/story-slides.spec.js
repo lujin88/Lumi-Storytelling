@@ -144,7 +144,7 @@ test.describe('with key: all three providers draft slides & script and guard num
       const s = getScenes().find((x) => x.job === 'outcome');
       return { title: s.zh, points: deckPoints(s), say: sayText(s, 4) };
     });
-    expect(outcome.title).toBe('四周试点从三天缩到四小时');
+    expect(outcome.title).toBe('项目带来的变化');
     expect(outcome.points).toEqual(ex.expect.outcomePoints);
     expect(outcome.say).toBe(ex.expect.outcomeSay);
     expect(logs.join('\n')).not.toContain(KEYS.claude);
@@ -189,7 +189,7 @@ test.describe('with key: all three providers draft slides & script and guard num
     await page.click('#sidebar [data-page="build"]');
     if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect.poll(() => geminiCalls).toBe(1);
-    await expect(page.locator('#content .deck-title').nth(4)).toHaveText('四周试点从三天缩到四小时');
+    await expect(page.locator('#content .deck-title').nth(4)).toHaveText('项目带来的变化');
   });
 
   test('slides edited by the user on step 3 are never overwritten on re-entry, and rebuild only on Rebuild from answers', async ({ page }) => {

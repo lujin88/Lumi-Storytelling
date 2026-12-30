@@ -171,7 +171,7 @@ test('reading copies preserve text and mark only result statements and quotes',a
 for(const [text,expected] of [
   ['等待一天半','一天半'],['15k users','15k users'],['两个半小时','两个半小时'],['6h','6h'],
   ['twenty minutes','twenty minutes'],['fifteen steps','fifteen steps'],
-  ['完成率为 30% 至 50% 之间。','30–50%'],['Retention typically ranges from 40% to 60%.','40–60%'],
+  ['完成率为 30% 至 50% 之间。'],['完成率在 30% 至 50%。'],['完成率范围 30% 至 50%。','30–50%'],['Retention typically ranges from 40% to 60%.','40–60%'],
   ['三成'],['五分之一'],['五家新客户'],['两页'],['a third'],['doubled'],['15xyz'],['八艘船'],
 ])test('whole quantity or source-only edit: '+text,async ({page})=>{
   await build(page,text);
@@ -231,5 +231,157 @@ for(const lang of ['zh','en'])test('sample export marks only the unconfirmed res
     const lines=zip[name].split('\n').filter(line=>line.includes(mark));
     expect(lines.length).toBeGreaterThan(0);
     for(const line of lines)expect(line).toMatch(/四周|三天缩短到四小时|four-week|three days became four hours/);
+  }
+});
+
+for(const lang of ['zh','en']){
+  const zh=lang==='zh',initial=zh?'完成率 42%。':'Completion 42%.',body=initial.replace('42','71');
+  const rewrite=async page=>page.evaluate(([lang,body])=>{
+    appendTranscript(body);
+    applyStep3({slides:[{index:4,title:lang==='zh'?'结果':'Result',body}]},lang);render();
+  },[lang,body]);
+  test('a voice rewrite cannot revive the original choice via a translation '+lang,async ({page})=>{
+    await build(page,initial,lang);await page.click('[data-num=yes]');
+    await rewrite(page);
+    await page.evaluate(()=>go('publish'));await page.click('.pkg-download');
+    const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-num=export]')]);
+    const zip=unzip(fs.readFileSync(await dl.path()));
+    expect(JSON.parse(zip['lumi-project.json']).numberChoices).toEqual({});
+    await page.reload();
+    expect(await page.evaluate(()=>['en','zh'].map(L=>{state.lang=L;return sceneStat(getScenes()[4])}))).toEqual(['[number needed]','[待补数字]']);
+  });
+  for(const manual of [false,true])test('full narration after voice edit, manual='+manual+' '+lang,async ({page})=>{
+    await build(page,initial,lang);
+    await page.evaluate(([L,text])=>{
+      state.scriptMode='full';
+      applySlides({slides:[{id:'outcome',title:'Result',points:[text],say:text}]},L,{outcome:text});render();
+    },[lang,initial]);
+    await page.click('[data-num=yes]');
+    await page.evaluate(([L,text,manual])=>{
+      const s=getScenes()[4];s[L+'s']=text;s[L+'sd']=!manual;
+    },[lang,initial,manual]);
+    await rewrite(page);await page.click('[data-num=yes]');
+    const zip=await files(page);
+    expect(zip['index.html']).toContain('<div class="stat">71%</div>');
+    expect(zip['storyboard.md']).toContain('71%');
+    if(manual){
+      expect(zip['talk.md']).toContain('42%');
+      expect(zip['talk.md']).toContain(zh?'请核对讲稿':'Check the numbers');
+    }else{
+      expect(zip['talk.md']).toContain('71%');expect(zip['talk.md']).not.toContain('42%');
+      expect(JSON.parse(zip['lumi-project.json']).scenes[4][lang+'s']).toBeFalsy();
+    }
+  });
+}
+
+test('a stale paraphrase explains both versions and offers a local rebuild after reload',async ({page})=>{
+  await build(page,'Completion was 42%.','en');
+  await page.evaluate(()=>{applySlides({slides:[{id:'outcome',title:'Result',points:['Completion 42%']}]},'en',{outcome:'Completion was 42%.'});render()});
+  await page.click('[data-num=yes]');
+  await page.evaluate(()=>{inlineSet('outcome','Completion was 71%.');state.mapStale=true;go('publish')});
+  await files(page);await page.reload();await page.evaluate(()=>go('build'));
+  await expect(page.locator('.num-block')).toContainText('Completion 42%');
+  await expect(page.locator('.num-block')).toContainText('Completion was 71%');
+  await expect(page.locator('[data-num=yes]')).toHaveCount(0);
+  await page.click('[data-num=refresh]');await page.click('[data-num=yes]');
+  await expect(page.locator('.lesson .stat')).toHaveText('71%');
+});
+
+for(const value of ['1.5 million users','1.5 million'])test('multipliers stay attached: '+value,async ({page})=>{
+  await build(page,'We reached '+value+'.','en');
+  await expect(page.locator('#numValue')).toHaveText(value);
+});
+test('ordinary Chinese words starting with 一 are not numbers',async ({page})=>{
+  await build(page,'团队一致认可。一定。一般。一起。一直。一样。');
+  expect(await page.evaluate(()=>resultNumbers.pending())).toEqual([]);
+});
+
+for(const key of ['Enter','Space'])test('browse manual choices without activation until '+key,async ({page})=>{
+  await build(page,'结果是五成。留存 42%。完成三成。');
+  const opts=page.locator('.num-opt');
+  await opts.nth(1).focus();
+  for(const [nav,i] of [['ArrowUp',0],['End',2],['Home',0],['ArrowLeft',2]]){
+    await page.keyboard.press(nav);await expect(opts.nth(i)).toBeFocused();
+    await expect(page.locator('#num-a')).toHaveCount(0);
+    await expect(page.locator('.num-opt[aria-checked=true]')).toHaveCount(0);
+  }
+  await page.keyboard.press(key);await expect(page.locator('#num-a')).toBeFocused();
+  await page.keyboard.press('Escape');await expect(opts.last()).toBeFocused();
+});
+
+test('one-click offers preserve the complete quantity across random unit boundaries',async ({page})=>{
+  await build(page,'200 毫秒。');
+  await expect(page.locator('#numValue')).toHaveText('200 毫秒');
+  const failures=await page.evaluate(()=>{
+    let seed=118;
+    const choose=xs=>xs[(seed=Math.imul(seed,1664525)+1013904223>>>0)%xs.length];
+    const slide=getScenes()[4],bad=[];
+    for(let i=0;i<800;i++){
+      const n=choose(['3','50','1.5','200','1,250']),space=choose(['',' ','  ']);
+      const unit=choose(['%','毫秒','milliseconds','days','分钟','million users','k','家','']);
+      const rest=choose(['','',' foo',' 多条','/5',' out of 5',' 15 秒','xyz',' 盒']);
+      const qty=n+space+unit;
+      slide.zhp='结果 '+qty+rest+'。';
+      const panel=document.createElement('div');panel.innerHTML=resultNumbers.panel(slide,4).html;
+      const yes=panel.querySelector('[data-num=yes]');
+      if(yes&&(rest||!unit||unit==='家'||panel.querySelector('#numValue').textContent!==qty))bad.push(slide.zhp);
+    }
+    return bad;
+  });
+  expect(failures).toEqual([]);
+});
+
+for(const text of ['A third of users came back.','A quarter of the backlog is gone.','复购多了近 3 成。','签下 5 家客户。','每次排查从 3 小时 20 分钟降到 15 分钟。','1/3 的用户当天就回来了。','省下 2 万 5 千元。','评分是 4.8 / 5。','Calls now last 2 hours 15 minutes.','4 out of 5 users finished.','评审意见减少到 100 多条。','35% 和 6','12 days / month','10 万 5 千元。']){
+  test('ambiguous quantities require manual entry '+text,async ({page})=>{
+    await build(page,text);
+    await expect(page.locator('[data-num=yes]')).toHaveCount(0);
+    await expect(page.locator('.num-opt')).toHaveCount(1);
+    await page.click('.num-opt');await expect(page.locator('#num-a')).toHaveValue('');
+  });
+}
+
+for(const lang of ['zh','en'])test('step 5 distinguishes pending numbers from missing material '+lang,async ({page})=>{
+  await openApp(page);
+  await page.evaluate(L=>{state.lang=L;loadSample();state.purpose='report';go('publish')},lang);
+  expect(await page.evaluate(()=>publishSignals().ready)).toBe(false);
+  await expect(page.locator('.lesson h1')).toContainText(lang==='zh'?'还有 1 个结果数字没确认':'1 unconfirmed result number');
+  await expect(page.locator('.lesson h1')).not.toContainText('缺素材');
+});
+
+test('generated numeric conclusions stay neutral before confirmation, after choosing another and after skip',async ({page})=>{
+  const text='审批时间从 10 天降到 5 天。开发时间从 8 天降到 3 天。';
+  await build(page,text);
+  await page.evaluate(text=>{
+    applySlides({slides:[{id:'outcome',title:'开发时间缩短到 3 天',bridge:'结果是开发只要 3 天',say:'最终只要 3 天。',points:[text]}]},'zh',{outcome:text});
+    render();
+  },text);
+  for(const status of ['pending','confirmed','skipped']){
+    if(status==='confirmed'){await page.locator('.num-opt').first().click();await page.click('[data-num=use]')}
+    if(status==='skipped'){await page.click('[data-num=again]');await page.click('[data-num=no]')}
+    for(const mode of ['outline','full']){
+      await page.evaluate(mode=>state.scriptMode=mode,mode);
+      const zip=await files(page);
+      for(const name of ['talk.md','storyboard.md','index.html'])expect(zip[name]).not.toMatch(/开发时间缩短到 3 天|结果是开发只要 3 天|最终只要 3 天/);
+    }
+  }
+});
+
+test('legacy automatic titles reset, unknown or edited authorship keeps the words pending',async ({page})=>{
+  await build(page,'完成率 42%。');
+  for(const authored of [false,true,null]){
+    const got=await page.evaluate(authored=>{
+      const data=projectData(),s=data.scenes[4];delete data.numberChoices;delete s.resultChecked;
+      s.zh='完成率达到 42%';if(authored===null)delete s.userEdited;else s.userEdited=authored;
+      restoreProjectData(data,'legacy.zip');return [getScenes()[4].zh,sceneStat(getScenes()[4])];
+    },authored);
+    expect(got).toEqual([authored===false?'项目带来的变化':'完成率达到 42%','[待补数字]']);
+  }
+});
+
+test('markdown distinguishes a compact comparison from real tags',async ({page})=>{
+  await build(page,'a<b。R&D <img src=x onerror=alert(1)>。');
+  const zip=await files(page);
+  for(const name of ['talk.md','storyboard.md']){
+    expect(zip[name]).toContain('a<b');expect(zip[name]).toContain('R&D &lt;img');expect(zip[name]).not.toContain('<img');
   }
 });
