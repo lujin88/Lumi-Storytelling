@@ -68,7 +68,7 @@ test('restore yarn tracks wrapped cards and ends in Lumi’s hand', async ({ pag
     await expect(el).toHaveCSS('pointer-events', 'none');
   }
   await grid.locator('small').first().evaluate(el => { el.textContent = el.textContent.repeat(4); });
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1440, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => grid.evaluate(root => {
       const path = root.querySelector('path');
@@ -80,18 +80,32 @@ test('restore yarn tracks wrapped cards and ends in Lumi’s hand', async ({ pag
         Math.hypot(end.x + box.left - hand.left - hand.width * .06,
           end.y + box.top - hand.top - hand.height * .585) < 1;
     })).toBe(true);
-    const hits = await grid.evaluate(root => {
-      const path = root.querySelector('path');
-      const box = root.getBoundingClientRect();
-      const copy = [...root.querySelectorAll('.restore-card-top,.restore-card-copy,p')].map(el => el.getBoundingClientRect());
-      for (let i = 0; i < path.getTotalLength(); i += 4) {
-        const pt = path.getPointAtLength(i);
-        const x = pt.x + box.left, y = pt.y + box.top;
-        if (copy.some(r => x > r.left - 3 && x < r.right + 3 && y > r.top - 3 && y < r.bottom + 3)) return true;
+    // Inspect painted pixels: the continuous centreline also passes behind two cards.
+    const result = await grid.evaluate(root => {
+      const canvas = root.querySelector('canvas');
+      const ctx = canvas.getContext('2d');
+      const box = canvas.getBoundingClientRect();
+      const scale = canvas.width / box.width;
+      function hasYarn(left, top, width, height) {
+        const pixels = ctx.getImageData((left - box.left) * scale, (top - box.top) * scale,
+          width * scale, height * scale).data;
+        return pixels.some((v, i) => i % 4 === 3 && v > 128);
       }
-      return false;
+      const hits = [...root.querySelectorAll('.restore-card-top,.restore-card-copy,.restore-card-arrow,p')].some(el => {
+        const r = el.getBoundingClientRect();
+        return hasYarn(r.left, r.top, r.width, r.height);
+      });
+      const [four, five] = [...root.querySelectorAll('.restore-card')].slice(3).map(el => el.getBoundingClientRect());
+      const gap = (four.right + five.left) / 2;
+      const behind = four.top === five.top &&
+        hasYarn(gap - 2, four.top + 40, 4, 60) &&
+        !hasYarn(four.left + 2, four.top + 40, four.width - 4, 60) &&
+        !hasYarn(five.left + 2, five.top + 40, five.width - 4, 60) &&
+        hasYarn(gap - 2, four.top + 115, 4, four.height - 115);
+      return { hits, behind, overflow: document.documentElement.scrollWidth > innerWidth };
     });
-    expect(hits).toBe(false);
+    expect(result).toEqual({ hits: false, behind: width >= 1024, overflow: false });
+    await expect(page.locator('.restore-note')).toHaveCSS('border-top-width', '0px');
   }
   await page.locator('h1').focus();
   await page.keyboard.press('Tab');
