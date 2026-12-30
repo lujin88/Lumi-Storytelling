@@ -602,7 +602,7 @@ for(const [outcome,claim] of [
   }
 });
 
-for(const mode of ['manual','full','outline'])test('keeping the page and revising the saved number updates reading copies '+mode,async ({page})=>{
+for(const mode of ['manual','full','outline'])test('keeping the page preserves reading copies with a warning '+mode,async ({page})=>{
   await build(page,'Completion was 42%.','en');
   await page.evaluate(()=>{getScenes()[4].enp='Completion 42%.';render()});
   await page.click('[data-num=save]');
@@ -614,11 +614,11 @@ for(const mode of ['manual','full','outline'])test('keeping the page and revisin
   await page.click('[data-num=keep]');await page.fill('#num-a','76');await page.click('[data-num=save]');
   const zip=await files(page),talk=zip['talk.md'],outline=zip['storyboard.md'];
   expect(zip['index.html']).toContain('class="stat">76%');
-  expect(outline).toContain('76%');expect(outline).not.toContain('42%');expect(outline).toContain('Check the numbers');
+  expect(outline).toContain('Completion 42%.');expect(outline).toContain('Check the numbers');
   if(mode==='manual'){
     expect(talk).toContain('My words 42%');expect(talk).toContain('Check the numbers');
   }else{
-    expect(talk).toContain('Check the numbers');expect(talk).toContain('76%');expect(talk).not.toContain('42%');
+    expect(talk).toContain('Check the numbers');expect(talk).toContain('42%');
   }
 });
 
@@ -653,7 +653,7 @@ for(const lang of ['zh','en'])for(const path of ['live','reload','project']){
   await page.evaluate(()=>go('publish'));
   const [dl]=await Promise.all([page.waitForEvent('download'),page.click('.pkg-download')]);
   const zip=unzip(fs.readFileSync(await dl.path()));
-  await expect(page.locator('#toast')).toHaveText(warning);
+  await expect(page.locator('#toast')).toHaveText(lang==='zh'?'第 5 页的文字里还有 42%。':'Slide 5 still says 42%.');
   await page.evaluate(()=>{document.querySelector('#toast').hidden=true});
   await Promise.all([page.waitForEvent('download'),page.click('.pkg-download')]);
   await expect(page.locator('#toast')).toBeHidden();
@@ -675,7 +675,7 @@ for(const skip of [false,true])test('automatic and authored references on other 
  await build(page,'完成率为 42%。');await page.click('[data-num=save]');
  await page.evaluate(()=>{
   const claim='完成率为 42%。';
-  applySlides({slides:[{id:'wisdom',title:claim,points:['下一次、上一次、第一次',claim],say:claim}]},'zh',{wisdom:'商量。',outcome:claim});
+  applySlides({slides:[{id:'wisdom',title:claim,points:['下一次、上一次、第一次、第一步、下一步、一个',claim],say:claim}]},'zh',{wisdom:'商量。',outcome:claim});
   const sc=getScenes();sc[3].userEdited=true;sc[3].zhp=claim;sc[4].zh=claim;render();
  });
  await page.click('[data-num=again]');
@@ -683,11 +683,86 @@ for(const skip of [false,true])test('automatic and authored references on other 
  else{await page.fill('#num-a','76');await page.click('[data-num=save]')}
  const zip=await files(page),sc=JSON.parse(zip['lumi-project.json']).scenes;
  expect(sc[3].zhp).toBe('完成率为 42%。');
- expect(sc[5].zhp).toContain('下一次、上一次、第一次');
+ expect(sc[5].zhp).toContain('下一次、上一次、第一次、第一步、下一步、一个');
  for(const i of [4,5])for(const key of ['zh','zhp']){
-   expect(sc[i][key]).not.toContain('42%');
-   if(!skip)expect(sc[i][key]).toContain('76%');
+   expect(sc[i][key]).toContain('42%');
  }
  await page.evaluate(()=>{state.selected=3;render()});
  await expect(page.locator('[data-old-number]')).toContainText('42%');
 });
+
+// Exercise actual downloads, including another save/reopen after acknowledgement.
+async function reopenReview(page,path,lang){
+ if(path==='reload')await page.reload();
+ else{
+  const json=(await files(page))['lumi-project.json'];
+  await page.evaluate(json=>{restoreProjectData(JSON.parse(json),'lumi-project.json');document.querySelector('#modal').close()},json);
+ }
+ await page.evaluate(lang=>{Object.assign(state,{lang,selected:4,styleAsked:true,lessonAll:false});go('build')},lang);
+}
+const allProse=page=>page.evaluate(()=>getScenes().map(s=>Object.fromEntries(Object.entries(s).filter(([k])=>/^(en|zh)[pbsv]?$/.test(k)))));
+for(const lang of ['zh','en'])for(const path of ['reload','project']){
+ const zh=lang==='zh';
+ for(const [kind,line,field,next,old] of [
+  ['history',zh?'完成率为 42%。':'Completion was 42%.','a','76','42%'],
+  ['change',zh?'耗时从 8 天降到 3 天。':'Time fell from 8 days to 3 days.','b','5',zh?'3 天':'3 days'],
+  ['range',zh?'时间为 3 天到 5 天之间。':'Time is between 3 days and 5 days.','b','6',zh?'5 天':'5 days'],
+  ['skip',zh?'完成率达到 42%，客户说终于敢用了。':'Completion reached 42%, customers felt confident.','','','42%'],
+  ['plain',zh?'访谈了 42 人。':'We interviewed 42 people.','a','76','42'],
+  ['word',zh?'耗时为三天。':'It was 三天。','a','五','三天']
+ ]){
+  test('review only '+[kind,lang,path].join(' '),async({page})=>{
+   await build(page,line,lang);
+   if(['skip','plain','word'].includes(kind)){
+    await page.fill('#num-a',kind==='word'?'三':'42');
+    await page.fill('#num-au',kind==='word'?'天':kind==='plain'?'':'%');
+   }
+   await page.click('[data-num=save]');
+   await page.evaluate(({kind,lang,old})=>{
+    const sc=getScenes(),s=sc[5],text=kind==='plain'?'第 42 版才通过':kind==='history'?'有 42% 的人反对过':old.replace(' ','');
+    s.zh=s.zhp=s.zhs=s.zhb=text;s.en=s.enp=s.ens=s.enb=kind==='history'?'42% of people pushed back':text;
+    sc[3][lang+'p']='误差 1.42%，142%，试了十三天。';
+    if(kind==='history')sc[4][lang+'b']='另外 42% 的人没有回复';
+    persist();
+   },{kind,lang,old});
+   const before=await allProse(page);
+   for(const value of kind==='history'?[next,'89']:[next]){
+    await page.click('[data-num=again]');
+    if(!value)await page.click('[data-num=no]');
+    else{await page.fill('#num-'+field,value);await page.click('[data-num=save]')}
+   }
+   expect(await allProse(page)).toEqual(before);
+   await reopenReview(page,path,lang);
+   expect(await allProse(page)).toEqual(before);
+   const warnings=await page.evaluate(()=>getScenes().map(s=>resultNumbers.alerts(s)));
+   expect(warnings[3]).toEqual([]);expect(warnings[4]).toEqual([old]);expect(warnings[5]).toEqual([old]);
+   expect(await page.evaluate(()=>{state.lang=state.lang==='zh'?'en':'zh';const a=resultNumbers.alerts(getScenes()[5]);state.lang=state.lang==='zh'?'en':'zh';return a})).toEqual([old]);
+   const zip=await files(page);
+   expect(zip['storyboard.md']).toContain(line);
+   expect(zip['talk.md']).toContain(line);
+   if(kind==='skip'){
+    await expect(page.locator('.lesson .stat')).toHaveCount(0);
+    await page.click('[data-num=again]');await expect(page.locator('.num-src')).toHaveText(line);
+   }
+   if(kind==='history'){
+    await expect(page.locator('.lesson .stat')).toHaveText('89%');
+    await page.evaluate(()=>go('publish'));
+    await Promise.all([page.waitForEvent('download'),page.click('.pkg-download')]);
+    await expect(page.locator('#toast')).toContainText(zh?'第 5 页的文字里还有 42%。':'Slide 5 still says 42%.');
+    await page.evaluate(()=>go('build'));
+    for(const i of [4,5]){
+     await page.evaluate(i=>{state.selected=i;render()},i);
+     await page.getByRole('button',{name:zh?'知道了':'Got it',exact:true}).click();
+     await expect(page.locator('[data-old-number]')).toHaveCount(0);
+    }
+    await reopenReview(page,path,lang);
+    expect(await page.evaluate(()=>getScenes().flatMap(s=>resultNumbers.alerts(s)))).toEqual([]);
+    await page.evaluate(()=>{go('publish');document.querySelector('#toast').hidden=true});
+    const [dl]=await Promise.all([page.waitForEvent('download'),page.click('.pkg-download')]);
+    await expect(page.locator('#toast')).toBeHidden();
+    const quiet=unzip(fs.readFileSync(await dl.path()));
+    for(const name of ['storyboard.md','talk.md'])expect(quiet[name]).not.toMatch(/请核对讲稿|Check the numbers/);
+   }
+  });
+ }
+}
