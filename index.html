@@ -1629,7 +1629,7 @@ function chinesePairs(s){
  }
  return out
 }
-const CHANGES=[`(${Q_DIGITS})\\s*([%％])\\s+to\\s+(${Q_DIGITS})\\s*([%％])`,`${Q_BARE}[\\s，,]*(?:直接|大幅|明显|显著|快速|逐步|进一步)?${ZH_TO}`,`[从由]\\s*${Q_FROM}\\s*[到至]\\s*${Q_ANY}`,`[从由]\\s*${Q_BARE}\\s*[到至]\\s*${Q_FROM}`,`${Q_ANY}\\s*(?:→|->|=>)\\s*${Q_ANY}`,`from\\s+(?:about\\s+|around\\s+)?${Q_FROM}[^\\d.;\\n]{0,24}?\\bto${Q_TO}`,`from\\s+(${Q_NUM})\\s+([a-z]+)\\s+to\\s+(${Q_NUM})\\s+(\\2)\\b`,`from\\s+${Q_BARE}\\s+to${Q_TO}`,`${Q_FROM}[^\\d.;\\n]{0,16}?\\b(?:became|turned into|(?:cut|reduced|dropped|fell|down|went|decreased|shortened|grew|rose|up|increased|improved)\\s+to)${Q_TO}`].map(x=>new RegExp(x,'gi'));
+const CHANGES=[`${Q_BARE}[\\s，,]*(?:直接|大幅|明显|显著|快速|逐步|进一步)?${ZH_TO}`,`[从由]\\s*${Q_FROM}\\s*[到至]\\s*${Q_ANY}`,`[从由]\\s*${Q_BARE}\\s*[到至]\\s*${Q_FROM}`,`${Q_ANY}\\s*(?:→|->|=>)\\s*${Q_ANY}`,`from\\s+(?:about\\s+|around\\s+)?${Q_FROM}[^\\d.;\\n]{0,24}?\\bto${Q_TO}`,`from\\s+(${Q_NUM})\\s+([a-z]+)\\s+to\\s+(${Q_NUM})\\s+(\\2)\\b`,`from\\s+${Q_BARE}\\s+to${Q_TO}`,`${Q_FROM}[^\\d.;\\n]{0,16}?\\b(?:became|turned into|(?:cut|reduced|dropped|fell|down|went|decreased|shortened|grew|rose|up|increased|improved)\\s+to)${Q_TO}`,`(${Q_DIGITS})\\s*([%％])\\s+to\\s+(${Q_DIGITS})\\s*([%％])`].map(x=>new RegExp(x,'gi'));
 /* Both numbers must measure the same kind of thing, so "5 位研究员，时间降到 3 分钟" is not a pair. Without a
    unit, "from A to B" needs a change verb and must not be years. A number word needs its own unit (第一版改成两个). */
 /* With more changes than this in a text, no rule can say which is the result: the search stops, and nothing is picked. */
