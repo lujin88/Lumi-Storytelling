@@ -144,3 +144,35 @@ test('all five process steps are shown, a missing short line adds nothing, and a
   expect(await page.locator('#modal .gallery-copy').evaluate(el=>el.offsetWidth)).toBe(1040);
   await expect(page.locator('#modal .gallery-canvas img')).toHaveCount(0);
 });
+
+test('white, see-through, wide and tall images stay whole and visible, and export type is at least 22px at 1920',async({page,context})=>{
+  await openApp(page,{http:true});
+  const {html,mats,restored}=await page.evaluate(async()=>{
+    const make=async(w,h,ink,fill)=>{
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const g=canvas.getContext('2d');
+      if(fill){g.fillStyle=fill;g.fillRect(0,0,w,h)}
+      g.fillStyle=ink;g.fillRect(w*.2,h*.3,w*.6,h*.4);
+      return savePhoto(new File([await new Promise(done=>canvas.toBlob(done))],'art.png',{type:'image/png'}));
+    };
+    const art=[await make(1200,750,'#fff','#fff'),await make(900,300,'#10131a'),await make(900,300,'#fff'),await make(400,1600,'#246','#fff'),await make(2400,300,'#246','#fff')];
+    state.scenes=art.map(photo=>({zh:'先看见风景',zhp:'泊屋',galleryLayout:'pair',photos:[photo]}));
+    return {html:await presentationExport(),mats:art.map(p=>p.mat||''),restored:cleanProject(projectData()).scenes.map(s=>s.photos[0].mat||'')};
+  });
+  expect(mats).toEqual(['','light','dark','','']);
+  expect(restored).toEqual(mats);
+  const exported=await context.newPage();
+  await exported.setViewportSize({width:1920,height:1080});
+  await exported.setContent(html);
+  await exported.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
+  const slides=await exported.locator('section').evaluateAll(all=>all.map(el=>{
+    const box=el.getBoundingClientRect(),img=el.querySelector('img'),r=img.getBoundingClientRect(),style=getComputedStyle(img),pad=2*parseFloat(style.paddingLeft);
+    const scale=box.width/el.firstElementChild.offsetWidth;
+    return {
+      inside:r.left>=box.left&&r.right<=box.right&&r.top>=box.top&&r.bottom<=box.bottom,
+      fit:style.objectFit,ratio:Math.abs((img.offsetWidth-pad)/(img.offsetHeight-pad)/(img.naturalWidth/img.naturalHeight)-1)<.03,
+      smallest:Math.min(...[...el.querySelectorAll('h2,p')].map(node=>parseFloat(getComputedStyle(node).fontSize)*scale)),
+      balance:getComputedStyle(el.querySelector('h2')).textWrap.includes('balance'),
+    };
+  }));
+  for(const slide of slides)expect(slide).toEqual({inside:true,fit:'contain',ratio:true,smallest:33,balance:true});
+});

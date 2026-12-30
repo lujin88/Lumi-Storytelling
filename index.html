@@ -1292,6 +1292,7 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
 .gallery-art figure{all:unset;display:flex;min-width:0;flex:1;height:100%;align-items:center;justify-content:center}
 /* The tight lower shadow grounds the image on its own, so browsers without box-reflect (Firefox) lose nothing essential. */
 .gallery-art img,.gallery-art video{position:static!important;inset:auto!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;filter:none!important;border-radius:6px;outline:1px solid #ffffff24;outline-offset:-1px;box-shadow:0 44px 80px #05070cb3,0 12px 26px #05070c80,0 30px 24px -20px #05070ccc;transform:perspective(2000px) rotateY(var(--turn)) rotateX(1.5deg);-webkit-box-reflect:below 10px linear-gradient(transparent 90%,#ffffff14)}
+.gallery-art img:is(.mat-light,.mat-dark){box-sizing:border-box;padding:32px;background:#f7f5f0}.gallery-art img.mat-dark{background:#1b2130}
 .slide.gallery-slide.play>.gallery-canvas{animation:none}
 @media(prefers-reduced-motion:no-preference){
   .gallery-slide.play[data-anim=fade] .gallery-copy{animation:galleryReveal .6s ease both}
@@ -1894,6 +1895,21 @@ async function rasterBlob(file,allowLegacyGif=false){
   if(!type)throw Error(t('请选择 PNG、JPEG 或 WebP 图片。','Choose a PNG, JPEG or WebP image.'));
   return file.slice(0,file.size,type);
 }
+// A see-through logo can vanish on a dark slide. Pick the backing its visible pixels stand out from; opaque images need none.
+function photoMat(img){
+  const canvas=document.createElement('canvas'),scale=Math.min(1,96/Math.max(img.naturalWidth,img.naturalHeight));
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const context=canvas.getContext('2d');context.drawImage(img,0,0,canvas.width,canvas.height);
+  const data=context.getImageData(0,0,canvas.width,canvas.height).data;
+  let clear=0,weight=0,light=0;
+  for(let i=0;i<data.length;i+=4){
+    if(data[i+3]<250)clear++;
+    weight+=data[i+3];light+=data[i+3]*(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
+  }
+  // Rounded screenshot corners stay under 2%.
+  if(clear/(data.length/4)<.02||!weight)return '';
+  return light/weight<.55?'light':'dark';
+}
 async function savePhoto(file,alt='',allowLegacyGif=false){
   const blob=await rasterBlob(file,allowLegacyGif),img=new Image(),url=URL.createObjectURL(blob);
   try{
@@ -1902,7 +1918,8 @@ async function savePhoto(file,alt='',allowLegacyGif=false){
     const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
     await photoStore('readwrite',store=>store.put(blob,id)).catch(()=>{throw Error(t('无法保存图片，请检查浏览器存储空间后重试。','Could not save the image. Check browser storage and try again.'))});
     photoURLs.set(id,url);
-    return {id,alt,width:img.naturalWidth};
+    const mat=photoMat(img);
+    return {id,alt,width:img.naturalWidth,...(mat?{mat}:{})};
   }catch(error){URL.revokeObjectURL(url);throw error}
 }
 async function readPhoto(p){
@@ -2359,7 +2376,7 @@ function gallerySlide(s,i,imageURLs=photoURLs){
   if(video)media.push(`<video class="slide-video" src="${esc(video)}" autoplay muted loop playsinline></video>`);
   for(const photo of photos(s)){
     const url=imageURLs.get(photo.id);
-    if(url)media.push(`<img src="${esc(url)}" alt="${esc(photo.alt||title)}">`);
+    if(url)media.push(`<img src="${esc(url)}" alt="${esc(photo.alt||title)}"${photo.mat?` class="mat-${esc(photo.mat)}"`:''}>`);
   }
   const serif='Georgia,"Songti SC","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC",SimSun,serif', sans='-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",Arial,sans-serif';
   const words=galleryWords(title), long=[...title].length>12;
@@ -2484,7 +2501,7 @@ const cleanImage=(x,from=/^data:image\//)=>typeof x==='string'&&from.test(x)&&!/
 /* The story fields of a project file or of saved state, each with the type the views expect. One wrong type (a brief
    that is an object) used to be saved and leave the page blank on every later visit. */
 function cleanProject(data,image=cleanImage){const str=x=>realText(typeof x==='number'?String(x):x),obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{},list=x=>Array.isArray(x)?x:[],only=(o,type)=>Object.fromEntries(Object.entries(obj(o)).filter(([,v])=>typeof v===type)),oneOf=(x,all,other)=>all.includes(x)?x:other;
- const scenes=list(data.scenes).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>({...x,photos:Array.isArray(x.photos)?photos(x).filter(p=>typeof p?.id==='string'&&/^[a-f0-9]{32}$/.test(p.id)).map(p=>({id:p.id,alt:str(p.alt),width:Number(p.width)||0})):undefined,...Object.fromEntries(Object.keys(x).filter(k=>/^(?:zh|en)[pvbs]$|^video$/.test(k)).map(k=>[k,str(x[k])])),zh:str(x.zh),en:str(x.en),job:str(x.job),remember:oneOf(x.remember,[0,1,2,null]),galleryLayout:oneOf(x.galleryLayout,Object.keys(galleryLayouts()).filter(k=>k!=='auto')),type:oneOf(x.type,['statement','comparison','diagram','number','image']),ev:oneOf(x.ev,Object.keys(EV),'stated'),anim:oneOf(x.anim,ANIMS.map(([k])=>k)),image:cleanImage(x.image),videoPrompt:typeof x.videoPrompt?.text==='string'&&typeof x.videoPrompt.from==='string'?{text:x.videoPrompt.text,from:x.videoPrompt.from}:undefined}));
+ const scenes=list(data.scenes).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>({...x,photos:Array.isArray(x.photos)?photos(x).filter(p=>typeof p?.id==='string'&&/^[a-f0-9]{32}$/.test(p.id)).map(p=>({id:p.id,alt:str(p.alt),width:Number(p.width)||0,mat:oneOf(p.mat,['light','dark'])})):undefined,...Object.fromEntries(Object.keys(x).filter(k=>/^(?:zh|en)[pvbs]$|^video$/.test(k)).map(k=>[k,str(x[k])])),zh:str(x.zh),en:str(x.en),job:str(x.job),remember:oneOf(x.remember,[0,1,2,null]),galleryLayout:oneOf(x.galleryLayout,Object.keys(galleryLayouts()).filter(k=>k!=='auto')),type:oneOf(x.type,['statement','comparison','diagram','number','image']),ev:oneOf(x.ev,Object.keys(EV),'stated'),anim:oneOf(x.anim,ANIMS.map(([k])=>k)),image:cleanImage(x.image),videoPrompt:typeof x.videoPrompt?.text==='string'&&typeof x.videoPrompt.from==='string'?{text:x.videoPrompt.text,from:x.videoPrompt.from}:undefined}));
  return {brief:str(data.brief),answers:list(data.answers).filter(realText),purpose:oneOf(data.purpose,['interview','report','portfolio'],''),duration:/^\d+$/.test(str(data.duration))?str(data.duration):'',found:Object.fromEntries(STORY_IDS.map(id=>[id,str(obj(obj(data.found)[id]).text)]).filter(([,text])=>text).map(([id,text])=>[id,{text}])),three:[0,1,2].map(i=>str(list(data.three)[i])),script:Object.fromEntries(Object.entries(obj(data.script)).filter(([,v])=>realText(v))),scriptEdited:only(data.scriptEdited,'boolean'),scenes:scenes.length?scenes:null,direction:only(data.direction,'string'),approved:only(data.approved,'boolean'),selected:Number.isInteger(data.selected)&&data.selected>=0&&data.selected<(scenes.length||SCENE_ORDER.length)?data.selected:0,visualSource:/^(gallery|empty|guizang|zara|style:[a-z0-9]+)$/.test(str(data.visualSource))?data.visualSource:'empty',generatedImage:image(data.generatedImage)||null}}
 const cleanFlags=data=>({gapsAccepted:!!data.gapsAccepted,storyState:data.storyState==='approved'?'approved':'draft',mapStale:!!data.mapStale});
 /* A saved style's image and colour go into style="…", so the image must be plain base64 and the colour a hex value. */
