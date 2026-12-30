@@ -18,6 +18,12 @@ test.describe('result slide number', () => {
     // [title, body, shown]
     ['核对时间从 12 分钟降到 3 分钟', '同一组 5 位研究员\n两周试用，按每条引语计时', '12 → 3 分钟'],
     ['核对引语快多了', '5 位研究员参与\n从 12 分钟降到 3 分钟', '12 → 3 分钟'],
+    ['试点四周后，从三天缩短到四小时', '', '三天 → 四小时'],
+    ['试点四周后，从三小时缩短到一小时', '', '三 → 一小时'],
+    ['4周后从3天缩短到4小时', '', '3 天 → 4 小时'],
+    ['4周后由十二天降至半天', '', '十二 → 半天'],
+    ['两周后三天缩短到4小时', '', '三天 → 4 小时'],
+    ['三天进一步缩短到两小时', '', '三天 → 两小时'],
     ['从三天缩短到四小时', '5 位研究员', '三天 → 四小时'],
     ['完成率由 40% 提升至 65%', '访谈了 8 人', '40% → 65%'],
     ['等待从 4.5 小时减少到 2 小时', '', '4.5 → 2 小时'],
@@ -56,6 +62,17 @@ test.describe('result slide number', () => {
     const got = await page.evaluate((cs) => cs.map(([title, body]) => statFrom(title, body)), cases);
     expect(got).toEqual(cases.map((c) => c[2]));
     expect(errors).toEqual([]);
+  });
+
+  test('the exported sample keeps the baseline duration', async ({ page }) => {
+    await openApp(page);
+    const stat = await page.evaluate(async () => {
+      state.lang = 'zh';
+      loadSample();
+      const doc = new DOMParser().parseFromString(await presentationExport(), 'text/html');
+      return doc.querySelector('#slide-4 .stat')?.textContent;
+    });
+    expect(stat).toBe('三天 → 四小时');
   });
 
   for (const lang of ['zh', 'en']) test(`the rendered slide uses it (${lang})`, async ({ page }) => {
