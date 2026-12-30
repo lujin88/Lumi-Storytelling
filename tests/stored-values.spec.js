@@ -19,8 +19,8 @@ const GOOD = {
 };
 
 /** Draw every view in both languages; returns what threw, what was blank and what became markup. */
-async function drawAll(page) {
-  return page.evaluate(() => {
+async function drawAll(page, languages = ['zh', 'en']) {
+  return page.evaluate((languages) => {
     const out = [];
     const draw = (name, fn) => {
       try { fn(); } catch (e) { out.push(name + ' threw ' + e.message); return; }
@@ -28,7 +28,7 @@ async function drawAll(page) {
       if (document.querySelector('.lumi-marker')) out.push(name + ' has markup');
     };
     const modal = document.querySelector('#modal');
-    for (const lang of ['zh', 'en']) for (const lessonAll of [false, true]) {
+    for (const lang of languages) for (const lessonAll of [false, true]) {
       Object.assign(state, { lang, lessonAll, editing: null, focus: null, threeFocus: null });
       draw('step1 as saved', () => { state.page = 'dump'; render(); });
       const beat = state.dumpBeat;
@@ -41,14 +41,14 @@ async function drawAll(page) {
       draw('export', () => { if (/lumi-marker/.test(new DOMParser().parseFromString(presentationHTML(), 'text/html').querySelector('.lumi-marker')?.className || '')) throw new Error('markup in export'); });
     }
     return out;
-  });
+  }, languages);
 }
-async function opensClean(page, storage) {
+async function opensClean(page, storage, languages = ['zh', 'en']) {
   const errors = await openApp(page, { http: true, storage });
-  expect(await drawAll(page)).toEqual([]);
+  expect(await drawAll(page, languages)).toEqual([]);
   await page.reload();
   await expect(page.locator('#content h1')).toBeVisible();
-  expect(await drawAll(page)).toEqual([]);
+  expect(await drawAll(page, languages)).toEqual([]);
   expect(errors).toEqual([]);
   expect(await page.evaluate(() => /** @type {any} */ (window).__xss)).toBeUndefined();
 }
@@ -178,8 +178,9 @@ test.describe('a stored value is huge', () => {
       // Reading less of it must not cut what the user wrote.
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lumi-workbench-v1')))).toMatchObject({ brief: work.brief, ...(work.found ? { found: work.found } : {}) });
     });
-  test('every view and the download open with the notes that used to blank the page', async ({ page }) => {
-    await opensClean(page, { [WORK]: JSON.stringify({ brief: '目标，'.repeat(350000) + END }) });
+  // Exercise the million-character project before and after reload in each language independently.
+  for (const lang of ['zh', 'en']) test(`every view and the download open with the notes that used to blank the page (${lang})`, async ({ page }) => {
+    await opensClean(page, { [WORK]: JSON.stringify({ brief: '目标，'.repeat(350000) + END }) }, [lang]);
   });
   test('with too many changes to tell apart, nothing is picked', async ({ page }) => {
     await openApp(page, { http: true, storage: { [WORK]: JSON.stringify({ lang: 'zh', brief: '加载时间从 12 分钟降到 3 分钟。错误从 9 个降到 3 个。'.repeat(400) }) } });
