@@ -81,7 +81,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     expect(errors).toEqual([]);
   });
 
-  test(`${theme}: the score card focus ring is the same blue as other buttons`, async ({ page }) => {
+  test(`${theme}: the score card focus ring uses the info token`, async ({ page }) => {
     await page.clock.install({ time });
     const errors = await openApp(page);
     await page.click('[data-action="firstRunSample"]');
@@ -89,17 +89,17 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     await page.locator('.sc-head').focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    const [ring, offset, blue] = await page.evaluate(() => {
+    const [ring, offset, info] = await page.evaluate(() => {
       const cs = getComputedStyle(document.activeElement);
       const probe = document.createElement('div');
-      probe.style.color = 'var(--blue)';
+      probe.style.color = 'var(--info)';
       document.body.append(probe);
       const want = getComputedStyle(probe).color;
       probe.remove();
       return [`${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, cs.outlineOffset, want];
     });
     expect(await page.evaluate(() => document.activeElement?.classList.contains('sc-head'))).toBe(true);
-    expect(ring).toBe(`solid 2px ${blue}`);
+    expect(ring).toBe(`solid 2px ${info}`);
     expect(offset).toBe('2px');
     expect(errors).toEqual([]);
   });
