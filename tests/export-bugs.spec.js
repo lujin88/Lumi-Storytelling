@@ -15,6 +15,22 @@ const IDS = ['stake', 'challenge', 'reframe', 'decision', 'outcome', 'wisdom'];
 
 test.describe('result slide number', () => {
   const exportCases = [
+    ['留存从百分之四十升至百分之六十', '百分之四十 → 百分之六十'],
+    ['同比负百分之十', '负百分之十'],
+    ['同比负十%', '负十%'],
+    ['留存由负百分之十上升至正百分之二十', '负百分之十 → 正百分之二十'],
+    ['利润从负百分之五升至+10%', '负百分之五 → +10%'],
+    ['利润从-5%上升至百分之十', '-5% → 百分之十'],
+    ['从百分之十到百分之三十', '百分之十 → 百分之三十'],
+    ['留存从百分之四十升至', ''],
+    ['留存从40%上升至未知', ''],
+    ['留存从百分之四十升至[待补]', ''],
+    ['从40%上升至60', ''],
+    ['存量从120件上升至180件', '120 → 180 件'],
+    ['余额从-¥1,000上升至+$100', ''],
+    ['Balance rose from -¥1,000 to +$100', ''],
+    ['-¥1,000 → +$100', ''],
+    ['余额从-¥1,000上升至+¥100', '-¥1,000 → +¥100'],
     ['In 4 weeks, support calls fell to 15 a day', '15'],
     ['审批时间从三天，等待时长从四小时缩短到两小时', '四小时 → 两小时'],
     ['四周以后时间缩短到四小时', '四小时'],
@@ -80,6 +96,24 @@ test.describe('result slide number', () => {
       }
       return results;
     }, exportCases);
+    expect(stats).toEqual(exportCases.map(([, stat]) => stat || '[待补数字]'));
+    expect(errors).toEqual([]);
+  });
+
+  test('downloaded presentation retains signs, units and gaps', async ({ page }) => {
+    const errors = await openApp(page);
+    await page.evaluate(cases => {
+      state.lang = 'zh';
+      loadSample();
+      const outcome = getScenes()[4];
+      state.scenes = cases.map(([text]) => ({ ...outcome, zh: '结果', zhp: text }));
+    }, exportCases);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportHTML())]);
+    const html = require('node:fs').readFileSync(await download.path(), 'utf8');
+    const stats = await page.evaluate(html => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      return Array.from(doc.querySelectorAll('section.slide .stat'), el => el.textContent);
+    }, html);
     expect(stats).toEqual(exportCases.map(([, stat]) => stat || '[待补数字]'));
     expect(errors).toEqual([]);
   });
