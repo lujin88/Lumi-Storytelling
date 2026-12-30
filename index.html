@@ -19,7 +19,14 @@
 .restore-grid{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5) var(--s-4);--art-height:min(150px,17cqi)}
 .restore-card{display:flex;flex-direction:column;align-items:stretch;gap:var(--s-3);padding:var(--s-4);white-space:normal;text-align:left;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-surface)}
 .restore-card:hover{background:var(--surface);border-color:var(--action-line)}
-.restore-card:focus-visible{outline:3px solid var(--action-ink);outline-offset:3px}
+.restore-head h1,.restore-label{letter-spacing:0}
+.restore-grid:not(.art-ready) :is(.restore-yarn,.restore-art,.restore-end){visibility:hidden}
+.restore-grid.art-failed :is(.restore-yarn,.restore-art,.restore-end){display:none}
+.restore-grid.art-failed .restore-card{display:flex}
+@container (min-width:901px){
+ .restore-end{min-width:0}
+ .restore-grid .restore-end p{white-space:nowrap}
+}
 .restore-card-top{display:flex;justify-content:space-between;color:var(--muted);line-height:1}
 .restore-card-number{font:var(--fs-14)/1 var(--font-serif)}
 .restore-card .restore-card-arrow{font-size:var(--fs-16)}
@@ -2010,8 +2017,8 @@ document.addEventListener('focusin',e=>{const el=e.target;if(!el.closest?.('#con
 function render(){if(state.page==='map')state.page='story';if(state.page==='talk')state.page='build';settleDraft();syncMetricQ();usageStep();
  shell();
  restoreLayout.disconnect();
- if(state.restoreOpen){$('#content').classList.add('restore-active');$('#content').innerHTML=`<section class="page page-restore">${restoreView()}</section>`;
-  document.querySelectorAll('.restore-grid,.restore-grid img,.restore-card').forEach(el=>restoreLayout.observe(el));
+ if(state.restoreOpen){$('#content').classList.add('restore-active');$('#content').innerHTML=`<section class="page page-restore stay">${restoreView()}</section>`;
+  prepareRestoreArt($('.restore-grid'));
   lumiAnim.page=null;$('#footer').innerHTML='';persist();return}
  $('#content').classList.remove('restore-active');
  const back=focusKey();
@@ -2137,8 +2144,21 @@ function yarnCurve(points){
  }
  return d
 }
+async function prepareRestoreArt(grid){
+ try{
+  await Promise.all([...grid.querySelectorAll('img')].map(img=>img.decode()));
+ }catch{
+  grid.classList.add('art-failed');
+  return
+ }
+ // A language switch or navigation can replace the grid while images decode.
+ if(!grid.isConnected)return;
+ grid.classList.add('art-ready');
+ restoreLayout.observe(grid);
+ grid.querySelectorAll('img,.restore-card').forEach(el=>restoreLayout.observe(el));
+}
 const restoreLayout=new ResizeObserver(()=>{
- const grid=$('.restore-grid');
+ const grid=$('.restore-grid.art-ready');
  if(!grid)return;
  const bounds=grid.getBoundingClientRect();
  const at=(el,x,y)=>{

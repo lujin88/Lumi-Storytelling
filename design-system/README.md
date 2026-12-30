@@ -50,7 +50,7 @@ Material Symbols Outlined, weight 400, 16–20px, inheriting text color. Filled 
 
 ## Mascot
 
-Lumi the mascot is part of the process: on each of the five steps she carries the progress, and her replies, in her speech bubble (see "Lumi on the five steps" below), and she also appears in the story score face and in empty states. Never on the map page, never next to a scene card.
+Lumi the mascot is part of the process: on each of the five steps she carries the progress, and her replies, in her speech bubble (see "Lumi on the five steps" below), and she also appears in the story score face and in empty states. On the restored project page, Lumi holds the end of the yarn that connects the five steps (option C). Never on the map page, never next to a scene card.
 
 ## Interaction rules
 
