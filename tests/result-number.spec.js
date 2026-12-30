@@ -61,6 +61,10 @@ for (const lang of ['zh', 'en']) {
     const button = page.locator('.pkg-download');
     await button.click();
     await expect(page.locator('[data-num^=review]')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#modal .close')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('[data-num^=review]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
     await button.click();
@@ -136,8 +140,8 @@ test('the real package round-trips a decision and only a changed source prompts 
     restoreProjectData(data,'current.zip');
     const before = sceneStat(getScenes()[4]);
     applyStep3({slides:[{index:4,title:'Result',body:'Completion 71%. Training changed.'}]}, 'en');
-    return [before,sceneStat(getScenes()[4])];
-  },data)).toEqual(['42%', '[number needed]']);
+    return [before,sceneStat(getScenes()[4]),projectData().numberChoices];
+  },data)).toEqual(['42%', '[number needed]', {}]);
 });
 
 test('mobile layout and keyboard access from the all-slides view', async ({page}) => {

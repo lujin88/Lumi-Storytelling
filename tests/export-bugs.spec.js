@@ -156,6 +156,7 @@ async function finished(page, lang = 'zh') {
     state.found = Object.fromEntries(ids.map((id, i) => [id, { text: notes[i] }]));
     state.scenes = null;
     getScenes().forEach((s, i) => { s.zhb = s.enb = i ? '所以' : ''; state.defend[i] = '我跟看了 5 位研究员，回答 ' + i; });
+    state.numberChoices = {}; // Each fixture represents a new project, even on the same page.
     state.selected = 4; state.styleAsked = true; state.lessonAll = false; go('build');
   }, /** @type {const} */ ([NOTES, IDS, lang]));
   await page.click('[data-num=no]');
