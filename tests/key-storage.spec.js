@@ -20,9 +20,17 @@ for (const http of [true, false]) {
     await openApp(page, { http });
     await page.click('#sidebar [data-page="settings"]');
     const note = page.locator('.settings-note');
-    await expect(note).toContainText('你写的内容和图片会发给处理它的服务商（Claude、OpenAI 或 Gemini）。');
+    await expect(note).toContainText('打开「页面和讲稿」时，Lumi 可能会自动把回答发给已连接的 Claude、OpenAI 或 Gemini');
+    await expect(note).toContainText('图片只在本地读取');
+    await expect(note).toContainText('OpenAI 会收到图片和改图指令');
+    await expect(note).toContainText('停止录音就会把音频发给 Gemini');
+    await expect(page.locator('.prov-doc').filter({ hasText: '起草文字' })).toHaveCount(2);
     await page.evaluate(() => { state.lang = 'en'; render(); });
-    await expect(note).toContainText('What you write and any images you add are sent to the provider that handles them (Claude, OpenAI or Gemini).');
+    await expect(note).toContainText('Opening Slides & script may automatically send your answers');
+    await expect(note).toContainText('Claude receives your request, slide text and script');
+    await expect(note).toContainText('OpenAI receives the image and editing instructions');
+    await expect(note).toContainText('stopping the recording sends the audio to Gemini');
+    await expect(page.locator('.prov-doc').filter({ hasText: 'Drafts' })).toHaveCount(3);
     if (!http) await expect(note).toContainText('Lumi doesn’t save keys');
   });
 }
