@@ -546,11 +546,87 @@ for(const [source,wrong] of [['收益为负 35%。','收益为 35%。'],['耗时
 }
 
 test('other pages retain their own quantities and drop only borrowed results, without duplicating points',async ({page})=>{
-  await build(page,'从 8 天降到 3 天。完成率 4%。');
+  await build(page,'从 8 天降到 3 天。完成率 4%。一个例子。');
   const got=await page.evaluate(()=>{
     const own='砍掉 4 个步骤。',outcome=state.found.outcome.text;
-    applySlides({slides:[{id:'wisdom',title:'砍掉4个步骤',points:[own,'四个步骤','four steps','One lesson','No one','1 个试点','从八天降到三天。'],bridge:'降到 3 天',say:'完成率 4%'}]},'zh',{wisdom:own,outcome});
+    applySlides({slides:[{id:'wisdom',title:'砍掉4个步骤',points:[own,'四个步骤','four steps','One lesson','No one','一个例子','1 个试点','从八天降到三天。'],bridge:'降到 3 天',say:'完成率 4%'}]},'zh',{wisdom:own,outcome});
     const s=getScenes()[5];return [s.zh,s.zhp,s.zhb,s.zhs||''];
   });
-  expect(got).toEqual(['砍掉4个步骤','砍掉 4 个步骤。\n四个步骤\nfour steps\nOne lesson\nNo one\n1 个试点','','']);
+  expect(got).toEqual(['砍掉4个步骤','砍掉 4 个步骤。\n四个步骤\nfour steps\nOne lesson\nNo one\n一个例子\n[待补] 个试点','','']);
+});
+
+for(const lang of ['zh','en'])test('decision draft flags invented figures on screen and in the five-file package '+lang,async ({page})=>{
+  const zh=lang==='zh',source=zh?'改成人工确认，砍掉四个步骤。':'We removed four steps.',
+    invented=zh?'错误少了 60%，节省 200 万元':'Errors fell 60%, saving 200 dollars',
+    marked=zh?'错误少了 [待补]%，节省 [待补] 万元':'Errors fell [Needed]%, saving [Needed] dollars',
+    own=zh?'砍掉4个步骤':'Removed 4 steps';
+  await build(page,'Retention reached 60 days.',lang);
+  await page.evaluate(({source,invented,own})=>{
+    state.found.decision={text:source};state.scenes=null;
+    applySlides({slides:[{id:'decision',title:own,points:[invented,own],bridge:invented,say:invented}]},state.lang,storyValues());
+    state.selected=3;render();
+  },{source,invented,own});
+  await expect(page.locator('.lesson .deck-body')).toContainText(marked);
+  await expect(page.locator('.lesson .deck-body')).toContainText(own);
+  const zip=await files(page);
+  expect(Object.keys(zip).sort()).toEqual(['design-system.md','index.html','lumi-project.json','storyboard.md','talk.md']);
+  for(const [name,body] of Object.entries(zip)){
+    expect(body,name).not.toContain(invented);
+    // The design specification contains only visual directions, not slide copy.
+    if(name==='design-system.md')continue;
+    expect(body,name).toContain(marked);expect(body,name).toContain(own);
+  }
+  const decision=JSON.parse(zip['lumi-project.json']).scenes[3];
+  expect(decision[lang+'b']).toBe(marked);expect(decision[lang+'s']).toBe(marked);
+});
+
+for(const [outcome,claim] of [
+  ['Completion 42%.','We trained 900 users.'],
+  ['时间从 8 分钟降到 3 分钟。','Time fell from 8 minutes to 3 minutes.'],
+  ['从十二天降到十一天。','Time fell from twelve days to eleven days.'],
+])test('unverified wisdom claims never reach exported prose: '+claim,async ({page})=>{
+  await build(page,outcome,'en');
+  const slide=await page.evaluate(({claim,outcome})=>{
+    const wisdom='Discuss first.';
+    state.found.wisdom={text:wisdom};state.scenes=null;state.scriptMode='full';
+    applySlides({slides:[{id:'wisdom',title:claim,points:[wisdom,' '+wisdom,claim,'Then decide.',wisdom],say:claim,bridge:claim}]},'en',{wisdom,outcome});
+    return getScenes()[5];
+  },{claim,outcome});
+  const marked=claim.includes('900')?'We trained [Needed] users.':'';
+  expect(slide.enp).toBe(['Discuss first.',marked,'Then decide.'].filter(Boolean).join('\n'));
+  expect(slide.enb).toBe(marked);expect(slide.ens||'').toBe(marked);
+  const zip=await files(page);
+  for(const [name,body] of Object.entries(zip)){
+    expect(body,name).not.toContain(claim);
+    if(marked&&name!=='design-system.md')expect(body,name).toContain(marked);
+  }
+});
+
+for(const mode of ['manual','full','outline'])test('keeping the page and revising the saved number updates reading copies '+mode,async ({page})=>{
+  await build(page,'Completion was 42%.','en');
+  await page.evaluate(()=>{getScenes()[4].enp='Completion 42%.';render()});
+  await page.click('[data-num=save]');
+  await page.evaluate(mode=>{
+    const s=getScenes()[4];s.ens=mode==='manual'?'My words 42%':'Auto 42%';s.ensd=mode!=='manual';
+    state.scriptMode=mode==='manual'?'full':mode;
+    inlineSet('outcome','Completion was 42%. Added context.');render();
+  },mode);
+  await page.click('[data-num=keep]');await page.fill('#num-a','76');await page.click('[data-num=save]');
+  const zip=await files(page),talk=zip['talk.md'],outline=zip['storyboard.md'];
+  expect(zip['index.html']).toContain('class="stat">76%');
+  expect(outline).toContain('76%');expect(outline).not.toMatch(/42%|Check the numbers/);
+  if(mode==='manual'){
+    expect(talk).toContain('My words 42%');expect(talk).toContain('Check the numbers');
+  }else{
+    expect(talk).toContain('76%');expect(talk).not.toMatch(/42%|Check the numbers/);
+  }
+});
+
+test('shortened generated points retain the confirmed source sentence',async ({page})=>{
+  await build(page,'Completion was 42%.','en');await page.click('[data-num=save]');
+  await page.evaluate(()=>{applySlides({slides:[{id:'outcome',title:'Result',points:['42%'],say:'42%'}]},'en',storyValues());render()});
+  await expect(page.locator('.lesson .stat')).toHaveText('42%');
+  const zip=await files(page),project=JSON.parse(zip['lumi-project.json']);
+  expect(project.scenes[4].enp).toBe('Completion was 42%.');
+  expect(project.numberChoices[project.scenes[4].slideId]).toMatchObject({src:'Completion was 42%.',stat:'42%'});
 });
