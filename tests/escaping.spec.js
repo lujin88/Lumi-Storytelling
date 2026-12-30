@@ -6,6 +6,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { downloadSelection, unzip } = require('./helpers');
 const ROOT = path.resolve(__dirname, '..');
 
 test.describe.configure({ timeout: 120000 }); // each test draws about 200 views
@@ -139,14 +140,6 @@ function zip(name, text) {
   e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 8); e.writeUInt16LE(1, 10); e.writeUInt32LE(46 + n.length, 12); e.writeUInt32LE(30 + n.length + d.length, 16);
   return Buffer.concat([l, n, d, c, n, e]);
 }
-function unzip(buf) {
-  const out = {};
-  for (let p = 0; buf.readUInt32LE(p) === 0x04034b50;) {
-    const size = buf.readUInt32LE(p + 18), nl = buf.readUInt16LE(p + 26), s = p + 30 + nl;
-    out[buf.subarray(p + 30, s).toString()] = buf.subarray(s, s + size).toString(); p = s + size;
-  }
-  return out;
-}
 async function importProject(run, data, how = 'zip') {
   const { page } = run;
   // @ts-ignore
@@ -164,7 +157,7 @@ async function exported(run, tag) {
   for (const lang of ['zh', 'en']) {
     // @ts-ignore
     await page.evaluate((lang) => { Object.assign(state, { page: 'publish', lang, lessonAll: false, restoreOpen: false }); render(); }, lang);
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action="downloadPackage"]')]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), downloadSelection(page)]);
     const files = unzip(fs.readFileSync(await dl.path()));
     expect(Object.keys(files)).toContain('index.html');
     const tab = await page.context().newPage();

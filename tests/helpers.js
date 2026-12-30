@@ -165,4 +165,18 @@ function fulfillClaude(route, output) {
   return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: claudeSSE(JSON.stringify(output)) });
 }
 
-module.exports = { APP_URL, HTTP_APP_URL, KEYS, CLAUDE, openApp, openWithKeys, fillStepOne, reachNotes, clickSample, showAll, storyScore, claudeSSE, fulfillClaude };
+function unzip(buf) {
+  const out = {};
+  for (let p = 0; buf.readUInt32LE(p) === 0x04034b50;) {
+    const size = buf.readUInt32LE(p + 18), nl = buf.readUInt16LE(p + 26), s = p + 30 + nl;
+    out[buf.subarray(p + 30, s).toString()] = buf.subarray(s, s + size).toString(); p = s + size;
+  }
+  return out;
+}
+async function downloadSelection(page) {
+  await page.click('[data-action="downloadPackage"]');
+  const proceed = page.locator('#modal[open] [data-num="export"]');
+  if (await proceed.isVisible()) await proceed.click();
+}
+
+module.exports = { unzip, downloadSelection, APP_URL, HTTP_APP_URL, KEYS, CLAUDE, openApp, openWithKeys, fillStepOne, reachNotes, clickSample, showAll, storyScore, claudeSSE, fulfillClaude };

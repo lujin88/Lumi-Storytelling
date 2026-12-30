@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openApp, fillStepOne, showAll, storyScore, clickSample } = require('./helpers');
+const { openApp, downloadSelection, fillStepOne, showAll, storyScore, clickSample } = require('./helpers');
 
 const NOTES = '我重新设计了团队的研究流程。产品经理反对，我放弃了自动生成，结果交付时间从两周降到三天。';
 
@@ -88,7 +88,7 @@ test('download excludes saved API keys and GitHub token', async ({ page }) => {
   await page.click('#sidebar [data-page="publish"]');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.click('[data-action="downloadPackage"]'),
+    downloadSelection(page),
   ]);
   expect(download.suggestedFilename()).toBe('lumi-story.zip');
   const fs = require('fs');

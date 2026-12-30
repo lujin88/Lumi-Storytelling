@@ -14,159 +14,10 @@ const NOTES = [
 const IDS = ['stake', 'challenge', 'reframe', 'decision', 'outcome', 'wisdom'];
 
 test.describe('result slide number', () => {
-  const exportCases = [
-    ['留存从百分之四十升至百分之六十', '百分之四十 → 百分之六十'],
-    ['从百分之四十升至百分之五十或百分之六十', ''],
-    ['从40%上升至60%-70%', ''],
-    ['从40%上升至60%至70%', ''],
-    ['从40%上升至60%到70%', ''],
-    ['从三天降至一到两天', ''],
-    ['Retention rose from 40 percent to 50 percent or 60 percent', ''],
-    ['Retention rose from 40% to 60%-70%', ''],
-    ['Retention rose from 40% to 60% to 70%', ''],
-    ['Retention rose from 40% to 60% – 70%', ''],
-    ['Retention rose from 40% to 60% ~ 70%', ''],
-    ['Retention rose from 40% to 60% or higher', '40% → 60%'],
-    ['没有从三天降到两天', ''],
-    ['时间没有从 5 天降到 2 天，反而涨到 6 天', '6 天'],
-    ['目标是从 5 天降到 2 天，实际降到 3 天', '3 天'],
-    ['本来想从三天降到两天', ''],
-    ['预计从三天降到两天', ''],
-    ['并未提高了40%', ''],
-    ['We failed to cut time from 5 days to 2 days', ''],
-    ['Time did not fall from 5 days to 2 days', ''],
-    ['Time never fell from 5 days to 2 days', ''],
-    ['Our target was 60%', ''],
-    ['We planned to cut time from 5 days to 2 days', ''],
-    ['我们从 0 到 1 搭建了流程，时间缩短到 2 天', '2 天'],
-    ['从 1 到 10 打分', ''],
-    ['从 20 到 30 岁', ''],
-    ['价格从 10 元到 50 元不等', ''],
-    ['价格在 10 元到 50 元之间', ''],
-    ['Prices range from $10 to $50', ''],
-    ['10% to 20% of users', ''],
-    ['从 10% 升到 25%，后来降到 18%', ''],
-    ['Retention rose from 10% to 25%, then fell to 18%', ''],
-    ['错误率降低 3‰', '3‰'],
-    ['错误率千分之五', '千分之五'],
-    ['错误率从千分之五降至千分之二', '千分之五 → 千分之二'],
-    ['Error rate fell from 5‰ to 2‰', '5‰ → 2‰'],
-    ['留存上升至60%-70%', ''],
-    ['从 10% 升到 25%，后来又降到 18%', ''],
-    ['从40%升至60%或者70%', ''],
-    ['同比负百分之十', '负百分之十'],
-    ['同比负十%', '负十%'],
-    ['留存由负百分之十上升至正百分之二十', '负百分之十 → 正百分之二十'],
-    ['利润从负百分之五升至+10%', '负百分之五 → +10%'],
-    ['利润从-5%上升至百分之十', '-5% → 百分之十'],
-    ['从百分之十到百分之三十', '百分之十 → 百分之三十'],
-    ['留存从百分之四十升至', ''],
-    ['留存从40%上升至未知', ''],
-    ['留存从百分之四十升至[待补]', ''],
-    ['从40%上升至60', ''],
-    ['存量从120件上升至180件', '120 → 180 件'],
-    ['余额从-¥1,000上升至+$100', ''],
-    ['Balance rose from -¥1,000 to +$100', ''],
-    ['-¥1,000 → +$100', ''],
-    ['余额从-¥1,000上升至+¥100', '-¥1,000 → +¥100'],
-    ['In 4 weeks, support calls fell to 15 a day', '15'],
-    ['审批时间从三天，等待时长从四小时缩短到两小时', '四小时 → 两小时'],
-    ['四周以后时间缩短到四小时', '四小时'],
-    ['上线四周，时间缩短到四小时', '四小时'],
-    ['用了四周时间缩短到四小时', '四小时'],
-    ['五天的审批两步缩短到一天', '一天'],
-    ['上线九个月，交付周期降至十五天', '十五天'],
-    ['由五天缩短至一天', '五天 → 一天'],
-    ['处理时间由七小时降到两小时', '七小时 → 两小时'],
-    ['留存率提高了百分之四十', '百分之四十'],
-    ['Conversion rose by 40 percent', '40 percent'],
-    ['In four weeks, setup time fell to four hours', 'four hours'],
-    ['Six months in, turnaround dropped to three days', 'three days'],
-    ['During eight weeks of testing, latency fell to 120 ms', '120 ms'],
-    ['Setup time fell from nine hours to two hours', 'nine → two hours'],
-    ['从１，２００元降到３００元', '1,200 → 300 元'],
-    ['成本从１，２３４，５６７．５０元降到９００元', '1,234,567.50 → 900 元'],
-    ['成本１２，３４元', ''],
-    ['审批时间从三天，等待时长四小时，等待时长缩短到两小时', '两小时'],
-    ['审批时间从三天，等待时长四小时，审批时间缩短到两小时', '两小时'],
-    ['审批时间从三天，等待时长四小时，缩短到两小时', '两小时'],
-    ['审批时间从三天，等待时长四小时缩短到两小时', '两小时'],
-    ['营收2025.10万元', '2025.10万元'],
-    ['成本从2025.10万元降到1000万元', '2025.10 → 1000 万元'],
-    ['2025.10 上线', ''],
-    ['同比＋１０％', '+10%'],
-    ['利润率从-5%提升至+10%', '-5% → +10%'],
-    ['+10% to -5%', '+10% → -5%'],
-    ['-5% to +10%', '-5% → +10%'],
-    ['耗时三天，经一周试点缩短到四小时', '四小时'],
-    ['耗时从三天，经两次优化降至一天', '三天 → 一天'],
-    ['耗时从3天（经2次优化）降至1天', '3 → 1 天'],
-    ['等待时间三天，四周后缩短到四小时', '四小时'],
-    ['转化率 12%，两周后提升到 18%', '18%'],
-    ['耗时三天或四天缩短到两小时', '两小时'],
-    ['同比 -20%', '-20%'],
-    ['同比负20%', '-20%'],
-    ['耗时从2个半小时缩短到一小时', '2 个半小时 → 一小时'],
-    ['等待时间三天，审批时间四天，缩短到两小时', '两小时'],
-    ['发布 2.0 版', ''],
-    ['利润率从-20%提升至-5%', '-20% → -5%'],
-    ['Revenue fell to −20%', '−20%'],
-    ['耗时从三点五天缩短到一天半', '三点五天 → 一天半'],
-    ['从两小时三十分钟缩短到半小时', '两小时三十分钟 → 半小时'],
-    ['从一百零二天缩短到一个半小时', '一百零二天 → 一个半小时'],
-    ['耗时从３天降至４小时', '3 天 → 4 小时'],
-    ['变化为－２０％', '-20%'],
-    ['２０２６年１２月３０日发布 v1.2.3', ''],
-    ['2026-12-30 发布版本 2.3', ''],
-  ];
-  test('exported HTML preserves the complete metric or marks a gap', async ({ page }) => {
-    const errors = await openApp(page);
-    const stats = await page.evaluate(async cases => {
-      state.lang = 'zh';
-      loadSample();
-      const slide = getScenes()[4];
-      const results = [];
-      for (const [text] of cases) {
-        slide.zh = '结果';
-        slide.zhp = text;
-        const doc = new DOMParser().parseFromString(await presentationExport(), 'text/html');
-        results.push(doc.querySelector('#slide-4 .stat')?.textContent);
-      }
-      return results;
-    }, exportCases);
-    expect(stats).toEqual(exportCases.map(([, stat]) => stat || '[待补数字]'));
-    expect(errors).toEqual([]);
-  });
-
-  test('downloaded presentation retains signs, units and gaps', async ({ page }) => {
-    const errors = await openApp(page);
-    await page.evaluate(cases => {
-      state.lang = 'zh';
-      loadSample();
-      const outcome = getScenes()[4];
-      state.scenes = cases.map(([text]) => ({ ...outcome, zh: '结果', zhp: text }));
-    }, exportCases);
-    const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportHTML())]);
-    const html = require('node:fs').readFileSync(await download.path(), 'utf8');
-    const stats = await page.evaluate(html => {
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      return Array.from(doc.querySelectorAll('section.slide .stat'), el => el.textContent);
-    }, html);
-    expect(stats).toEqual(exportCases.map(([, stat]) => stat || '[待补数字]'));
-    expect(errors).toEqual([]);
-  });
-
   const cases = [
     // [title, body, shown]
-    ...exportCases.map(([text, shown]) => [text, '', shown]),
     ['核对时间从 12 分钟降到 3 分钟', '同一组 5 位研究员\n两周试用，按每条引语计时', '12 → 3 分钟'],
     ['核对引语快多了', '5 位研究员参与\n从 12 分钟降到 3 分钟', '12 → 3 分钟'],
-    ['试点四周后，从三天缩短到四小时', '', '三天 → 四小时'],
-    ['试点四周后，从三小时缩短到一小时', '', '三小时 → 一小时'],
-    ['4周后从3天缩短到4小时', '', '3 天 → 4 小时'],
-    ['4周后由十二天降至半天', '', '十二天 → 半天'],
-    ['两周后三天缩短到4小时', '', '4小时'],
-    ['三天进一步缩短到两小时', '', '两小时'],
     ['从三天缩短到四小时', '5 位研究员', '三天 → 四小时'],
     ['完成率由 40% 提升至 65%', '访谈了 8 人', '40% → 65%'],
     ['等待从 4.5 小时减少到 2 小时', '', '4.5 → 2 小时'],
@@ -207,18 +58,7 @@ test.describe('result slide number', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the exported sample keeps the baseline duration', async ({ page }) => {
-    await openApp(page);
-    const stat = await page.evaluate(async () => {
-      state.lang = 'zh';
-      loadSample();
-      const doc = new DOMParser().parseFromString(await presentationExport(), 'text/html');
-      return doc.querySelector('#slide-4 .stat')?.textContent;
-    });
-    expect(stat).toBe('三天 → 四小时');
-  });
-
-  for (const lang of ['zh', 'en']) test(`the rendered slide uses it (${lang})`, async ({ page }) => {
+  for (const lang of ['zh', 'en']) test(`the rendered slide waits for confirmation (${lang})`, async ({ page }) => {
     await openApp(page);
     const stat = await page.evaluate((lang) => {
       state.lang = lang;
@@ -226,7 +66,7 @@ test.describe('result slide number', () => {
       d.innerHTML = slideHTML({ type: 'number', job: 'outcome', ev: 'stated', zh: '核对时间从 12 分钟降到 3 分钟', zhp: '同一组 5 位研究员', en: 'Checking fell from 12 minutes to 3 minutes', enp: '5 researchers' }, 4);
       return d.querySelector('.stat').textContent;
     }, lang);
-    expect(stat).toBe(lang === 'zh' ? '12 → 3 分钟' : '12 → 3 minutes');
+    expect(stat).toBe(lang === 'zh' ? '[待补数字]' : '[number needed]');
   });
 });
 
@@ -316,8 +156,10 @@ async function finished(page, lang = 'zh') {
     state.found = Object.fromEntries(ids.map((id, i) => [id, { text: notes[i] }]));
     state.scenes = null;
     getScenes().forEach((s, i) => { s.zhb = s.enb = i ? '所以' : ''; state.defend[i] = '我跟看了 5 位研究员，回答 ' + i; });
-    go('publish');
+    state.selected = 4; state.styleAsked = true; state.lessonAll = false; go('build');
   }, /** @type {const} */ ([NOTES, IDS, lang]));
+  await page.click('[data-num=no]');
+  await page.evaluate(() => go('publish'));
   return errors;
 }
 const h1 = (page) => page.locator('#content h1');

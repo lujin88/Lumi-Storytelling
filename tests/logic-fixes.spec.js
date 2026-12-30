@@ -40,6 +40,10 @@ test('a: step 5 says ready once nothing is open', async ({ page }) => {
       state.defend = state.defend || {}; state.defend[i] = 'answer ' + i;
     });
     state.defIsDraft = {};
+    state.selected = 4; state.lessonAll = false; go('build');
+  });
+  await page.click('[data-num=no]');
+  await page.evaluate(() => {
     go('publish');
   });
   await expect(page.locator('#content h1')).toContainText('准备好了');

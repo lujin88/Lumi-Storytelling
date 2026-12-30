@@ -184,14 +184,14 @@ test.describe('a stored value is huge', () => {
   });
   test('with too many changes to tell apart, nothing is picked', async ({ page }) => {
     await openApp(page, { http: true, storage: { [WORK]: JSON.stringify({ lang: 'zh', brief: '加载时间从 12 分钟降到 3 分钟。错误从 9 个降到 3 个。'.repeat(400) }) } });
-    const read = () => page.evaluate(() => { state.scenes = null; const s = getScenes().find((x) => x.job === 'outcome'); return [sceneStat(s), s.zh, threeDraft()[2]]; });
+    const read = () => page.evaluate(() => { state.scenes = null; const s = getScenes().find((x) => x.job === 'outcome'); return [storyMetric(s), s.zh, threeDraft()[2]]; });
     expect(await read()).toEqual(['', '[待补] 结果', '']);
     await page.evaluate(() => { state.found.outcome = { text: state.brief }; });
     expect(await read()).toEqual(['', '[待补] 结果', '']);
   });
   test('the end of long notes is still read', async ({ page }) => {
     await openApp(page, { http: true, storage: { [WORK]: JSON.stringify({ lang: 'en', brief: '目标，'.repeat(350000) + END }) } });
-    expect(await page.evaluate(() => sceneStat(getScenes().find((s) => s.job === 'outcome')))).toBe('8 → 5 days');
+    expect(await page.evaluate(() => storyMetric(getScenes().find((s) => s.job === 'outcome')))).toBe('8 → 5 days');
   });
 });
 

@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { openApp, clickSample, reachNotes } = require('./helpers');
+const { openApp, downloadSelection, clickSample, reachNotes } = require('./helpers');
 
 const ROOT = path.resolve(__dirname, '..');
 const CLIP = { name: 'clip.webm', mimeType: 'video/webm', buffer: fs.readFileSync(path.join(ROOT, 'assets/lumi/wave.webm')) };
@@ -173,7 +173,7 @@ test('videos too large for one presentation: no download, the reason shows next 
     const read = FileReader.prototype.readAsDataURL;
     FileReader.prototype.readAsDataURL = function (b) { window.__reads++; return read.call(this, b); };
   });
-  await page.click('[data-action="downloadPackage"]');
+  await downloadSelection(page);
   const err = page.locator('#content .pkg-error[role="alert"]');
   const errText = err.locator('span');
   await expect(errText).toHaveText(TOO_LARGE[lang]);
@@ -185,7 +185,7 @@ test('videos too large for one presentation: no download, the reason shows next 
   await page.evaluate(() => Object.defineProperty(Blob.prototype, 'size', window.__size));
   await page.click('.pkg-item input[data-pkg="talk.md"]');
   await expect(err).toHaveCount(0);
-  const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-action="downloadPackage"]')]);
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadSelection(page)]);
   expect(download.suggestedFilename()).toBe('lumi-story.zip');
   await expect(err).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -196,7 +196,7 @@ test('an export that fails for another reason says so and does not blame the vid
   await page.evaluate(() => {
     FileReader.prototype.readAsDataURL = function () { setTimeout(() => this.onerror && this.onerror(new ProgressEvent('error'))); };
   });
-  await page.click('[data-action="downloadPackage"]');
+  await downloadSelection(page);
   const err = page.locator('#content .pkg-error[role="alert"]');
   const errText = err.locator('span');
   await expect(errText).toHaveText(FAILED[lang]);

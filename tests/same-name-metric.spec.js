@@ -10,7 +10,7 @@ const read = (page, lang, brief) => page.evaluate(([lang, brief]) => {
   Object.assign(state, { lang, brief, found: {}, followups: [], skippedFollowups: [], scenes: null });
   const i = getScenes().findIndex((s) => s.job === 'outcome'), d = document.createElement('div');
   d.innerHTML = slideHTML(getScenes()[i], i);
-  return { title: d.querySelector('h2').textContent, stat: d.querySelector('.stat').textContent, takeaway: threeDraft()[2], asked: ruleFollowups().filter((x) => x.parent === 'outcome' && /结果页要突出哪项变化|Which change should the result slide/.test(x.q)).map((x) => x.q) };
+  return { title: d.querySelector('h2').textContent, stat: storyMetric(getScenes()[i]) || (pickResult(getScenes()[i][lang+'p']).asked.length ? t('[请选择指标]', '[Choose a metric]') : ''), takeaway: threeDraft()[2], asked: ruleFollowups().filter((x) => x.parent === 'outcome' && /结果页要突出哪项变化|Which change should the result slide/.test(x.q)).map((x) => x.q) };
 }, [lang, brief]);
 const GAP = { zh: '[请选择指标]', en: '[Choose a metric]' };
 
@@ -92,12 +92,12 @@ test('asked on Next, answered in the composer, then used on the slide and in the
   await expect(row).toContainText('审批时间');
   await expect(page.locator('#content .three-list')).toContainText('审批时间从 5 分钟降到 2 分钟');
   await page.evaluate(() => { state.scenes = null; state.page = 'build'; render(); });
-  await expect(page.locator('#content .slide .stat')).toHaveText('5 → 2 分钟');
+  await expect(page.locator('#content .slide .stat')).toHaveText('[待补数字]');
   await expect(page.locator('#content .slide:has(.stat) h2')).toHaveText('审批时间从 5 分钟降到 2 分钟');
   // The choice is not story text, survives a reload, and still counts in the other language.
   expect(await page.evaluate(() => foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text)).toBe(LOAD + APPROVE);
   await page.reload();
-  expect(await page.evaluate(() => ['zh', 'en'].map((l) => { state.lang = l; return sceneStat(getScenes().find((s) => s.job === 'outcome')); }))).toEqual(['5 → 2 分钟', '5 → 2 分钟']);
+  expect(await page.evaluate(() => ['zh', 'en'].map((l) => { state.lang = l; return storyMetric(getScenes().find((s) => s.job === 'outcome')); }))).toEqual(['5 → 2 分钟', '5 → 2 分钟']);
   expect(errors).toEqual([]);
 });
 
@@ -113,7 +113,7 @@ test('what counts as an answer to the question', async ({ page }) => {
     addFollowups(ruleFollowups());
     state.followups.find((x) => x.q.startsWith('结果页要突出哪项变化')).text = text;
     const kept = foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text !== outcome;
-    return [sceneStat(getScenes().find((s) => s.job === 'outcome')), kept];
+    return [storyMetric(getScenes().find((s) => s.job === 'outcome')), kept];
   }, [LOAD + APPROVE, text]);
   for (const [text, stat, kept] of /** @type {[string, string, boolean][]} */ ([
     ['加载', '10 → 5 分钟', false], ['加载时间', '10 → 5 分钟', false], ['审批时间', '5 → 2 分钟', false], ['2 分钟', '5 → 2 分钟', false], ['5 分钟', '10 → 5 分钟', false],
@@ -123,10 +123,10 @@ test('what counts as an answer to the question', async ({ page }) => {
   ])) expect(await answer(text), text).toEqual([stat, kept]);
 });
 
-test('an open question keeps step 5 from saying ready, and a title the user wrote settles the slide', async ({ page }) => {
+test('an open question keeps step 5 from saying ready, and a title alone does not confirm the number', async ({ page }) => {
   await openApp(page);
   await read(page, 'zh', LOAD + APPROVE);
-  expect(await page.evaluate(() => { state.purpose = 'report'; const s = getScenes().find((x) => x.job === 'outcome'), gaps = () => openWork().gaps, before = gaps(); s.zh = '审批时间从 5 分钟降到 2 分钟'; return [sceneStat(s), before - gaps()]; })).toEqual(['5 → 2 分钟', 1]);
+  expect(await page.evaluate(() => { state.purpose = 'report'; const s = getScenes().find((x) => x.job === 'outcome'), gaps = () => openWork().gaps, before = gaps(); s.zh = '审批时间从 5 分钟降到 2 分钟'; return [storyMetric(s), before - gaps()]; })).toEqual(['5 → 2 分钟', 0]);
 });
 
 const TWO = {
@@ -145,7 +145,13 @@ async function ask(page, lang, outcome) {
 const composer = async (page, text) => { await page.locator('#guideText').fill(text); await page.locator('#footer .send-button').click(); };
 const inline = (page, text) => page.evaluate((text) => { state.editing = 'fu0'; render(); /** @type {HTMLTextAreaElement} */ (document.querySelector('#content .inline-edit')).value = text; saveInline('fu0'); }, text);
 /** The result slide in the downloaded deck. */
-const exported = (page) => page.evaluate(() => { state.scenes = null; const d = new DOMParser().parseFromString(presentationHTML(), 'text/html'); return [...d.querySelectorAll('.stat')].map((x) => x.textContent); });
+// Step 2 can still resolve a metric for takeaways. The slide waits for step 3.
+const storySelection = (page) => page.evaluate(() => {
+  state.scenes = null;
+  const d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
+  if (d.querySelector('.stat')?.textContent !== resultNumbers.needed()) throw Error('Unconfirmed hero in HTML');
+  return [storyMetric(getScenes().find(s => s.job === 'outcome')) || t('[请选择指标]', '[Choose a metric]')];
+});
 
 test('the question, word for word', async ({ page }) => {
   await openApp(page);
@@ -160,12 +166,12 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) {
     for (const [text, stat] of [['2', `10 → 2 ${min}`], ['5', `8 → 5 ${day}`], ['1', GAP[lang]], [`2 ${day}`, GAP[lang]], [`5 ${day}`, `8 → 5 ${day}`], ['2 min', `10 → 2 ${min}`], ['2 mins', `10 → 2 ${min}`]]) {
       await ask(page, lang, TWO[lang]);
       await composer(page, text);
-      expect(await exported(page), text).toEqual([stat]);
+      expect(await storySelection(page), text).toEqual([stat]);
     }
     // 2 fits both: ask, don't pick.
     await ask(page, lang, lang === 'zh' ? '加载时间从 5 分钟降到 2 分钟。审批时间从 8 天降到 2 天。' : 'Loading time fell from 5 minutes to 2 minutes. Approval time fell from 8 days to 2 days.');
     await composer(page, '2');
-    expect(await exported(page)).toEqual([GAP[lang]]);
+    expect(await storySelection(page)).toEqual([GAP[lang]]);
   });
 
   for (const [way, reply] of /** @type {[string, typeof composer][]} */ ([['composer', composer], ['row editor', inline]])) test(`the feedback says what the answer selected (${lang}, ${way})`, async ({ page }) => {
@@ -193,7 +199,7 @@ test('a question saved with the earlier wording is not asked twice, and its answ
     Object.assign(state, { lang: 'zh', brief: '', found: { outcome: { text: outcome } }, followups: [{ parent: 'outcome', q: old, text: '' }], skippedFollowups: [], scenes: null });
     const added = addFollowups(metricFollowup());
     state.followups[0].text = '审批时间';
-    return [added, sceneStat(getScenes().find((s) => s.job === 'outcome'))];
+    return [added, storyMetric(getScenes().find((s) => s.job === 'outcome'))];
   }, TWO.zh)).toEqual([0, '8 → 5 天']);
 });
 
@@ -206,7 +212,7 @@ test('the title that asks for a choice counts as a gap on any slide type, is nev
     const gaps = (type) => { s.type = type; return openWork().gaps; };
     const open = [gaps('number'), gaps('statement')];
     s.zh = s.en = 'Loading time fell'; out.push(open[0] - gaps('number'), open[1] - gaps('statement'));
-    s.zh = s.en = 'Choose a result in step 2'; const body = s.enp; s.enp = 'The team liked it.'; out.push(sceneStat(s)); s.enp = body;
+    s.zh = s.en = 'Choose a result in step 2'; const body = s.enp; s.enp = 'The team liked it.'; out.push(storyMetric(s)); s.enp = body;
     out.push(titleForAI(s, 'en'));
     addFollowups(metricFollowup()); state.followups[0].text = 'loading time';
     out.push(getScenes().find((x) => x.job === 'outcome').en);
@@ -241,7 +247,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) {
       Object.assign(state, { lang, brief: '', found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
       addFollowups(metricFollowup()); state.followups[0].text = text;
       const d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
-      return { stat: d.querySelector('.stat')?.textContent, takeaway: threeDraft()[2], open: openItems().followups, body: foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text };
+      return { stat: storyMetric(getScenes().find(s => s.job === 'outcome')) || (openItems().followups ? t('[请选择指标]', '[Choose a metric]') : resultNumbers.needed()), takeaway: threeDraft()[2], open: openItems().followups, body: foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text };
     }, [lang, TWO[lang], text]);
     const stats = lang === 'zh' ? ['10 → 2 分钟', '8 → 5 天'] : ['10 → 2 minutes', '8 → 5 days'];
     for (const text of UNCLEAR[lang]) expect(await reply(text), text).toEqual({ stat: GAP[lang], takeaway: '', open: 1, body: TWO[lang] });
@@ -253,7 +259,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) {
     const zh = lang === 'zh', outcome = zh ? '服务器成本从 9,000 元降到 2,000 元。人力成本从 8 天降到 2 天。' : 'Loading time fell from 9,000 ms to 2,000 ms. Approval time fell from 8 days to 2 days.';
     for (const [text, stat] of zh ? [['2000 元', '9,000 → 2,000 元'], ['2,000', '9,000 → 2,000 元'], ['2', '8 → 2 天']] : [['2000ms', '9,000 → 2,000 ms'], ['2,000', '9,000 → 2,000 ms'], ['2', '8 → 2 days']]) {
       await ask(page, lang, outcome); await composer(page, text);
-      expect(await exported(page), text).toEqual([stat]);
+      expect(await storySelection(page), text).toEqual([stat]);
     }
   });
 
@@ -277,7 +283,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) {
     await composer(page, zh ? '审批时间' : 'approval time');
     await expect(guide).toContainText(zh ? 'Lumi 问的都答完了。' : 'No more questions.');
     if (all) await expect(page.locator('#content .fu-head .section-count')).toHaveText(zh ? '0 个待回答' : '0 open');
-    expect(await exported(page)).toEqual([zh ? '8 → 5 天' : '8 → 5 days']);
+    expect(await storySelection(page)).toEqual([zh ? '8 → 5 天' : '8 → 5 days']);
   });
 
   test(`the goal is read from all of the notes, however long (${lang})`, async ({ page }) => {
@@ -287,7 +293,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) {
     for (const n of [59999, 60000, 60001, 65000, 1000000]) {
       expect(await page.evaluate(([lang, goal, outcome, n]) => {
         Object.assign(state, { lang, brief: ('x\n'.repeat(14998) + goal + '\n' + 'y\n'.repeat(500000)).slice(0, n), found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
-        return [sceneStat(getScenes().find((s) => s.job === 'outcome')), threeDraft()[2].includes('10')];
+        return [storyMetric(getScenes().find((s) => s.job === 'outcome')), threeDraft()[2].includes('10')];
       }, /** @type {[string, string, string, number]} */ ([lang, goal, outcome, n])), String(n)).toEqual([zh ? '10 → 2 分钟' : '10 → 2 minutes', true]);
     }
   });
@@ -301,7 +307,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`editing the outcom
   const edit = async (reply, outcome) => {
     await ask(page, lang, TWO[lang]); await composer(page, reply);
     await page.evaluate((text) => { state.editing = 'outcome'; render(); /** @type {HTMLTextAreaElement} */ (document.querySelector('#content .inline-edit')).value = text; saveInline('outcome'); }, outcome);
-    return { stat: (await exported(page))[0], open: await page.evaluate(() => openItems().followups) };
+    return { stat: (await storySelection(page))[0], open: await page.evaluate(() => openItems().followups) };
   };
   const swapped = b + ' ' + a, name = zh ? '加载时间' : 'loading time', unit = zh ? '分钟' : 'minutes', open = { stat: GAP[lang], open: 1 };
   // Order does not matter.
@@ -313,7 +319,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`editing the outcom
   await expect(page.locator('#content .fu-list .f-q')).toContainText(zh ? '8 → 2 天' : '8 → 2 days');
   await page.locator('#content .fu-list li').click();
   await composer(page, '3');
-  expect(await exported(page)).toEqual([zh ? '10 → 3 分钟' : '10 → 3 minutes']);
+  expect(await storySelection(page)).toEqual([zh ? '10 → 3 分钟' : '10 → 3 minutes']);
   // A name still says which one.
   expect(await edit(name, moved)).toEqual({ stat: zh ? '10 → 3 分钟' : '10 → 3 minutes', open: 0 });
   // Both now end at 2, but only loading did when 2 was given: it stays. If the metric is gone, the only one left is the result.
@@ -330,10 +336,10 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`a goal counts wher
     const offsets = [0, 999, 59990, 499996, 999980]; for (let n = 4960; n <= 5010; n++) offsets.push(n);
     for (const n of offsets) for (const tail of ['', 'y'.repeat(6000)]) {
       Object.assign(state, { lang, brief: 'x'.repeat(n) + goal + tail, found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
-      if (!want.test(sceneStat(getScenes().find((s) => s.job === 'outcome')))) out.push(n);
+      if (!want.test(storyMetric(getScenes().find((s) => s.job === 'outcome')))) out.push(n);
     }
     // The change itself, too: no cut inside "from 10 minutes to 2 minutes".
-    for (const n of offsets) { Object.assign(state, { lang, brief: 'x'.repeat(n) + ' ' + outcome.split(/(?<=。|\.) ?/)[0], found: {}, scenes: null }); if (!want.test(sceneStat(getScenes().find((s) => s.job === 'outcome')))) out.push('change ' + n); }
+    for (const n of offsets) { Object.assign(state, { lang, brief: 'x'.repeat(n) + ' ' + outcome.split(/(?<=。|\.) ?/)[0], found: {}, scenes: null }); if (!want.test(storyMetric(getScenes().find((s) => s.job === 'outcome')))) out.push('change ' + n); }
     return out;
   }, [lang, goal, outcome]);
   expect(wrong).toEqual([]);
@@ -347,7 +353,7 @@ test('a goal with a negation never picks the metric it rules out', async ({ page
     // The other clause, a limit and words that only look negative still count.
     ['en', 'Our goal was to reduce approval time, not loading time.', '8 → 5 days'], ['en', 'Our goal was an approval time of no more than 5 days.', '8 → 5 days'], ['zh', '目标是缩短审批时间，不是加载时间。', '8 → 5 天'], ['zh', '目标是让审批时间不超过 5 天。', '8 → 5 天'], ['zh', '我们非常希望缩短审批时间。', '8 → 5 天'],
   ]) for (const inOutcome of [false, true]) {
-    const got = await page.evaluate(([lang, goal, outcome]) => { Object.assign(state, { lang, brief: goal, found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null }); return sceneStat(getScenes().find((s) => s.job === 'outcome')); }, [lang, goal, inOutcome ? goal + ' ' + TWO[lang] : TWO[lang]]);
+    const got = await page.evaluate(([lang, goal, outcome]) => { Object.assign(state, { lang, brief: goal, found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null }); return storyMetric(getScenes().find((s) => s.job === 'outcome')); }, [lang, goal, inOutcome ? goal + ' ' + TWO[lang] : TWO[lang]]);
     expect(got, goal + (inOutcome ? ' (in the outcome)' : '')).toBe(stat || '');
   }
 });
@@ -359,7 +365,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`a metric excluded 
   const got = (brief, outcome) => page.evaluate(([lang, brief, outcome]) => {
     Object.assign(state, { lang, brief, found: outcome ? { outcome: { text: outcome } } : {}, followups: [], skippedFollowups: [], scenes: null });
     const asked = metricFollowup().length, d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
-    return { asked, takeaway: threeDraft()[2], stat: d.querySelector('.stat')?.textContent };
+    return { asked, takeaway: threeDraft()[2], stat: storyMetric(getScenes().find(s => s.job === 'outcome')) || (metricFollowup().length ? t('[请选择指标]', '[Choose a metric]') : resultNumbers.needed()) };
   }, [lang, brief, outcome]);
   for (const goal of zh ? [
     '加载时间已从目标中排除。', '我们把加载时间排除在目标之外。', '目标中剔除了加载时间。', '加载时间不在目标里。', '加载时间不是我们的目标。',
@@ -408,7 +414,7 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`the question goes 
     await expect(questions, how).toHaveText(['Other?']);
     expect(await page.evaluate(() => [state.focus, state.skippedFollowups.length]), how).toEqual(['fu0', 0]);
     expect(await open(), how).toBe(1);
-    expect(await exported(page), how).toEqual(['8% → 2%']);
+    expect(await storySelection(page), how).toEqual(['8% → 2%']);
   }
   // Notes changed on another page: step 5 does not count the old question either.
   await ask(page, lang, TWO[lang]);
@@ -425,12 +431,12 @@ for (const lang of /** @type {const} */ (['zh', 'en'])) test(`an exclusion of a 
   const got = (...lines) => page.evaluate(([lang, brief]) => {
     Object.assign(state, { lang, brief, found: {}, followups: [], skippedFollowups: [], scenes: null });
     const asked = metricFollowup().length, d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
-    return { asked, takeaway: !!threeDraft()[2], stat: d.querySelector('.stat')?.textContent };
+    return { asked, takeaway: !!threeDraft()[2], stat: storyMetric(getScenes().find(s => s.job === 'outcome')) || (metricFollowup().length ? t('[请选择指标]', '[Choose a metric]') : resultNumbers.needed()) };
   }, [lang, lines.join(sp)]);
   const gotOutcome = (brief, ...lines) => page.evaluate(([lang, brief, outcome]) => {
     Object.assign(state, { lang, brief, found: { outcome: { text: outcome } }, followups: [], skippedFollowups: [], scenes: null });
     const asked = metricFollowup().length, d = new DOMParser().parseFromString(presentationHTML(), 'text/html');
-    return { asked, takeaway: !!threeDraft()[2], stat: d.querySelector('.stat')?.textContent };
+    return { asked, takeaway: !!threeDraft()[2], stat: storyMetric(getScenes().find(s => s.job === 'outcome')) || (metricFollowup().length ? t('[请选择指标]', '[Choose a metric]') : resultNumbers.needed()) };
   }, [lang, brief, lines.join(sp)]);
   const picked = (stat) => ({ asked: 0, takeaway: true, stat });
   for (const goal of zh ? [
