@@ -316,15 +316,16 @@ test('one-click offers preserve the complete quantity across random unit boundar
     let seed=118;
     const choose=xs=>xs[(seed=Math.imul(seed,1664525)+1013904223>>>0)%xs.length];
     const slide=getScenes()[4],bad=[];
-    for(let i=0;i<800;i++){
+    for(let i=0;i<1600;i++){
       const n=choose(['3','50','1.5','200','1,250']),space=choose(['',' ','  ']);
       const unit=choose(['%','毫秒','milliseconds','days','分钟','million users','k','家','']);
       const rest=choose(['','',' foo',' 多条','/5',' out of 5',' 15 秒','xyz',' 盒']);
+      const prefix=i<800?'':choose(['负 ','正 ','- ','+ ','少于','低于','高于','超过','不超过','至少','最多','约','近','不到','将近','小于','大于','minus ','negative ','under ','over ','below ','above ','less than ','more than ','at least ','at most ','up to ','nearly ','about ','around ','approx. ','<','>','≤','≥','~','±']);
       const qty=n+space+unit;
-      slide.zhp='结果 '+qty+rest+'。';
+      slide.zhp='结果 '+prefix+qty+rest+'。';
       const panel=document.createElement('div');panel.innerHTML=resultNumbers.panel(slide,4).html;
       const yes=panel.querySelector('[data-num=yes]');
-      if(yes&&(rest||!unit||unit==='家'||panel.querySelector('#numValue').textContent!==qty))bad.push(slide.zhp);
+      if(yes&&(prefix||rest||!unit||unit==='家'||panel.querySelector('#numValue').textContent!==qty))bad.push(slide.zhp);
     }
     return bad;
   });
@@ -384,4 +385,51 @@ test('markdown distinguishes a compact comparison from real tags',async ({page})
   for(const name of ['talk.md','storyboard.md']){
     expect(zip[name]).toContain('a<b');expect(zip[name]).toContain('R&D &lt;img');expect(zip[name]).not.toContain('<img');
   }
+});
+
+for(const [text,value,lang] of [
+  ['收益为负 35%。','负 35%','zh'],['R&D took < 3 days.','< 3 days','en'],['耗时不超过 3 天。','不超过 3 天','zh'],
+  ['It took approx. 3 days.','approx. 3 days','en'],['变化为 − 15%。','− 15%','zh'],
+])test('qualified values require an explicit entry before download '+text,async ({page})=>{
+  await build(page,text,lang);
+  await expect(page.locator('[data-num=yes]')).toHaveCount(0);
+  await expect(page.locator('.num-opt')).toContainText(text);
+  await page.click('.num-opt');await page.fill('#num-a',value);await page.click('[data-num=save]');
+  const zip=await files(page);
+  const hero=await page.evaluate(html=>new DOMParser().parseFromString(html,'text/html').querySelector('.stat').textContent,zip['index.html']);
+  expect(hero).toBe(value);
+  expect(Object.values(JSON.parse(zip['lumi-project.json']).numberChoices)[0].stat).toBe(value);
+  for(const name of ['talk.md','storyboard.md'])expect(zip[name]).toContain(text);
+});
+
+for(const value of ['-35%','负35%','+35%','−35%'])test('one-click signed quantity survives download '+value,async ({page})=>{
+  await build(page,'收益为'+value+'。');
+  await expect(page.locator('#numValue')).toHaveText(value);await page.click('[data-num=yes]');
+  const zip=await files(page);
+  expect(zip['index.html']).toContain('<div class="stat">'+value+'</div>');
+  expect(Object.values(JSON.parse(zip['lumi-project.json']).numberChoices)[0].stat).toBe(value);
+  for(const name of ['talk.md','storyboard.md'])expect(zip[name]).toContain(value);
+});
+
+test('further and unified are words, while one step remains a quantity',async ({page})=>{
+  await build(page,'我们进一步改进了流程。团队统一意见。');
+  expect(await page.evaluate(()=>resultNumbers.pending())).toEqual([]);
+  expect(await page.evaluate(()=>resultNumbers.hasAmount('只需一步。'))).toBe(true);
+});
+
+for(const lang of ['en','zh'])test('rewrite keeps the title neutral and warns only in the edited script '+lang,async ({page})=>{
+  const zh=lang==='zh',title=zh?'完成率达到 71%':'Completion reached 71%',body=zh?'完成率 71%。':'Completion was 71%.';
+  await build(page,'Completion 42%.',lang);await page.click('[data-num=yes]');
+  await page.evaluate(([L,title,body])=>{
+    state.scriptMode='outline';state.scriptEdited[L]=true;state.script[L]='Manual 42%';
+    applyStep3({slides:[{index:4,title,body}]},L);render();
+  },[lang,title,body]);
+  const pending=await files(page);
+  expect(pending['index.html']).not.toContain(title);
+  expect(pending['storyboard.md']).toContain(zh?'[待补数字]':'[number needed]');
+  expect(await page.evaluate(()=>getScenes()[4][state.lang])).toBe(zh?'项目带来的变化':'What changed');
+  await page.click('[data-num=yes]');
+  const zip=await files(page),warning=zh?'请核对讲稿':'Check the numbers';
+  expect(zip['talk.md']).toContain(warning);expect(zip['talk.md']).toContain('Manual 42%');
+  expect(zip['storyboard.md']).not.toContain(warning);expect(zip['storyboard.md']).toContain(body);
 });

@@ -19,6 +19,6 @@ Rules for text edits:
 - Keep the slide's language. Keep the number of slides; you can't add or remove slides.
 - Never invent a fact, number, quote, stake, conflict, failure, turning point or outcome. Use only what is already in the slides, the script or the request. If the request needs something that isn't there, keep or add a gap marker: `[待补]` in Chinese, `[Needed]` in English.
 - Keep every existing `[待补]` or `[Needed]` marker unless the request itself supplies that material.
-- Titles lead with the conclusion and stay short.
+- Titles lead with the conclusion and stay short. Keep unconfirmed numbers out of titles. For a result slide, use a neutral title and put numerical evidence only in the body for the user to confirm.
 
 `reply` is one short sentence to the user saying what you changed, in the language of the request. Plain words, no exclamation marks, no emoji.

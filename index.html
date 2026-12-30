@@ -1389,7 +1389,7 @@ Rules for text edits:
 - Keep the slide's language. Keep the number of slides; you can't add or remove slides.
 - Never invent a fact, number, quote, stake, conflict, failure, turning point or outcome. Use only what is already in the slides, the script or the request. If the request needs something that isn't there, keep or add a gap marker: `[待补]` in Chinese, `[Needed]` in English.
 - Keep every existing `[待补]` or `[Needed]` marker unless the request itself supplies that material.
-- Titles lead with the conclusion and stay short.
+- Titles lead with the conclusion and stay short. Keep unconfirmed numbers out of titles. For a result slide, use a neutral title and put numerical evidence only in the body for the user to confirm.
 
 `reply` is one short sentence to the user saying what you changed, in the language of the request. Plain words, no exclamation marks, no emoji.</script>
 <script type="text/plain" id="prompt-story-slides">You are Lumi, a calm senior colleague helping someone build a case-study talk. You are turning the user's step 2 answers into a six-slide causal story and speaker script for step 3, Slides & script. The message holds a JSON object:
@@ -1513,7 +1513,7 @@ function invalidateSpeech(s,L){
  else s[L+'OutlineReview']=true
 }
 function speechWarning(){return t('[请核对讲稿中的数字，页面已更新]','[Check the numbers in this script. The slide changed.]')}
-function applyStep3(out,L){const sc=getScenes();let n=0;const set=(o,k,v)=>{if((o[k]||'')!==v){o[k]=v;n++}};(Array.isArray(out.slides)?out.slides:[]).forEach(x=>{const s=Number.isInteger(x?.index)?sc[x.index]:null;if(!s||typeof x.title!=='string'||!x.title.trim())return;const before=n;if(x.title.trim()!==titleForAI(s,L))set(s,L,x.title.trim());if(typeof x.body==='string')set(s,L+'p',x.body.trim());if(n!==before){delete s.numberStale;invalidateSpeech(s,L)}s.userEdited=true});if(typeof out.script==='string'&&out.script.trim()&&(state.script[L]||'')!==out.script.trim()){state.script[L]=out.script.trim();state.scriptEdited[L]=true;n++}return n}
+function applyStep3(out,L){const sc=getScenes();let n=0;const set=(o,k,v)=>{if((o[k]||'')!==v){o[k]=v;n++}};(Array.isArray(out.slides)?out.slides:[]).forEach(x=>{const s=Number.isInteger(x?.index)?sc[x.index]:null;if(!s||typeof x.title!=='string'||!x.title.trim())return;const before=n;if(x.title.trim()!==titleForAI(s,L))set(s,L,generatedTitle(s,x.title.trim(),L));if(typeof x.body==='string')set(s,L+'p',x.body.trim());if(n!==before){delete s.numberStale;invalidateSpeech(s,L)}s.userEdited=true});if(typeof out.script==='string'&&out.script.trim()&&(state.script[L]||'')!==out.script.trim()){state.script[L]=out.script.trim();state.scriptEdited[L]=true;n++}return n}
 async function openaiEdit(instruction,signal){const style=curStyle()?.note,image=await (await fetch(state.generatedImage)).blob(),form=new FormData();form.append('model',state.models.openai);form.append('prompt',instruction+'\n\n'+PROMPT('image-edit')+(style?'\n\nStyle brief:\n'+style:''));form.append('image',image,'image.'+((image.type.split('/')[1]||'png').replace('jpeg','jpg')));const body=await providerCall('openai','https://api.openai.com/v1/images/edits',{method:'POST',headers:{Authorization:'Bearer '+state.keys.openai},body:form},signal),b64=body.data?.[0]?.b64_json;if(!b64)throw aiFail('openai','reply');return 'data:image/png;base64,'+b64}
 async function geminiTranscribe(blob){const audio=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(blob)}),body=await providerCall('gemini',`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.models.gemini)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':state.keys.gemini},body:JSON.stringify({contents:[{parts:[{text:PROMPT('transcribe')},{inlineData:{mimeType:(blob.type||'audio/webm').split(';')[0],data:audio}}]}]})});return (body.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('').trim()}
 /* Task 15: Claude drafts the step 2 answers, reviews and scores them on Next, and drafts the step 4 answers.
@@ -1588,7 +1588,7 @@ const defendKey=()=>textKey(state.lang+JSON.stringify(getScenes().map(s=>[s.job,
 async function draftDefend(){if(!aiReady('claude')||aiTask)return;const key=defendKey();if(defTried===key)return;const L=state.lang,values=storyValues(),open=getScenes().map((s,i)=>({s,i,f:FOUNDATION.find(x=>x.id===s.job)})).filter(x=>x.f&&!(state.defend?.[x.i]||'').trim());if(!open.length)return;defTried=key;const task=startAiTask('defend','defend');try{const out=await claudeJSON('draft-defend',{language:L,purpose:state.purpose,audience:audienceLabel(),questions:open.map(({s,i,f})=>({index:i,question:f.probe[L==='zh'?0:1],evidence:s.ev||'stated',answer:values[f.id]||''})),story:STORY_IDS.map(id=>({id,answer:values[id]||''}))},DEFEND_SCHEMA,task.ctl.signal);if(!aiLive(task))return;const want=new Set(open.map(x=>x.i)),source=Object.values(values).join('\n');state.defend=state.defend||{};state.defIsDraft=state.defIsDraft||{};(Array.isArray(out.answers)?out.answers:[]).forEach(a=>{const text=typeof a?.text==='string'?a.text.trim():'';if(!want.has(a?.index)||!text||(state.defend[a.index]||'').trim())return;want.delete(a.index);state.defend[a.index]=guardNumbers(text,source,L);state.defIsDraft[a.index]=true});persist()}catch(err){if(aiLive(task))state.aiError={page:'defend',provider:err.provider,kind:err.kind,text:err.message}}finally{if(aiTask===task){endAiTask(task);aiRefresh()}}}
 const slidesKey=()=>textKey(state.lang+storyKey());
 function applySlides(out,L,values,sc=getScenes()){const source=Object.values(values).join('\n');let n=0;(Array.isArray(out?.slides)?out.slides:[]).forEach(item=>{const id=item?.id;if(!SCENE_ORDER.includes(id)||!(values[id]||'').trim())return;const s=sc.find(x=>x.job===id);if(!s||s.userEdited)return;const ti=typeof item.title==='string'?guardNumbers(item.title.trim().replace(/[。．.!！？?]$/,''),source,L):'',pts=Array.isArray(item.points)?item.points.map(p=>typeof p==='string'?guardNumbers(p.trim(),source,L):'').filter(Boolean):[],br=typeof item.bridge==='string'?guardNumbers(item.bridge.trim(),source,L):'',sy=typeof item.say==='string'?guardNumbers(item.say.trim(),source,L):'';const result=id==='outcome',numeric=x=>result&&resultNumbers.hasAmount(x);
- if(ti){s[L]=numeric(ti)?neutralResult(L):ruleSlideTitle(ti,L);n++}if(pts.length){s[L+'p']=pts.join('\n');n++}if(br||s.job==='stake')s[L+'b']=s.job==='stake'||numeric(br)?'':br;if(s[L+'sd'])invalidateSpeech(s,L);if(sy&&!s[L+'s']){if(result)s[L+'Generated']=true;s[L+'s']=numeric(sy)?neutralResult(L):sy;s[L+'sd']=true;n++}});if(n&&!state.scriptEdited[L])state.script[L]=talkDraft();return n}
+ if(ti){s[L]=generatedTitle(s,ti,L,true);n++}if(pts.length){s[L+'p']=pts.join('\n');n++}if(br||s.job==='stake')s[L+'b']=s.job==='stake'||numeric(br)?'':br;if(s[L+'sd'])invalidateSpeech(s,L);if(sy&&!s[L+'s']){if(result)s[L+'Generated']=true;s[L+'s']=numeric(sy)?neutralResult(L):sy;s[L+'sd']=true;n++}});if(n&&!state.scriptEdited[L])state.script[L]=talkDraft();return n}
 async function draftSlides(force=false){const prov=storyProvider();if(!prov||aiTask)return;const L=state.lang,key=slidesKey(),sc=getScenes(),values=storyValues();if(!Object.values(values).some(v=>(v||'').trim()))return;if(!force&&(state.slidesDrafted===key||slidesTried===key||!sc.some(s=>s.job&&!s.userEdited)))return;slidesTried=key;const task=startAiTask('slides','build');try{const out=await aiJSON('story-slides',{language:L,purpose:state.purpose,audience:audienceLabel(),duration:state.duration||'',answers:SCENE_ORDER.map(id=>{const f=FOUNDATION.find(x=>x.id===id);return {id,question:f.q[L==='zh'?0:1],answer:values[id]||''}}),three:state.three.filter(x=>(x||'').trim()),skill:CASE_STUDY_SKILL},SLIDES_SCHEMA,task.ctl.signal,prov);if(!aiLive(task))return;if(applySlides(out,L,values,sc)){state.slidesDrafted=key;persist()}}catch(err){if(aiLive(task)){slidesTried=null;state.aiError={page:'build',provider:err.provider,kind:err.kind,text:err.message}}}finally{if(aiTask===task){endAiTask(task);aiRefresh()}}}
 const pages=['dump','story','build','defend','publish'];
 const PHASES=[['plan',['dump','story'],'构思','Plan it'],['make',['build'],'制作','Make it'],['tell',['defend','publish'],'讲述','Tell it']];
@@ -1610,7 +1610,7 @@ const FOUNDATION=[
 {id:'outcome',tip:['只说你能证明的数字。没有数字，就说真实的反馈，并说明这是估计。','Only use numbers you can prove. Without them, give real feedback and say it is an estimate.'],type:'number',label:['结果','What happened'],q:['结果是什么？哪些数字或反馈是你能确认的？','What happened? Which numbers or feedback can you actually stand behind?'],re:/结果|上线|提升|下降|减少|增加|反馈|采用|\d+\s*(%|倍|天|小时|分钟|周|个月)|result|launch|shipped|increase|decrease|reduc|adopt|feedback/i,emotion:['释然','relief'],probe:['这个结果是怎么算出来的？单位、时间范围、对比对象是什么？','How was that measured? What unit, time window and baseline?'],testing:['诚实度：结果有没有被说大','Honesty: whether the result is overstated'],next:['结果的口径：按人、按账户还是按次，统计了多长时间','How the result is counted: per user, account or session, over what period']},
 {id:'wisdom',tip:['说一件你现在会不一样做的事，不要说口号。','Name one thing you now do differently. No slogans.'],type:'statement',label:['学到了什么','What you learned'],q:['你从中学到了什么？下次会怎么做不一样？','What did you learn? What would you do differently next time?'],re:/学到|教训|下次|重来|反思|现在我会|learn|lesson|next time|differently|reflect/i,emotion:['平静的自豪','quiet pride'],probe:['这个经验后来在哪个项目里用上了？','Where have you used that lesson since?'],testing:['成长性：项目有没有真的改变你的做法','Growth: whether the project changed how you work'],next:['一个之后的例子，证明你确实这样做了','A later example showing you actually did this']}];
 const EV={supported:['有证据','Supported'],stated:['仅陈述','Stated only'],inferred:['推断','Inferred'],missing:['缺失','Missing']};
-const sentences=s=>String(s||'').split(/(?<=[。！？!?]|\.(?!\d))\s*|\n+/).map(x=>x.trim()).filter(Boolean);
+const sentences=s=>String(s||'').split(/(?<=[。！？!?]|(?<!\bapprox)\.(?!\d))\s*|\n+/i).map(x=>x.trim()).filter(Boolean);
 /* A text as the rules read it: every kind of line break is \n, a long run of spaces is one space, and a run of 40 or
    more digits, which is no number and slow to search, is left out.
    A line is never cut, however long it is: a cut could fall between a goal and the metric it names. */
@@ -1643,7 +1643,7 @@ const enNumber='\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|elev
 const numeral='[零〇一二两三四五六七八九十百千万亿半]+(?:点[零〇一二三四五六七八九]+)?';
 const unit='(?:milliseconds?\\b|(?:thousand|million|billion)(?: +(?:users?|people|customers?))?\\b|个半小时|天半|小时半|[km](?: +users?)?\\b|h\\b|‰|percent\\b|'+Q_UNIT+')';
 const token=new RegExp('([+−负正-]?(?:[百千]分之)?(?:'+Q_MONEY+'|'+Q_DIGITS+'|'+numeral+'|'+enNumber+'))(?:[ \\t]*('+unit+'))?','gi');
-const sources=x=>String(x||'').split(/(?<=[。！？!?；;]|\.(?!\d))\s*|\n+/).map(x=>x.trim()).filter(Boolean);
+const sources=x=>String(x||'').split(/(?<=[。！？!?；;]|(?<!\bapprox)\.(?!\d))\s*|\n+/i).map(x=>x.trim()).filter(Boolean);
 const pageText=(s,L)=>JSON.stringify([s[L]||'',s[L+'p']||'']);
 function sourceAnswer(s){
  const f=FOUNDATION.find(f=>f.id===s.job);
@@ -1651,6 +1651,9 @@ function sourceAnswer(s){
 }
 const signature=cs=>JSON.stringify([...new Set(cs.map(c=>c.src))]);
 // Ambiguous wording stays intact as a quote. Only the user can supply its value.
+// The token includes attached signs. A separate modifier would be lost
+// when copying the token alone, so offer the complete sentence for editing.
+const modifier=/(?:[\d/.＋－+−–—~～≈≃≲≳±<>＜＞≤≥≦≧-]|[<>]=|负|正|少于|低于|高于|超过|至少|至多|最多|最少|约|近|不到|小于|大于|不及|不满|不足|至多为|至少为|以上|以下|大概|将达|\b(?:out\s+of|minus|plus|negative|positive|under|over|below|above|(?:less|more|fewer|greater|higher|lower)\s+than|at\s+(?:least|most)|up\s+to|nearly|about|around|approx(?:imately)?|roughly|almost|between|circa))\s*$/i;
 function amounts(src){
  if(src.length>4096)return /[0-9０-９%％零一二三四五六七八九十]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(src)?[{src,manual:true}]:[];
  const manual=[{src,manual:true}];
@@ -1666,8 +1669,8 @@ function amounts(src){
  for(const m of src.matchAll(token)){
   const before=src.slice(0,m.index),after=src.slice(m.index+m[0].length);
   if(/^one$/i.test(m[1])&&/\bno\s+$/i.test(before))continue;
-  if(!m[2]&&m[1]==='一'&&/^[起样直定些般致]/.test(after))continue;
-  if(!m[2]||m[0].length>24||/(?:[\d/.－–~]|out of)\s*$/i.test(before))return manual;
+  if(m[1]==='一'&&((/进$/.test(before)&&m[2]==='步')||(!m[2]&&(/统$/.test(before)||/^[起样直定些般致]/.test(after)))))continue;
+  if(!m[2]||m[0].length>24||modifier.test(before))return manual;
   nums.push(m)
  }
  const out=[];
@@ -1839,6 +1842,10 @@ function slideBridge(s,i,sc=getScenes(),L=state.lang){if(i===0)return '';const b
 function turnTitle(job,first){const s=String(first||'').trim().replace(/[。．.!！？?；;，,]$/,'');if(job==='reframe'){const m=s.match(/(?:其实是?|真正的问题是|根本原因是)\s*(.+)$/)||s.match(/(?:but actually|actually|the real (?:gap|problem) was|turned out)[,:]?\s+(.+)$/i);if(m&&m[1].trim().length>=4)return ruleSlideTitle(m[1].trim())}if(job==='challenge'){const m=s.match(/(?:担心|害怕|因为)[^，,；;。]+/)||s.match(/(?:worried|feared|because)[^,;.]+/i);if(m&&m[0].trim().length>=6)return ruleSlideTitle(m[0].trim())}return ruleSlideTitle(first)}
 
 const neutralResult=L=>L==='zh'?'项目带来的变化':'What changed';
+function generatedTitle(s,title,L,shorten=false){
+ if((s.job==='outcome'||s.type==='number')&&resultNumbers.hasAmount(title))return neutralResult(L);
+ return shorten?ruleSlideTitle(title,L):title
+}
 function ruleTitle(job,text){return job==='outcome'?'':turnTitle(job,sentences(text)[0]||'')}
 function buildScenes(){return SCENE_ORDER.map(id=>{const f=FOUNDATION.find(x=>x.id===id),v=foundationValue(f),parts=sentences(v.text),head=ruleTitle(f.id,v.text),body=parts.length?parts.join('\n'):'';return {slideId:'story-'+id,type:f.type,job:f.id,ev:v.text?'stated':'missing',zh:head||(v.text?'项目带来的变化':'[待补] '+f.label[0]),en:head||(v.text?'What changed':'[Needed] '+f.label[1]),zhp:v.text?body:f.q[0],enp:v.text?body:f.q[1],zhv:'',env:''}})}
 function mdLite(s){let html='',list=false;String(s||'').split('\n').forEach(line=>{const l=line.trim();if(l.startsWith('- ')){if(!list){html+='<ul>';list=true}html+=`<li>${esc(l.slice(2))}</li>`;return}if(list){html+='</ul>';list=false}if(!l)return;if(l.startsWith('## ')){const h=l.slice(3),m=h.match(/^(\d{2}) · (.*?)(?: · (?:约 |~)(\d+:\d{2}))?$/);html=html.replace('<!--emo-->','');html+=m?`<h3 class="slide-row"><span class="sr-n">${m[1]}</span><span class="sr-t">${esc(m[2])}</span></h3>`:`<h3 class="sr-sec">${esc(h)}</h3>`;return}const em=l.match(/^(?:情绪：|Emotion: )(.*)$/);if(em)return;html+=`<p>${esc(l)}</p>`});if(list)html+='</ul>';return html.replace('<!--emo-->','')}
@@ -2305,8 +2312,12 @@ const pkgErrorHTML=()=>pkgError?`<p class="pkg-error" role="alert">${icon('error
 async function downloadPackage(){capture();const sel=pkgSel();if(!sel.length){notify(t('先勾选要下载的文件。','Pick at least one file.'));return}showPkgError(null);try{await buildPackage(sel);lumiSay('packed',sel.length)}catch(e){showPkgError(e||new Error('Export failed'))}}
 // Preserve editable source data. Mark numeric statements in reading copies as
 // unconfirmed, including cached scripts and references in other slides.
+function scriptDownload(){
+ const text=state.scriptMode==='full'?fullScriptMD():'# '+t('讲稿','Script')+'\n\n'+scriptText()+'\n';
+ if(state.scriptMode!=='full'&&state.scriptEdited[state.lang]&&getScenes().some(s=>s[state.lang+'OutlineReview']))return speechWarning()+'\n'+text;
+ return text
+}
 function readingCopy(text,mark=true){
- if(mark&&state.scriptMode!=='full'&&state.scriptEdited[state.lang]&&getScenes().some(s=>s[state.lang+'OutlineReview']))text=speechWarning()+'\n'+text;
  const rows=mark?resultNumbers.pending():[],pending=new Set(rows.map(r=>r.i+1));
  const quotes=rows.flatMap(r=>JSON.parse(r.sig).map(q=>q.replace(/[。.!?；;]+$/,'').trim())).filter(Boolean);
  let current=0;
@@ -2320,7 +2331,7 @@ function readingCopy(text,mark=true){
   return line.replace(/<(?=(?:\/?[a-z][\w:-]*(?:\s[^<>]*)?\/?|[!?][^<>]*)>)/gi,'&lt;')
  }).join('\n')
 }
-async function buildPackage(sel){resultNumbers.pending();const html=sel.includes('index.html')?await presentationExport():'';const all={'index.html':()=>html,'design-system.md':()=>readingCopy(designSystemMarkdown(),false),'storyboard.md':()=>readingCopy(storyboardMarkdown()),'talk.md':()=>readingCopy(state.scriptMode==='full'?fullScriptMD():'# '+t('讲稿','Script')+'\n\n'+scriptText()+'\n'),'lumi-project.json':()=>JSON.stringify(projectData(),null,2).replace(/</g,'\\u003c').replace(/>/g,'\\u003e')};if(sel.length===1){const f=PKG.find(x=>x[0]===sel[0]);await saveFile(new Blob([all[f[0]]()],{type:f[3]+';charset=utf-8'}),f[0]);return}const files={};sel.forEach(k=>files[k]=all[k]());await saveFile(zipBlob(files),'lumi-story.zip')}
+async function buildPackage(sel){resultNumbers.pending();const html=sel.includes('index.html')?await presentationExport():'';const all={'index.html':()=>html,'design-system.md':()=>readingCopy(designSystemMarkdown(),false),'storyboard.md':()=>readingCopy(storyboardMarkdown()),'talk.md':()=>readingCopy(scriptDownload()),'lumi-project.json':()=>JSON.stringify(projectData(),null,2).replace(/</g,'\\u003c').replace(/>/g,'\\u003e')};if(sel.length===1){const f=PKG.find(x=>x[0]===sel[0]);await saveFile(new Blob([all[f[0]]()],{type:f[3]+';charset=utf-8'}),f[0]);return}const files={};sel.forEach(k=>files[k]=all[k]());await saveFile(zipBlob(files),'lumi-story.zip')}
 async function exportHTML(){capture();let html;try{html=await presentationExport()}catch(e){notify(exportErrorText(e));return}saveFile(new Blob([html],{type:'text/html;charset=utf-8'}),'lumi-presentation.html');notify(t('演示文件已准备下载，请查看浏览器下载列表。','Presentation prepared. Check your browser downloads.'))}
 function exportProject(){capture();const data=projectData();const body=`# Lumi editable project\n\nThis file keeps the editable source for Lumi Workbench. Upload it on the Gather page to continue or rework the project.\n\n<!-- LUMI_PROJECT\n${JSON.stringify(data,null,2).replace(/</g,'\\u003c').replace(/>/g,'\\u003e')}\nLUMI_PROJECT -->\n`;saveFile(new Blob([body],{type:'text/markdown;charset=utf-8'}),'lumi-editable-project.lumi.md');notify(t('可编辑项目已准备下载。以后可在「收集素材」重新上传。','Editable project ready. Upload it in Gather when you want to continue.'))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const [a,arg]=b.dataset.action.split(':');if(a==='uploadVisual'){document.querySelector(arg==='reference'?'#visualReferenceInput':'#visualTemplateInput')?.click()}if(a==='directionMD')downloadDirection();if(a==='downloadProject')exportProject();if(a==='reworkNow')reworkModal();if(a==='rework'){capture();if($('#modal').open)$('#modal').close();state.restoreOpen=false;state.approved[arg]=false;go(arg);notify(t('已保留现有内容，可以从这里继续修改。','Your existing work is preserved. Continue editing from here.'))}})
