@@ -189,3 +189,114 @@ test('removing an image during an export does not leave a gap in it',async({page
   expect(count).toBe(2);
   await expect(page.locator('.photo-item')).toHaveCount(1);
 });
+
+/** Lowest contrast between each text element in `root` and the pixels actually painted behind it. */
+async function worstContrast(page,root){
+  const texts=page.locator(root).locator('.slide-index,h2,p');
+  await expect.poll(()=>page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running'&&a.effect.getTiming().iterations!==Infinity).length)).toBe(0);
+  const boxes=await texts.evaluateAll(els=>els.map(el=>{
+    const range=document.createRange();range.selectNodeContents(el);
+    const r=range.getBoundingClientRect(),c=getComputedStyle(el);
+    return {name:el.className||el.tagName,x:r.x,y:r.y,w:r.width,h:r.height,color:c.color,opacity:+c.opacity};
+  }));
+  const hide=await page.addStyleTag({content:'.slide-index,.slide h2,.slide p{-webkit-text-fill-color:transparent!important;text-shadow:none!important}'});
+  const shot=(await page.screenshot()).toString('base64');
+  await hide.evaluate(el=>el.remove());
+  return page.evaluate(async({boxes,shot})=>{
+    const img=new Image();img.src='data:image/png;base64,'+shot;await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+    const lum=rgb=>rgb.slice(0,3).map(v=>v/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+    return Object.fromEntries(boxes.map(b=>{
+      const fg=b.color.match(/[\d.]+/g).map(Number),alpha=(fg[3]??1)*b.opacity;
+      const px=ctx.getImageData(Math.max(0,b.x),Math.max(0,b.y),b.w,b.h).data;let worst=21;
+      for(let i=0;i<px.length;i+=28){
+        const bg=[px[i],px[i+1],px[i+2]],a=lum(bg),t=lum(bg.map((v,k)=>fg[k]*alpha+v*(1-alpha)));
+        worst=Math.min(worst,(Math.max(a,t)+.05)/(Math.min(a,t)+.05));
+      }
+      return [b.name,worst];
+    }));
+  },{boxes,shot});
+}
+const solid=(page,fill,w=1600,h=900)=>page.evaluate(({fill,w,h})=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  if(fill){const x=c.getContext('2d');x.fillStyle=fill;x.fillRect(0,0,w,h)}
+  return c.toDataURL();
+},{fill,w,h});
+const asFile=data=>({name:'image.png',mimeType:'image/png',buffer:Buffer.from(data.split(',')[1],'base64')});
+
+for(const [name,fill] of [['pure white','#fff'],['transparent',null]])test('text stays readable on a slide with a '+name+' image',async({page})=>{
+  await editor(page);
+  await page.evaluate(()=>{myStyles=[{id:'light',name:'Light',accent:'#f7f5f0',bg:'light',font:'sans'}];openZoom(0)});
+  await page.setInputFiles(add,asFile(await solid(page,fill)));
+  await expect(page.locator('.photo-item')).toHaveCount(1);
+  const deck=await page.context().newPage();
+  for(const source of ['empty','guizang','zara','style:light']){
+    await page.evaluate(v=>{state.visualSource=v;openZoom(0);$('#modal').scrollTop=0},source);
+    for(const [text,ratio] of Object.entries(await worstContrast(page,'#modal .slide')))expect(ratio,`${source} preview ${text}`).toBeGreaterThanOrEqual(4.5);
+    const html=await page.evaluate(()=>presentationExport());
+    for(const [width,height] of [[1920,1080],[390,844]]){
+      await deck.setViewportSize({width,height});await deck.setContent(html);
+      for(const [text,ratio] of Object.entries(await worstContrast(deck,'#slide-0')))expect(ratio,`${source} export ${width} ${text}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+test('text stays readable over a white style background',async({page})=>{
+  await editor(page);
+  const white=await solid(page,'#fff');
+  await page.evaluate(img=>{myStyles=[{id:'w',name:'White',accent:'#f7f5f0',bg:'light',font:'sans',img}];state.visualSource='style:w';getScenes()[1].type='image';openZoom(0)},white);
+  const html=await page.evaluate(()=>presentationExport()),deck=await page.context().newPage();
+  for(const [text,ratio] of Object.entries(await worstContrast(page,'#modal .slide')))expect(ratio,'preview '+text).toBeGreaterThanOrEqual(4.5);
+  for(const [width,height] of [[1920,1080],[1280,720],[390,844]]){
+    await deck.setViewportSize({width,height});await deck.setContent(html);
+    for(const id of ['#slide-0','#slide-1']){
+      await deck.locator(id).evaluate(el=>el.scrollIntoView());
+      for(const [text,ratio] of Object.entries(await worstContrast(deck,id)))expect(ratio,`${width} ${id} ${text}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+test('no text on an exported slide is smaller than 22px at 1920',async({page})=>{
+  await editor(page);
+  await page.setInputFiles(add,await imageFile(page,'teal'));await expect(page.locator('.photo-item')).toHaveCount(1);
+  const html=await page.evaluate(()=>presentationExport()),deck=await page.context().newPage();
+  await deck.setViewportSize({width:1920,height:1080});await deck.setContent(html);
+  const small=await deck.evaluate(()=>[...document.querySelectorAll('section *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(el).fontSize)<22).map(el=>el.outerHTML.slice(0,80)));
+  expect(small).toEqual([]);
+});
+
+test('landscape, portrait and square images are shown whole beside the text',async({page})=>{
+  await editor(page);
+  for(const [w,h] of [[1600,600],[600,1600],[500,500]]){
+    await page.evaluate(()=>{getScenes()[1].photos=[];openZoom(1)});
+    await page.setInputFiles(add,asFile(await solid(page,'#c33',w,h)));await expect(page.locator('.photo-item')).toHaveCount(1);
+    const html=await page.evaluate(()=>presentationExport()),deck=await page.context().newPage();
+    await deck.setViewportSize({width:1920,height:1080});await deck.setContent(html);
+    for(const [where,root] of [[page,'#modal .slide'],[deck,'#slide-1']]){
+      const box=await where.locator(root).evaluate(el=>{
+        const img=el.querySelector('.slide-gallery img'),r=img.getBoundingClientRect(),s=el.getBoundingClientRect(),text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
+        return {fit:getComputedStyle(img).objectFit,inside:r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom,clear:text<=r.left,filter:getComputedStyle(img).filter};
+      });
+      expect(box).toEqual({fit:'contain',inside:true,clear:true,filter:'none'});
+    }
+    await deck.close();
+  }
+});
+
+test('image actions look enabled, delete looks destructive, titles wrap evenly',async({page})=>{
+  await editor(page);
+  await page.setInputFiles(add,await imageFile(page,'teal'));await expect(page.locator('.photo-item')).toHaveCount(1);
+  for(const dark of [false,true]){
+    await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
+    const read=()=>page.evaluate(()=>{
+      const probe=document.createElement('i');document.body.append(probe);
+      const token=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+      const look=el=>{const c=getComputedStyle(el);return [c.backgroundColor,c.color,c.borderTopColor,c.opacity]};
+      const out={picks:[...document.querySelectorAll('[data-photo-pick]')].map(look),want:[token('--surface'),token('--ink'),token('--line'),'1'],remove:getComputedStyle(document.querySelector('[data-photo-op="remove"]')).color,danger:token('--danger')};
+      probe.remove();return out;
+    });
+    await expect.poll(async()=>{const r=await read();return r.picks.every(p=>String(p)===String(r.want))&&r.remove===r.danger}).toBe(true);
+  }
+  await expect(page.locator('#modal .slide h2')).toHaveCSS('text-wrap-style','balance');
+});
