@@ -21,7 +21,7 @@ Chinese first, English parity. Short, direct, second person. Name the user's mat
 
 ## Visual foundations
 
-**Color.** Neutral-first. `ink` on `paper` for everything readable; `muted` for secondary; `blue` (Lumi blue) only for focus rings, audit bars and accents, never for text. Status colors appear only inside chips.
+**Color.** Neutral-first. `ink` on `paper` for everything readable; `muted` for secondary; `blue` (Lumi blue) only for audit bars and accents, never for text. Status colors appear only inside chips.
 
 **Action color (the one selected look).** Anything the user has picked, or the one thing they are working on, uses the same treatment so it reads as "this one" everywhere:
 
@@ -42,7 +42,7 @@ Never use white-on-track, a grey fill or an ink border for selection; those read
 
 **Radius.** Small and quiet: `r-chip` 4px for status chips, `r-control` 6px for anything you press or type into (the language toggle included), `r-surface` 8px for things that hold content. `r-tag` 12px is for multi-select tags; `r-pill` only for round numbered markers.
 
-**Focus.** 2px `blue` outline with 2px offset for buttons; inputs switch to a `blue` border plus a 3px blue ring at 15% alpha.
+**Focus.** Use a 2px `info` outline with 2px offset for buttons and a solid 2px `info` ring for inputs. Placeholder text uses `muted`.
 
 ## Iconography
 

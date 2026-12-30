@@ -61,7 +61,7 @@ No new tokens are introduced.
 | `sunken` | `#eeede8` | `#1b1d23` | Video-format guidance panel. |
 | `line` | `#e3e1db` | `#2c3039` | Section divider, button and prompt text border. |
 | `ink` | `#252a38` | `#e9e6df` | Headings, prompt body and button label. |
-| `muted` | `#677181` | `#9aa1ad` | Supporting format copy. |
+| `muted` | `#5c6675` | `#9aa1ad` | Supporting format copy. |
 | `info` | `#526787` | `#a9bbd6` | Internal text link and progress indicator. |
 | `ok` | `#4f7a4d` | existing dark `ok` mapping | Copied status only. |
 | `danger` | `#9d4b49` | existing dark `danger` mapping | Copy failure and missing-key status only. |
@@ -110,7 +110,7 @@ Labels and status copy follow the interface language. The generated prompt itsel
 
 - Keep the modal a labelled dialog and preserve its existing close and focus-return behavior.
 - Copy is a native `<button>` with the shared secondary style. `Enter` and `Space` activate it.
-- The prompt region remains ordinary selectable text. When it scrolls internally, make it keyboard-focusable and give it the normal 2px `action-line` focus outline with 2px offset.
+- The prompt region remains ordinary selectable text. When it scrolls internally, make it keyboard-focusable and give it the normal 2px `info` focus outline with 2px offset.
 - Announce the feedback line with `aria-live="polite"`. Do not announce the whole prompt after every copy.
 - On copy failure, keyboard users can move to the prompt, press `Ctrl/Cmd+A`, then `Ctrl/Cmd+C`. Keep the full text in DOM order immediately after the feedback line.
 - The missing-key text link goes to Lumi Settings in the same app. It has no external-link arrow.
