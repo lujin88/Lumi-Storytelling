@@ -118,7 +118,7 @@ test('a generated paraphrase loses its confirmation when the source answer chang
   const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-num=export]')]);
   const zip=unzip(fs.readFileSync(await dl.path()));
   expect(zip['index.html']).toContain('<div class="stat">[number needed]</div>');
-  expect(JSON.parse(zip['lumi-project.json']).numberChoices).toEqual({});
+  expect(Object.values(JSON.parse(zip['lumi-project.json']).numberChoices)).toEqual([{status:'pending',lang:'en',previous:'42%'}]);
   expect(zip['talk.md']).not.toContain('I deliver: 42%');
 });
 
@@ -614,11 +614,11 @@ for(const mode of ['manual','full','outline'])test('keeping the page and revisin
   await page.click('[data-num=keep]');await page.fill('#num-a','76');await page.click('[data-num=save]');
   const zip=await files(page),talk=zip['talk.md'],outline=zip['storyboard.md'];
   expect(zip['index.html']).toContain('class="stat">76%');
-  expect(outline).toContain('76%');expect(outline).not.toMatch(/42%|Check the numbers/);
+  expect(outline).toContain('76%');expect(outline).not.toContain('42%');expect(outline).toContain('Check the numbers');
   if(mode==='manual'){
     expect(talk).toContain('My words 42%');expect(talk).toContain('Check the numbers');
   }else{
-    expect(talk).toContain('76%');expect(talk).not.toMatch(/42%|Check the numbers/);
+    expect(talk).toContain('Check the numbers');expect(talk).toContain('76%');expect(talk).not.toContain('42%');
   }
 });
 
@@ -629,4 +629,65 @@ test('shortened generated points retain the confirmed source sentence',async ({p
   const zip=await files(page),project=JSON.parse(zip['lumi-project.json']);
   expect(project.scenes[4].enp).toBe('Completion was 42%.');
   expect(project.numberChoices[project.scenes[4].slideId]).toMatchObject({src:'Completion was 42%.',stat:'42%'});
+});
+
+for(const lang of ['zh','en'])for(const path of ['live','reload','project']){
+ test('kept text retains its previous number and clears review on correction '+lang+' '+path,async({page})=>{
+  const sentence=lang==='zh'?'完成率为 42%。':'Completion was 42%.';
+  const warning=lang==='zh'?'这页的文字里还有 42%，请核对。':'This slide still says 42%. Please check it.';
+  await build(page,sentence,lang);await page.click('[data-num=save]');
+  await page.evaluate(sentence=>{inlineSet('outcome',sentence.replace('42','76'));render();persist()},sentence);
+  async function reopen(){
+    if(path==='reload')await page.reload();
+    if(path==='project'){
+      const data=JSON.parse((await files(page))['lumi-project.json']);
+      await page.evaluate(data=>{restoreProjectData(data,'lumi-project.json');document.querySelector('#modal').close()},data);
+    }
+    await page.evaluate(lang=>{Object.assign(state,{lang,selected:4,styleAsked:true,lessonAll:false});go('build')},lang);
+  }
+  await reopen();await page.click('[data-num=keep]');
+  await page.fill('#num-a','76');await page.click('[data-num=save]');
+  await reopen();
+  await expect(page.locator('.lesson .stat')).toHaveText('76%');
+  await expect(page.locator('[data-old-number]')).toHaveText(warning);
+  await page.evaluate(()=>go('publish'));
+  const [dl]=await Promise.all([page.waitForEvent('download'),page.click('.pkg-download')]);
+  const zip=unzip(fs.readFileSync(await dl.path()));
+  await expect(page.locator('#toast')).toHaveText(warning);
+  await page.evaluate(()=>{document.querySelector('#toast').hidden=true});
+  await Promise.all([page.waitForEvent('download'),page.click('.pkg-download')]);
+  await expect(page.locator('#toast')).toBeHidden();
+  expect(zip['index.html']).toContain('class="stat">76%');
+  expect(zip['design-system.md']).not.toContain('42%');
+  const project=JSON.parse(zip['lumi-project.json']);
+  expect(Object.values(project.numberChoices)[0]).toMatchObject({previous:'42%',stat:'76%'});
+  expect(project.scenes[4][lang+'p']).toBe(sentence);
+  for(const name of ['talk.md','storyboard.md'])expect(zip[name]).toMatch(/请核对讲稿|Check the numbers/);
+  await page.evaluate(()=>go('build'));
+  await page.locator('[data-deck-field=pt]').first().fill(sentence.replace('42','76'));
+  await expect(page.locator('[data-old-number]')).toBeHidden();
+  const updated=await files(page);
+  expect(updated['index.html']).toContain('class="stat">76%');
+  for(const name of ['talk.md','storyboard.md'])expect(updated[name]).not.toMatch(/42%|请核对讲稿|Check the numbers/);
+ });
+}
+for(const skip of [false,true])test('automatic and authored references on other slides, skip='+skip,async({page})=>{
+ await build(page,'完成率为 42%。');await page.click('[data-num=save]');
+ await page.evaluate(()=>{
+  const claim='完成率为 42%。';
+  applySlides({slides:[{id:'wisdom',title:claim,points:['下一次、上一次、第一次',claim],say:claim}]},'zh',{wisdom:'商量。',outcome:claim});
+  const sc=getScenes();sc[3].userEdited=true;sc[3].zhp=claim;sc[4].zh=claim;render();
+ });
+ await page.click('[data-num=again]');
+ if(skip)await page.click('[data-num=no]');
+ else{await page.fill('#num-a','76');await page.click('[data-num=save]')}
+ const zip=await files(page),sc=JSON.parse(zip['lumi-project.json']).scenes;
+ expect(sc[3].zhp).toBe('完成率为 42%。');
+ expect(sc[5].zhp).toContain('下一次、上一次、第一次');
+ for(const i of [4,5])for(const key of ['zh','zhp']){
+   expect(sc[i][key]).not.toContain('42%');
+   if(!skip)expect(sc[i][key]).toContain('76%');
+ }
+ await page.evaluate(()=>{state.selected=3;render()});
+ await expect(page.locator('[data-old-number]')).toContainText('42%');
 });

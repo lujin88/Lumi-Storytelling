@@ -1590,7 +1590,7 @@ function applySlides(out,L,values,sc=getScenes()){
  let n=0;
  for(const item of Array.isArray(out?.slides)?out.slides:[]){
   const id=item?.id,s=sc.find(x=>x.job===id);
-  if(!SCENE_ORDER.includes(id)||!s||s.userEdited||!values[id]?.trim())continue;
+  if(!SCENE_ORDER.includes(id)||!s||s.userEdited||s[L+'Kept']||!values[id]?.trim())continue;
   const source=values[id],result=id==='outcome';
   const guard=x=>{
    const text=typeof x==='string'?x.trim():'';
@@ -1614,6 +1614,7 @@ function applySlides(out,L,values,sc=getScenes()){
   }
   if(item.bridge||id==='stake')s[L+'b']=id==='stake'?'':bridge;
   if(s[L+'sd'])invalidateSpeech(s,L);
+  s[L+'Drafted']=true;
   if(result&&item.say)s[L+'Generated']=true;
   if(say&&!s[L+'s']){s[L+'s']=say;s[L+'sd']=true;n++}
  }
@@ -1739,7 +1740,6 @@ function candidates(s,L){
 }
 // The slide ID survives reorder and regeneration. Match a verbatim source
 // sentence when possible. A paraphrase depends on the whole source answer.
-const previousChoice=new WeakMap();
 function info(s,i,L=state.lang){
  const key=s.slideId,cs=candidates(s,L),sig=signature(cs),record=state.numberChoices[key];
  const matches=lang=>record.src?(lang===L?cs:candidates(s,lang)).some(c=>c.src===record.src):record.page===pageText(s,lang);
@@ -1748,8 +1748,8 @@ function info(s,i,L=state.lang){
  // Only the original version can validate a choice. A translation can share
  // that choice but cannot restore it after the original has changed.
  if(record?.status==='done'&&(!['zh','en'].includes(record.lang)||!matches(record.lang)||!current)){
-  if(!current&&['zh','en'].includes(record.lang)&&matches(record.lang)){s.numberStale=true;previousChoice.set(s,record.stat)}
-  delete state.numberChoices[key];
+  if(!current&&['zh','en'].includes(record.lang)&&matches(record.lang)){s.numberStale=true;state.numberChoices[key]={status:'pending',lang:record.lang,previous:record.stat}}
+  else delete state.numberChoices[key];
   if(!s.numberStale)invalidateSpeech(s,record.lang)
  }
  const valid=!s.numberStale&&state.numberChoices[key]?.status==='done'&&typeof record.stat==='string'&&record.stat.trim()&&record.stat.length<=100&&
@@ -1773,11 +1773,11 @@ function forExport(){
   const record=state.numberChoices[s.slideId];
   if(!record)continue;
   const r=info(s,0,record.lang==='en'?'en':'zh');
-  if(r.status==='done'||r.status==='skipped')records[r.key]=record
+  if(r.status==='done'||r.status==='skipped'||record.status==='pending')records[r.key]=record
  }
  return records
 }
-let view={},reminded='',resume;
+let view={},reminded='',lastWarning='',resume;
 const cands=()=>view.cs;
 const join=(n,u)=>{n=(n||'').trim();u=(u||'').trim();return !n?'':u&&!/^(?:[kmh]|[km] users?)$/i.test(u)&&(/^[a-z]/i.test(u)||(/\d$/.test(n)&&/^[\u4e00-\u9fff]/.test(u)))?n+' '+u:n+u};
 
@@ -1826,13 +1826,16 @@ const toDraft=v=>v?{mode:v[4]|| (v.length===4?'change':'one'),a:v[0],au:v[1],b:v
 function finish(stat){
  const s=getScenes()[view.i],old=state.numberChoices[view.key];
  if(s!==view.scene||info(s,view.i).sig!==view.sig){render();return}
- const source=view.status==='done'?old:chosen(),src=source?.src||'',answer=sourceAnswer(s);
+ const L=state.lang,answer=sourceAnswer(s),previous=old?.stat||old?.previous;
+ let src=(view.status==='done'?old:chosen())?.src||'';
+ if(previous!==stat)invalidateSpeech(s,L);
+ if(previous&&previous!==stat){
+  syncCopies(s,previous,stat,L);
+  if(!protectedText(s,L))src=replaceValue(src,previous,stat)
+ }
  const bound=src&&sources(answer).includes(src);
- const changed=(old?.stat??previousChoice.get(s))!==stat;
- const revised=old?.revised||(previousChoice.has(s)&&changed);
- if(changed)invalidateSpeech(s,state.lang);
- previousChoice.delete(s);
- state.numberChoices[view.key]=stat?{status:'done',lang:state.lang,stat,revised:revised||undefined,draft:{...getDraft()},src,answer:bound?null:answer,page:src?null:pageText(s,state.lang)}:{status:'skipped',lang:state.lang,sig:view.sig};
+ const base={lang:L,previous:previous===stat?old?.previous:previous||undefined};
+ state.numberChoices[view.key]=stat?{...base,status:'done',stat,draft:{...getDraft()},src,answer:bound?null:answer,page:src?null:pageText(s,L)}:{...base,status:'skipped',sig:signature(candidates(s,L))};
  ensureThreeDraft();
  reminded='';
  set({editing:false,err:false},'#content [data-num="again"]');
@@ -1846,6 +1849,8 @@ function cancel(){
 function goConfirm(i){state.lessonAll=false;state.styleAsked=true;state.selected=+i;go('build');$('#content h1')?.focus({preventScroll:true});window.scrollTo(0,0)}
 function remind(action){
  const rows=pending(),key=JSON.stringify(rows.map(({key,sig})=>[key,sig])),n=rows.length;
+ const warnings=[...new Set(getScenes().map(s=>warning(s)).filter(Boolean))].join(' ');
+ if(warnings&&warnings!==lastWarning){lastWarning=warnings;notify(warnings)}
  if(!n||key===reminded)return false;
  resume=()=>{reminded=key;action()};
  modal(`<h2 id="numRemind">${t(`还有 ${n} 处结果数字未确认`,`${n} result number${n===1?'':'s'} not confirmed`)}</h2><p id="numRemindP">${t('直接导出将显示「待补数字」。','If you export now, the slide will say “number needed”.')}</p><div class="row between">${act('export',t('继续导出','Export anyway'))}${act('review:'+rows[0].i,t('去确认','Review it'),'primary')}</div>`);
@@ -1860,12 +1865,12 @@ function remind(action){
  m.querySelector('[data-num^=review]').focus();return true
 }
 const actions={keep:()=>{
- delete view.scene.numberStale;
+ delete view.scene.numberStale;view.scene[state.lang+'Kept']=true;
  set({pick:-1,editing:false,draft:null},heading)
 },refresh:()=>{
  const s=view.scene,L=state.lang;
  s[L+'p']=sourceAnswer(s);s[L]=t('项目带来的变化','What changed');
- s.ev=s[L+'p']?'stated':'missing';delete s.numberStale;previousChoice.delete(s);
+ s.ev=s[L+'p']?'stated':'missing';delete s.numberStale;delete s[L+'Kept'];delete state.numberChoices[s.slideId];
  invalidateSpeech(s,L);
  set({pick:-1},heading)
 },reselect:()=>{delete state.numberChoices[view.key];reminded='';set({editing:false,pick:-1},'#content .num-opt[tabindex="0"], #content .num-actions button')},no:()=>finish(''),
@@ -1898,7 +1903,7 @@ function quantities(text){
  const keys=[];
  for(const [,value,unit] of text.matchAll(token)){
   const v=value.toLowerCase(),i=Math.max(digits.indexOf(v),words.indexOf(v));
-  if((!unit&&!/\d/.test(v))||(value==='一'&&unit==='个'))continue;
+  if((value==='一'&&unit==='次')||(!unit&&!/\d/.test(v))||(value==='一'&&unit==='个'))continue;
   const u=(unit||'').toLowerCase().replace(/\s/g,'').replace(/^days?$/,'天').replace(/^hours?$/,'小时').replace(/^steps?$/,'个')
    .replace(/^(?:minutes?|mins?)$/,'分钟').replace(/^(?:seconds?|secs?)$/,'秒').replace(/^weeks?$/,'周').replace(/^months?$/,'个月').replace(/^percent$/,'%');
   keys.push((i<0?v:String(i))+u)
@@ -1912,7 +1917,7 @@ function guardSlide(text,own,outcome,saved,L){
  const evidence=[own,saved,...allowed].join(' ');
  const supported=[];
  const marked=text.replace(token,(raw,value,unit)=>{
-  if(!unit)return raw;
+  if(!unit||raw==='一次')return raw;
   if(allowed.includes(quantities(raw)[0])||(value==='一'&&unit==='个')){supported.push(raw);return raw}
   return (L==='zh'?'[待补]':'[Needed]')+raw.slice(value.length)
  });
@@ -1922,16 +1927,49 @@ function matchesSaved(text,saved){
  const cs=amounts(text);
  return cs.length===1&&!!cs[0].v&&draftStat(toDraft(cs[0].v))===saved
 }
-// Keep authored slide text intact. Reading copies use the revised value
-// only in the sentence the user selected when keeping the slide.
+// Keep the previous value for review only. It never authorizes a hero.
+const protectedText=(s,L)=>s.userEdited||s[L+'Kept'];
+function replaceValue(text,old,value){
+ return String(text||'').replaceAll(old,(match,i,str)=>/\d/.test(str[i-1]||'')||/\d/.test(str[i+match.length]||'')?match:value)
+}
+const contains=(text,old)=>!!old&&replaceValue(text,old,'')!==String(text||'');
+function syncCopies(owner,old,value,L){
+ lastWarning='';
+ for(const s of getScenes()){
+  const fields=[L,L+'p',L+'b'],authored=protectedText(s,L);
+  if(s!==owner&&!authored&&!s[L+'Drafted'])continue;
+  if(![...fields,L+'s'].some(k=>contains(s[k],old))&&s!==owner)continue;
+  if(s!==owner)invalidateSpeech(s,L);
+  if(!authored)for(const k of fields){
+   if(!contains(s[k],old))continue;
+   s[k]=value?replaceValue(s[k],old,value):k===L?neutralResult(L):s[k].split('\n').filter(line=>!contains(line,old)).join('\n')
+  }
+  s[L+'Previous']=old;
+  if(!contains(s[L+'s'],old))delete s[L+'Review']
+ }
+}
+function warning(s){
+ const L=state.lang,old=s[L+'Previous'];
+ if(typeof old!=='string'||![L,L+'p',L+'b',L+'s'].some(k=>contains(s[k],old)))return '';
+ return t(`这页的文字里还有 ${old}，请核对。`,`This slide still says ${old}. Please check it.`)
+}
+function checkEdit(s,i){
+ const r=state.numberChoices[s.slideId],L=state.lang;
+ if(r?.status==='done'&&r.lang===L&&r.src&&contains(r.src,r.previous)){
+  const corrected=replaceValue(r.src,r.previous,r.stat);
+  if(candidates(s,L).some(c=>c.src===corrected)){r.src=corrected;r.answer=sourceAnswer(s)}
+ }
+ if(s[L+'Previous']&&!contains(s[L+'s'],s[L+'Previous']))delete s[L+'Review'];
+ const el=$(`[data-deck="${i}"] [data-old-number]`);
+ if(el&&!warning(s))el.remove()
+}
+// Reading copies can follow a correction without editing the kept slide.
 function readingBody(s){
  const body=s[state.lang+'p']||'',r=state.numberChoices[s.slideId];
- if(!r?.revised||!r.src||info(s,0).status!=='done')return body;
- const [candidate]=amounts(r.src);
- const updated=candidate?.literal?r.src.replace(candidate.literal,()=>r.stat):t('我的结果是 ','My result was ')+r.stat;
- return body.replace(r.src,()=>updated)
+ if(!r?.previous||!r.src||info(s,0).status!=='done'||!contains(r.src,r.previous))return body;
+ return body.replace(r.src,()=>replaceValue(r.src,r.previous,r.stat))
 }
-return {readingBody,panel,link,info,hero,pending,needed,hasAmount,guardSlide,matchesSaved,forExport,reset(){view={};reminded=''}}
+return {readingBody,warning,checkEdit,panel,link,info,hero,pending,needed,hasAmount,guardSlide,matchesSaved,forExport,reset(){view={};reminded='';lastWarning=''}}
 })();
 
 function sceneStat(s,i=getScenes().indexOf(s)){return resultNumbers.hero(s,i)}
@@ -2084,7 +2122,7 @@ async function presentationExport(){const shell=presentationHTML(),blobs=new Map
 const exportErrorText=e=>e?.tooLarge?t('下载没成功：演示文件里的视频加起来太大，浏览器处理不了。回到「页面和讲稿」，移除几个视频或换成小一点的，再下载。','Download failed. The videos in the presentation add up to more than the browser can handle. In Slides & script, remove some videos or use smaller ones, then download again.'):t('下载没成功，再试一次。','Download failed. Try again.');
 function openZoom(i){const sc=getScenes(),s=sc[i];if(!s)return;const type=sceneType(s,i),vid=videoOf(s);modal(`<div class="dz-bar"><label class="dz-field"><span>${t('版式','Layout')}</span><select data-deck-type="${i}">${DECK_TYPES.map(k=>`<option value="${k}" ${k===type?'selected':''}>${sceneTypeLabel(k)}</option>`).join('')}</select></label><label class="dz-field"><span>${t('动效','Motion')}</span><select data-deck-anim="${i}">${ANIMS.map(([k,l])=>`<option value="${k}" ${k===(s.anim||'none')?'selected':''}>${t(...l)}</option>`).join('')}</select></label>${(s.anim||'none')!=='none'?`<button class="text-link" data-action="deckPlay">${t('播放','Play')}</button>`:''}<span class="dz-spacer"></span>${vid?`<button class="text-link" data-action="deckVideoOff:${i}">${t('移除视频','Remove video')}</button>`:`<label class="text-link dz-video">${t('换成视频','Use a video')}<input type="file" accept="video/mp4,video/webm,video/quicktime" data-deck-video="${i}" hidden></label>`}</div><div class="deck-zoom tpl-${deckSrc()}" ${styleVars()}><div class="deck-zoom-scale">${slideHTML(s,i)}</div></div><div class="row between deck-zoom-nav"><button class="quiet" data-action="deckZoom:${Math.max(0,i-1)}" ${i===0?'disabled':''}>${icon('arrow-left-line')}${t('上一页','Previous')}</button><span class="small muted">${i+1} / ${sc.length}</span><button class="quiet" data-action="deckZoom:${Math.min(sc.length-1,i+1)}" ${i===sc.length-1?'disabled':''}>${t('下一页','Next')}${icon('arrow-right-line')}</button></div>${vpHTML(s,i)}`);$('#modal').classList.add('wide');const z=$('#modal .deck-zoom'),zs=$('#modal .deck-zoom-scale');if(z&&zs)zs.style.transform=`scale(${z.clientWidth/960})`}
 function playAnim(i){const m=$('#modal .deck-zoom .slide');if(m&&$('#modal').open){m.classList.remove('play');void m.offsetWidth;m.classList.add('play')}const el=$(`#content .deck-row[data-deck="${i}"] .slide`);if(!el)return;el.classList.remove('play');void el.offsetWidth;el.classList.add('play')}
-function deckRow(s,i){const src=deckSrc(),type=sceneType(s,i),pts=deckPoints(s),ev=s.ev||'stated';return `<li class="deck-row ${ev==='missing'?'is-missing':''}" draggable="true" data-deck="${i}"><div class="deck-num">${String(i+1).padStart(2,'0')}</div><button class="deck-thumb tpl-${src}" ${styleVars()} data-action="deckZoom:${i}" aria-label="${t('放大预览第 ','Preview slide ')}${i+1}${t(' 页','')}"><div class="deck-scale">${slideHTML(s,i)}</div><span class="deck-edit">${icon('edit-line')}${t('编辑','Edit')}</span></button><div class="deck-body">${resultNumbers.link(s,i)}${ev==='missing'||ev==='inferred'?`<div class="deck-meta">${evMark(ev)}</div>`:''}<h3 class="deck-title" data-deck-field="title" data-i="${i}" data-ph="${t('这一页要说的结论','The point of this slide')}">${esc(s[state.lang]||'')}</h3><ul class="deck-points">${pts.map((p,k)=>`<li data-deck-field="pt" data-i="${i}" data-k="${k}">${esc(p)}</li>`).join('')}<li class="deck-addpt ${pts.length?'':'is-empty'}" data-action="deckPt:${i}">${pts.length?t('加一条要点','Add a point'):t('添加要点','Add points')}</li></ul>${state.scriptMode==='full'?`<div class="deck-say-wrap">${esc(sayWarning(s))}<p class="deck-say ${s[state.lang+'s']&&!s[state.lang+'sd']?'':'is-draft'}" title="${t('点击修改这一页要说的话','Click to edit what you say')}" data-deck-field="say" data-i="${i}" contenteditable="plaintext-only" spellcheck="false">${esc(sayText(s,i))}</p></div>`:''}</div><button class="icon quiet deck-del" data-action="deckDel:${i}" aria-label="${t('删除这一页','Delete slide')}" title="${t('删除这一页','Delete slide')}">${icon('delete-bin-line')}</button></li>`}
+function deckRow(s,i){const src=deckSrc(),type=sceneType(s,i),pts=deckPoints(s),ev=s.ev||'stated';return `<li class="deck-row ${ev==='missing'?'is-missing':''}" draggable="true" data-deck="${i}"><div class="deck-num">${String(i+1).padStart(2,'0')}</div><button class="deck-thumb tpl-${src}" ${styleVars()} data-action="deckZoom:${i}" aria-label="${t('放大预览第 ','Preview slide ')}${i+1}${t(' 页','')}"><div class="deck-scale">${slideHTML(s,i)}</div><span class="deck-edit">${icon('edit-line')}${t('编辑','Edit')}</span></button><div class="deck-body">${resultNumbers.link(s,i)}${resultNumbers.warning(s)?`<div class="deck-meta" data-old-number>${esc(resultNumbers.warning(s))}</div>`:''}${ev==='missing'||ev==='inferred'?`<div class="deck-meta">${evMark(ev)}</div>`:''}<h3 class="deck-title" data-deck-field="title" data-i="${i}" data-ph="${t('这一页要说的结论','The point of this slide')}">${esc(s[state.lang]||'')}</h3><ul class="deck-points">${pts.map((p,k)=>`<li data-deck-field="pt" data-i="${i}" data-k="${k}">${esc(p)}</li>`).join('')}<li class="deck-addpt ${pts.length?'':'is-empty'}" data-action="deckPt:${i}">${pts.length?t('加一条要点','Add a point'):t('添加要点','Add points')}</li></ul>${state.scriptMode==='full'?`<div class="deck-say-wrap">${esc(sayWarning(s))}<p class="deck-say ${s[state.lang+'s']&&!s[state.lang+'sd']?'':'is-draft'}" title="${t('点击修改这一页要说的话','Click to edit what you say')}" data-deck-field="say" data-i="${i}" contenteditable="plaintext-only" spellcheck="false">${esc(sayText(s,i))}</p></div>`:''}</div><button class="icon quiet deck-del" data-action="deckDel:${i}" aria-label="${t('删除这一页','Delete slide')}" title="${t('删除这一页','Delete slide')}">${icon('delete-bin-line')}</button></li>`}
 function deckViewAll(){const sc=getScenes();return heading(t('页面和讲稿','Slides & script'),'')+`${talkCheckHTML()}${state.mapStale?`<div class="map-banner">${icon('refresh-line')}<span>${t('你更新了材料或回答，页面和讲稿还是旧的。','Your notes or answers changed since these slides were built.')}</span>${btn(t('按最新回答重建','Rebuild from answers'),'rebuildMap','quiet')}</div>`:''}${state.deckUndo?`<div class="map-banner warn deck-undo">${icon('delete-bin-line')}<span>${t('已删除第 ','Deleted slide ')}${state.deckUndo.i+1}${t(' 页。','.')}</span><button data-action="deckUndo">${t('撤销','Undo')}</button></div>`:''}<div class="section-head"><span class="setup-label">${t('页面','Slides')}</span><span class="section-count">${sc.length} ${t('页','slides')}${(()=>{const b=budget();return b?` · ${t('每页约 ','~')}${mmss(b.per)}${t('','/slide')}`:''})()}</span>${styleSelect()}<div class="seg script-seg" role="group" aria-label="${t('讲稿形式','Script format')}"><button type="button" class="${state.scriptMode==='full'?'':'on'}" data-action="scriptMode:outline">${t('要点','Outline')}</button><button type="button" class="${state.scriptMode==='full'?'on':''}" data-action="scriptMode:full">${t('逐字稿','Full script')}</button></div></div><ol class="deck">${sc.map((s,i)=>deckRow(s,i)).join('')}</ol><button class="deck-add" data-action="deckAdd">${t('添加一页','Add a slide')}</button>`}
 // Each thumbnail shows a 960px slide; scale it to the thumbnail's real width so
 // nothing is cut off (the mobile thumbnail is fluid, so a fixed CSS scale cannot fit it).
@@ -2422,6 +2460,7 @@ function scriptDownload(){
  return text
 }
 function readingCopy(text,mark=true){
+ if(mark&&getScenes().some(s=>resultNumbers.warning(s))&&!text.includes(speechWarning()))text=speechWarning()+'\n'+text;
  const rows=mark?resultNumbers.pending():[],pending=new Set(rows.map(r=>r.i+1));
  const quotes=rows.flatMap(r=>JSON.parse(r.sig).map(q=>q.replace(/[。.!?；;]+$/,'').trim())).filter(Boolean);
  let current=0;
@@ -2553,7 +2592,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details.
 document.addEventListener('click',e=>{const o=e.target.closest?.('[data-styleopt]');if(!o)return;const [k,v]=o.dataset.styleopt.split(':');$('#modal').dataset[k]=v;o.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===o))});
 document.addEventListener('click',e=>{if(state.scoreOpen&&!e.target.closest('.score-wrap')){state.scoreOpen=false;const c=document.querySelector('.score-card.open');if(c){c.classList.remove('open');c.querySelector('.sc-head')?.setAttribute('aria-expanded','false')}}},true);
 document.addEventListener('change',async e=>{if(e.target.dataset?.pkg){const k=e.target.dataset.pkg,sel=pkgSel();state.pkgSel=e.target.checked?[...new Set([...sel,k])]:sel.filter(x=>x!==k);persist();showPkgError(null);const db=$('.pkg-download');if(db){db.disabled=!pkgSel().length;db.textContent=pkgBtnText(pkgSel())}const pn=$('#pkgNote');if(pn)pn.textContent=pkgNoteText(pkgSel());return}if(e.target.id==='styleMd'){const f=e.target.files?.[0];if(!f)return;if(f.size>200000){notify(t('文件太大了，控制在 200KB 以内。','File too large. Keep it under 200KB.'));return}const txt=await f.text();const ta=$('#styleNote');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+txt.trim();notify(t('已读入 ','Loaded ')+f.name);return}if(e.target.id!=='styleImg')return;const f=e.target.files?.[0];if(!f)return;try{await setStyleImg(f)}catch(err){notify(t('这张图片读不了，换一张试试。','Could not read that image.'))}});
-document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||el.dataset.deckField===undefined)return;const i=+el.dataset.i,s=getScenes()[i];if(!s)return;s.userEdited=true;if(el.dataset.deckField==='say'){s[state.lang+'s']=el.innerText.trim();s[state.lang+'sd']=false;delete s[state.lang+'Review'];return}invalidateSpeech(s,state.lang);if(el.dataset.deckField==='title'){s[state.lang]=el.innerText.trim()}else{const pts=[...el.closest('.deck-points').querySelectorAll('[data-deck-field="pt"]')].map(x=>x.innerText.trim());s[state.lang+'p']=pts.filter(Boolean).join('\n')}if(s.ev==='missing'&&s[state.lang]&&deckPoints(s).length)s.ev='stated';deckRefresh(i)});
+document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||el.dataset.deckField===undefined)return;const i=+el.dataset.i,s=getScenes()[i];if(!s)return;s.userEdited=true;if(el.dataset.deckField==='say'){s[state.lang+'s']=el.innerText.trim();s[state.lang+'sd']=false;delete s[state.lang+'Review'];resultNumbers.checkEdit(s,i);return}invalidateSpeech(s,state.lang);if(el.dataset.deckField==='title'){s[state.lang]=el.innerText.trim()}else{const pts=[...el.closest('.deck-points').querySelectorAll('[data-deck-field="pt"]')].map(x=>x.innerText.trim());s[state.lang+'p']=pts.filter(Boolean).join('\n')}if(s.ev==='missing'&&s[state.lang]&&deckPoints(s).length)s.ev='stated';resultNumbers.checkEdit(s,i);deckRefresh(i)});
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.deckField!==undefined){deckCommit();const el=e.target;if(el.dataset.deckField==='pt'&&!el.innerText.trim())setTimeout(render,0);else if(el.dataset.deckField!=='say'&&getScenes()[+el.dataset.i]?.type==='number')setTimeout(()=>{if(state.page==='build'&&!document.activeElement.closest('[data-deck-field],.num-block'))render()},0)}});
 document.addEventListener('keydown',e=>{const el=e.target;if(!el.dataset||el.dataset.deckField===undefined||el.dataset.deckField==='say')return;if(e.key==='Enter'&&!imeKey(e)){e.preventDefault();if(el.dataset.deckField==='pt'||el.dataset.deckField==='title'){const i=+el.dataset.i;deckCommit();if(el.dataset.deckField==='pt'){$(`#content [data-action="deckPt:${i}"]`)?.click()}else{const f=el.closest('.deck-row').querySelector('[data-deck-field="pt"]');f?f.focus():$(`#content [data-action="deckPt:${i}"]`)?.click()}}}else if(e.key==='Escape'&&!imeKey(e)){el.blur()}});
 document.addEventListener('change',e=>{if(e.target.dataset?.deckAnim!==undefined){const i=+e.target.dataset.deckAnim,sc=getScenes()[i];sc.anim=e.target.value;deckCommit();deckRefresh(i);if($('#modal').open){openZoom(i);playAnim(i)}return}if(e.target.dataset?.deckVideo!==undefined){const i=+e.target.dataset.deckVideo,f=e.target.files?.[0];if(!f)return;e.target.value='';if(f.size>VIDEO_MAX_MB*1024*1024){notify(tv('视频太大了，控制在 {size} 以内。','Video too large. Keep it under {size}.'));return}const s=getScenes()[i];if(s)videoPlayable(f).then(ok=>{if(!ok){notify(tv('这个格式放不了，换成 {formats} 再试。','This format won’t play here. Use {formats} instead.'));return}return attachVideo(s,f)}).catch(()=>notify(t('没能换成视频。再试一次，或者换一个文件。','Couldn’t add the video. Try again or use another file.')));return}if(e.target.dataset?.deckType===undefined)return;const i=+e.target.dataset.deckType,s=getScenes()[i];s.type=e.target.value;deckCommit();deckRefresh(i);if($('#modal').open)openZoom(i)});
