@@ -1277,37 +1277,59 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
 </style><style id="gallery-style">
 .template-swatch.gallery{background:#202632}
 .slide.gallery-slide{position:relative;overflow:hidden;isolation:isolate;background:#202632}
-.gallery-canvas{box-sizing:border-box;position:absolute;inset:0 auto auto 0;width:1280px;height:720px;transform:scale(.75);transform-origin:top left;overflow:hidden;text-align:left;color:#f1ebdf;background:radial-gradient(ellipse 74% 96% at 62% 34%,#596172,#51596a 34%,#343c4c 60%,#202632 82%,#191e29)}
-.gallery-canvas:after{content:"";position:absolute;inset:77% 0 0;background:linear-gradient(transparent,#141923a8);pointer-events:none}
+.gallery-canvas{--light:58%;--turn:-13deg;box-sizing:border-box;position:absolute;inset:0 auto auto 0;width:1280px;height:720px;transform:scale(.75);transform-origin:top left;overflow:hidden;text-align:left;color:#f1ebdf;background:radial-gradient(ellipse 74% 96% at var(--light) 34%,#6a7080,#596072 34%,#363d4d 60%,#202632 82%,#191e29);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* The floor: darkens the lower edge so the artwork reads as standing in a room. */
+.gallery-canvas:after{content:"";position:absolute;inset:560px 0 0;background:linear-gradient(transparent,#141923cc 45%,#14192399);pointer-events:none}
 .gallery-copy,.gallery-art{position:absolute;z-index:1}
-.gallery-copy{left:5%;bottom:9%;width:32%}
-.gallery-canvas .gallery-title,.gallery-canvas .gallery-note{all:unset!important;display:block!important;color:#f5efe5!important;overflow-wrap:normal!important;text-wrap:wrap!important}
-.gallery-canvas .gallery-title{font:400 var(--gallery-size,42px)/1.2 Georgia,"Songti SC",SimSun,"Noto Serif CJK SC",serif!important}
-.gallery-canvas .gallery-note{margin-top:16px!important;color:#e4e5eb!important;font:400 22px/1.45 Arial,"Microsoft YaHei",sans-serif!important;white-space:pre-line!important}
-.gallery-art{inset:7% 6% 18% 41%;display:flex;gap:24px;align-items:center;justify-content:center;perspective:2000px}
+.gallery-copy{left:64px;bottom:60px;width:400px}
+.gallery-canvas :where(.gallery-title,.gallery-note,.gallery-steps,.gallery-steps li){all:unset!important;display:block!important;overflow-wrap:break-word!important}
+.gallery-canvas .gallery-title{color:#f1ebdf!important;font:400 var(--gallery-size,40px)/1.3 Georgia,"Songti SC","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC",SimSun,serif!important;word-break:keep-all!important;text-wrap:balance!important}
+.gallery-canvas .gallery-title:lang(zh){letter-spacing:.04em!important}
+.gallery-canvas :is(.gallery-note,.gallery-steps li){color:#c6cad3!important;font:400 22px/32px -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",Arial,sans-serif!important}
+.gallery-canvas .gallery-note{margin-top:10px!important;text-wrap:balance!important}
+.gallery-title .gallery-clause{display:inline-block}
+.gallery-art{inset:60px 84px 136px 520px;display:flex;gap:44px;align-items:center;justify-content:center}
 .gallery-art figure{all:unset;display:flex;min-width:0;flex:1;height:100%;align-items:center;justify-content:center}
-.gallery-art img,.gallery-art video{position:static!important;inset:auto!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;filter:none!important;border-radius:6px;box-shadow:0 28px 56px #06081180,0 6px 18px #06081150;transform:rotateY(-7deg) rotateX(1deg);-webkit-box-reflect:below 5px linear-gradient(transparent 92%,#ffffff08)}
+/* The tight lower shadow grounds the image on its own, so browsers without box-reflect (Firefox) lose nothing essential. */
+.gallery-art img,.gallery-art video{position:static!important;inset:auto!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;filter:none!important;border-radius:6px;outline:1px solid #ffffff24;outline-offset:-1px;box-shadow:0 44px 80px #05070cb3,0 12px 26px #05070c80,0 30px 24px -20px #05070ccc;transform:perspective(2000px) rotateY(var(--turn)) rotateX(1.5deg);-webkit-box-reflect:below 10px linear-gradient(transparent 90%,#ffffff14)}
 .slide.gallery-slide.play>.gallery-canvas{animation:none}
 @media(prefers-reduced-motion:no-preference){
   .gallery-slide.play[data-anim=fade] .gallery-copy{animation:galleryReveal .6s ease both}
   .gallery-slide.play:is([data-anim=rise],[data-anim=stagger]) .gallery-title{animation:galleryRise .6s ease both}
-  .gallery-slide.play[data-anim=stagger] .gallery-note{animation:galleryRise .6s .12s ease both}
+  .gallery-slide.play[data-anim=stagger] :is(.gallery-note,.gallery-steps){animation:galleryRise .6s .12s ease both}
   .gallery-slide.play[data-anim=zoom] .gallery-art{animation:galleryZoom .6s ease both}
 }
 @keyframes galleryReveal{from{opacity:0}}@keyframes galleryRise{from{opacity:0;translate:0 16px}}@keyframes galleryZoom{from{opacity:0;scale:.96}}
 .gallery-slide:before,.gallery-slide:after{display:none!important}
-.gallery-cover .gallery-art{left:28%}.gallery-cover .gallery-copy{width:20%}
-.gallery-big .gallery-art,.gallery-compare .gallery-art{inset:6% 7% 26%}.gallery-big .gallery-copy,.gallery-compare .gallery-copy{width:88%;bottom:4%}
-.gallery-flip:is(.gallery-pair,.gallery-process) .gallery-art{left:6%;right:41%}.gallery-flip:is(.gallery-pair,.gallery-process) .gallery-copy{left:auto;right:5%}
+.gallery-cover .gallery-art{left:340px}.gallery-cover .gallery-copy{width:260px}
+.gallery-wide{--light:68%}.gallery-wide .gallery-art{left:580px;right:70px}.gallery-wide .gallery-copy{width:460px}
+.gallery-pair,.gallery-process{--turn:-9deg;--light:66%}
+.gallery-big,.gallery-compare{--turn:0deg;--light:50%}
+:is(.gallery-big,.gallery-compare) .gallery-art{inset:48px 90px var(--gallery-band,170px)}:is(.gallery-big,.gallery-compare) .gallery-copy{width:1152px;bottom:44px}
+/* Side-by-side pictures share a floor line and turn slightly toward each other. */
+.gallery-compare .gallery-art figure{align-items:flex-end}.gallery-compare .gallery-art figure:first-child:not(:only-child) img{--turn:6deg}.gallery-compare .gallery-art figure:last-child:not(:only-child) img{--turn:-6deg}
+/* Same layout twice in a row: swap sides. */
+.gallery-flip:is(.gallery-pair,.gallery-process){--turn:9deg;--light:34%}.gallery-flip.gallery-cover{--turn:13deg;--light:42%}.gallery-flip.gallery-wide{--light:32%}
+.gallery-flip:is(.gallery-pair,.gallery-process) .gallery-art{left:84px;right:520px}.gallery-flip.gallery-cover .gallery-art{left:84px;right:340px}.gallery-flip.gallery-wide .gallery-art{left:70px;right:580px}
+.gallery-flip:is(.gallery-pair,.gallery-process,.gallery-cover) .gallery-copy{left:auto;right:64px}
 .gallery-flip:is(.gallery-big,.gallery-compare) .gallery-copy{text-align:right}
-.gallery-flip.gallery-cover .gallery-art{top:6%}
-.gallery-flip.gallery-end .gallery-copy{margin-top:-16px}
-.gallery-process .gallery-note{border-left:2px solid #a3adbf!important;padding-left:20px!important}
-.gallery-canvas:not(:has(.gallery-art figure>*)),.gallery-end{background:radial-gradient(ellipse 60% 80% at 50% 42%,#454c5d,#343b4b 34%,#282e3c 60%,#202632 82%,#191e29)}
-.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-copy,.gallery-end .gallery-copy{inset:50% auto auto 50%;width:78%;transform:translate(-50%,-50%);text-align:center}
-.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-title{font-size:var(--gallery-text-size,58px)!important}
-.gallery-flip:not(:has(.gallery-art figure>*)):not(.gallery-cover,.gallery-end) .gallery-copy{top:44%}
-.gallery-end:has(.gallery-art figure>*) .gallery-art{inset:6% 25% 34%}.gallery-end:has(.gallery-art figure>*) .gallery-copy{top:80%}
+/* Steps: a dot on a line. Beside a picture they stack; on their own they run across. */
+.gallery-canvas .gallery-steps{margin-top:18px!important}
+.gallery-canvas .gallery-steps li{position:relative!important;box-sizing:border-box!important;padding:0 0 14px 28px!important;border-left:1px solid #7f889b!important;margin-left:5px!important}
+.gallery-canvas .gallery-steps li:last-child{padding-bottom:0!important;border-color:transparent!important}
+.gallery-steps li:before{content:"";position:absolute;left:-6px;top:11px;width:11px;height:11px;border-radius:50%;background:#f1ebdf}
+/* No picture, or it failed to load: large type on the same canvas. */
+.gallery-canvas:not(:has(.gallery-art figure>*)),.gallery-end{--light:50%;background:radial-gradient(ellipse 60% 80% at var(--light) 42%,#454c5d,#343b4b 34%,#282e3c 60%,#202632 82%,#191e29)}
+.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-copy,.gallery-end .gallery-copy{inset:47% auto auto 50%;width:1040px;transform:translate(-50%,-50%);text-align:center}
+.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-title{font-size:var(--gallery-text-size,64px)!important}
+.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-note{margin-top:18px!important}
+.gallery-flip:not(:has(.gallery-art figure>*)):not(.gallery-end){--light:30%}
+.gallery-flip:not(:has(.gallery-art figure>*)):not(.gallery-end) .gallery-copy{text-align:left}
+.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-steps{display:flex!important;margin-top:56px!important;text-align:center!important}
+.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-steps li{flex:1 1 0!important;min-width:0!important;margin:0!important;padding:26px 12px 0!important;border:0!important}
+.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-steps li:before{left:calc(50% - 5px);top:-5px}
+.gallery-canvas:not(:has(.gallery-art figure>*)) .gallery-steps li:not(:last-child):after{content:"";position:absolute;left:50%;top:0;width:100%;height:1px;background:#7f889b}
+.gallery-end:has(.gallery-art figure>*) .gallery-art{inset:48px 320px 250px}.gallery-end:has(.gallery-art figure>*){--turn:0deg}.gallery-end:has(.gallery-art figure>*) .gallery-copy{top:82%}
 </style>
 </head><body><aside id="sidebar" class="sidebar"></aside><main class="main"><header id="topbar" class="topbar"></header><div id="content" class="content"></div></main><footer id="footer" class="footer"></footer><dialog id="modal" class="modal"></dialog><p id="lumiLive" role="status"></p><div id="toast" class="toast" role="status" hidden></div>
 <script type="text/plain" id="prompt-draft-answers">You are Lumi, a calm senior colleague helping someone build a case-study talk. You are on step 2, Find the story. The user has pasted their project notes. Draft an answer to each story question from the notes alone. The message holds a JSON object:
@@ -2256,7 +2278,46 @@ function galleryAutoLayout(s,i,count){
   if(photos(s).length>1)return 'compare';
   if(i===1)return 'pair';
   if(s.type==='diagram')return 'process';
-  return s.type==='image'?'big':'pair';
+  // A long run of single pictures gets a full-width page every fourth slide.
+  return s.type==='image'||(photos(s).length&&i%4===3)?'big':'pair';
+}
+const galleryLayoutAt=(scenes,i)=>scenes[i].galleryLayout||galleryAutoLayout(scenes[i],i,scenes.length);
+// True on every second slide of a run that uses the same layout.
+function galleryFlipped(scenes,i){
+  let run=0;
+  while(i-run>0&&galleryLayoutAt(scenes,i-run-1)===galleryLayoutAt(scenes,i))run++;
+  return run%2===1;
+}
+// Words stay whole: Chinese may only wrap between words, and never before closing punctuation.
+function galleryWords(text){
+  const words=[];
+  const parts=Intl.Segmenter?Array.from(new Intl.Segmenter(state.lang,{granularity:'word'}).segment(text),part=>part.segment):text.split(/(\s+)/);
+  const han=/\p{Script=Han}/u;
+  for(const part of parts){
+    const last=words.at(-1);
+    const breakable=last&&(/\s$/.test(last)||((han.test(last)||han.test(part))&&!/^[\p{Pe}\p{Pf}\p{Po}\s]/u.test(part)&&!/[\p{Ps}\p{Pi}]$/u.test(last)));
+    if(last===undefined||breakable)words.push(part);else words[words.length-1]+=part;
+  }
+  return words;
+}
+// Chinese clauses wrap as a unit, so a line break lands on the punctuation when there is any.
+function galleryClauses(words){
+  const clauses=[[]];
+  for(const word of words){clauses.at(-1).push(word);if(/[，。；：！？]$/.test(word))clauses.push([])}
+  return clauses.filter(clause=>clause.length);
+}
+const galleryMeasure=document.createElement('canvas').getContext('2d');
+function galleryLines(words,px,width,font){
+  galleryMeasure.font='40px '+font;
+  let used=0,lines=1;
+  for(const word of words){
+    const spacing=/\p{Script=Han}/u.test(word)?[...word].length*.04*px:0;
+    const size=w=>galleryMeasure.measureText(w).width*px/40+spacing;
+    if(size(word.trimEnd())>width)return Infinity;
+    if(used+size(word.trimEnd())>width){lines++;used=0}
+    used+=size(word);
+  }
+  return lines;
 }
 function gallerySlide(s,i){
   const scenes=getScenes();
@@ -2267,37 +2328,50 @@ function gallerySlide(s,i){
     if(!supported(title)||isPick(title)||!title.trim()||s.ev==='missing')title=t('结果','Outcome');
     body=body.filter(supported);
   }
-  const layout=s.galleryLayout||galleryAutoLayout(s,i,scenes.length);
+  const layout=galleryLayoutAt(scenes,i);
   const video=videoOf(s), media=[];
   if(video)media.push(`<video class="slide-video" src="${esc(video)}" autoplay muted loop playsinline></video>`);
   for(const photo of photos(s)){
     const url=photoURLs.get(photo.id);
     if(url)media.push(`<img src="${esc(url)}" alt="${esc(photo.alt||title)}">`);
   }
-  const note=layout==='end'?'':layout==='process'?body.slice(0,3).join('\n'):body.find(line=>line!==title && line.length<=90)||'';
-  const long=[...title].length>12, size=long?36:42;
-  // Keep long cover titles beside the image with enough room for whole words.
-  const wide=layout==='cover'&&long&&media.length;
-  const segments=Intl.Segmenter?Array.from(new Intl.Segmenter(undefined,{granularity:'word'}).segment(title),part=>part.segment):title.split(/(\s+)/);
-  const context=document.createElement('canvas').getContext('2d');
-  context.font='40px Georgia, "Songti SC", SimSun, serif';
-  const widths=segments.map(word=>context.measureText(word).width);
-  const column=wide?480:layout==='cover'?250:400;
-  function fit(preferred,width,height){
-    for(let px=preferred;px>22;px-=2){
-      let used=0,lines=1,tooWide=false;
-      for(const measured of widths){
-        const wordWidth=measured*px/40;
-        if(wordWidth>width){tooWide=true;break}
-        if(used+wordWidth>width){lines++;used=0}
-        used+=wordWidth;
-      }
-      if(!tooWide&&lines*px*1.2<=height)return px;
+  const serif='Georgia,"Songti SC","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC",SimSun,serif', sans='-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",Arial,sans-serif';
+  const words=galleryWords(title), long=[...title].length>12;
+  // Widths carry a 6% margin because another computer may use a slightly wider font.
+  const clauses=galleryClauses(words);
+  const lines=(px,width)=>{
+    let count=0,row=[];
+    for(const clause of clauses){
+      if(row.length&&galleryLines([...row,...clause],px,width*.94,serif)===1){row.push(...clause);continue}
+      row=[...clause];count+=galleryLines(clause,px,width*.94,serif);
     }
-    return 22;
-  }
-  const heading=segments.map(word=>/\p{Script=Han}/u.test(word)?`<span style="display:inline-block">${esc(word)}</span>`:esc(word)).join('');
-  return `<section class="slide gallery-slide ${!i?'cover':''}" id="slide-${i}" data-anim="${esc(s.anim||'none')}"><div class="gallery-canvas gallery-${layout} ${i%2===0?'gallery-flip':''}" style="--gallery-size:${fit(size,column,['big','compare','end'].includes(layout)?122:530)}px;--gallery-text-size:${fit(long?46:58,990,540)}px"><div class="gallery-art"${wide?' style="left:45%"':''}>${media.map(item=>'<figure>'+item+'</figure>').join('')}</div><div class="gallery-copy"${wide?' style="width:38%"':''}><h2 class="gallery-title">${heading}</h2>${note?`<p class="gallery-note">${esc(note)}</p>`:''}</div></div></section>`;
+    return count;
+  };
+  const textHeight=(text,width)=>{
+    const count=galleryLines(galleryWords(text),22,width*.94,sans);
+    return (Number.isFinite(count)?count:Math.ceil(text.length*22/width))*32;
+  };
+  const fit=(sizes,width,height,maxLines=Infinity)=>sizes.find(px=>lines(px,width)<=maxLines&&lines(px,width)*px*1.3<=height)||0;
+  const sizes=from=>Array.from({length:(from-24)/2+1},(_,k)=>from-k*2);
+  const preferred=long?36:40, banded=['big','compare'].includes(layout);
+  // A long cover title gets a wider column instead of tiny type.
+  const wide=layout==='cover'&&!fit(sizes(preferred).filter(px=>px>=30),260,220,3);
+  const column=banded?1152:layout==='end'?1040:layout==='cover'?(wide?460:260):400;
+  const lineLimit=body.filter(line=>line!==title&&[...line].length<=90);
+  let steps=layout==='process'&&lineLimit.length>1?lineLimit.slice(0,5):[];
+  if(media.length)while(steps.length&&steps.reduce((sum,step)=>sum+textHeight(step,column-33)+14,18)>380)steps=steps.slice(0,-1);
+  let note=layout==='end'||steps.length?'':lineLimit[0]||'';
+  const extra=steps.length&&media.length?steps.reduce((sum,step)=>sum+textHeight(step,column-33)+14,18):note?textHeight(note,column)+10:0;
+  const room=banded?170:layout==='end'?130:590;
+  let size=fit(sizes(preferred),column,room-extra);
+  if(!size&&note){note='';size=fit(sizes(preferred),column,room)}
+  size=size||24;
+  const band=Math.min(300,Math.max(160,Math.ceil(lines(size,column)*size*1.3)+(note?extra:0)+44+40));
+  const textSize=fit(sizes(long?56:64),1040,steps.length?200:480)||24;
+  const list=steps.length?`<ul class="gallery-steps">${steps.map(step=>`<li>${esc(step)}</li>`).join('')}</ul>`:'';
+  const lang=/\p{Script=Han}/u.test(title)?'zh':state.lang==='zh'?'en':state.lang;
+  const classes=['gallery-canvas','gallery-'+layout,galleryFlipped(scenes,i)&&'gallery-flip',wide&&'gallery-wide'].filter(Boolean).join(' ');
+  return `<section class="slide gallery-slide ${!i?'cover':''}" id="slide-${i}" data-anim="${esc(s.anim||'none')}"><div class="${classes}" style="--gallery-size:${size}px;--gallery-text-size:${textSize}px;--gallery-band:${band}px"><div class="gallery-art">${media.map(item=>'<figure>'+item+'</figure>').join('')}</div><div class="gallery-copy"><h2 class="gallery-title" lang="${lang}">${clauses.map(clause=>{const text=clause.map(esc).join('<wbr>');return clauses.length>1?`<span class="gallery-clause">${text}</span>`:text}).join('')}</h2>${note?`<p class="gallery-note">${esc(note)}</p>`:''}${list}</div></div></section>`;
 }
 function galleryImageError(event){
   if(event.target.matches?.('.gallery-art img'))event.target.parentElement?.remove();
@@ -2315,7 +2389,7 @@ function startGalleryPresentation(){
   document.querySelectorAll('section').forEach(slide=>observer.observe(slide));
 }
 function galleryExport(urls){
-  let html=`<!doctype html><html lang="${esc(state.lang)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(projectName())}</title>${document.querySelector('#gallery-style').outerHTML}<style>body{margin:0;background:#151921}section{width:min(100vw,177.777778vh);aspect-ratio:16/9;margin:auto;break-after:page}.gallery-canvas{transform:scale(var(--scale))}</style><script>document.addEventListener('error',${galleryImageError},true)<\/script><body>${slideMarkup()}<script>(${startGalleryPresentation})()<\/script></body></html>`;
+  let html=`<!doctype html><html lang="${esc(state.lang)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(projectName())}</title>${document.querySelector('#gallery-style').outerHTML}<style>body{margin:0;background:#151921}section{width:min(100vw,177.777778vh);aspect-ratio:16/9;margin:auto;break-after:page}.gallery-canvas{transform:scale(var(--scale))}@media print{@page{size:1280px 720px;margin:0}section{width:1280px}.gallery-canvas{transform:none}}</style><script>document.addEventListener('error',${galleryImageError},true)<\/script><body>${slideMarkup()}<script>(${startGalleryPresentation})()<\/script></body></html>`;
   for(const [blob,data] of urls)html=html.split(blob).join(data);
   return html;
 }
@@ -2451,11 +2525,11 @@ function projectData(){return {version:3,brief:state.brief,answers:state.answers
 function storyboardMarkdown(){return '# '+t('故事结构','Story map')+'\n\n'+getScenes().map((s,i)=>`## ${String(i+1).padStart(2,'0')} · ${s[state.lang]}\n\n- ${t('形式','Format')}: ${sceneTypeLabel(sceneType(s,i))}\n- ${t('证据','Evidence')}: ${t(...EV[s.ev||'stated'])}\n- ${t('内容','Content')}: ${s[state.lang+'p']}${s[state.lang+'v']?`\n- ${t('画面','Visual')}: ${s[state.lang+'v']}`:''}`).join('\n\n')+'\n'}
 function designSystemMarkdown(){if(state.visualSource==='gallery')return `# ${t('作品图','Your work')}
 
-${t('深蓝底色','Gallery navy')} #202632 · ${t('标题','Title')} #F5EFE5 · ${t('正文','Body')} #E4E5EB
+${t('深蓝底色','Gallery navy')} #202632 · ${t('标题','Title')} #F1EBDF · ${t('正文','Body')} #C6CAD3
 
 1280 × 720 · ${t('宋体标题，22px 正文。作品图完整显示。','Serif titles and 22px body text. Artwork is shown in full.')}
 
-${getScenes().map((s,i)=>galleryLayouts()[s.galleryLayout||galleryAutoLayout(s,i,getScenes().length)]).join(' → ')}
+${getScenes().map((s,i,all)=>galleryLayouts()[galleryLayoutAt(all,i)]).join(' → ')}
 `;const source={gallery:t('作品图','Your work'),empty:t('Lumi 简洁模板','Lumi Keynote'),guizang:t('归藏演示模板','Guizang PPT Skill'),zara:t('Zara Zhang 的网页演示模板','Frontend Slides by Zara Zhang')}[state.visualSource]||t('Lumi 简洁模板','Lumi Keynote');return `# ${t('设计系统','Design system')}\n\n- ${t('模板','Template')}: ${source}\n- ${t('背景','Background')}: ${t('暖白','Warm ivory')} #F7F5F0\n- ${t('主要文字','Primary text')}: ${t('午夜蓝黑','Midnight')} #252A38\n- ${t('次要文字','Secondary text')}: ${t('蓝灰','Blue-grey')} #5c6675\n- ${t('强调色','Accent')}: ${t('柔和蓝','Soft blue')} #7E8FAE\n- ${t('标题字体','Display typography')}: ${t('编辑式衬线体','Editorial serif')}\n- ${t('界面字体','UI typography')}: ${t('系统无衬线体','System sans-serif')}\n- ${t('图片方向','Image direction')}: ${t('大画面、安静、情绪清楚','Large, quiet, emotionally clear')}\n- ${t('动效','Motion')}: ${t('克制的转场与轻微的角色动作','Restrained transitions and gentle character movement')}\n\n## ${t('页面形式','Scene formats')}\n\n${getScenes().map((s,i)=>`- ${String(i+1).padStart(2,'0')} ${sceneType(s,i)} — ${s[state.lang+'v']}`).join('\n')}\n`}
 function zipBlob(files){const enc=new TextEncoder(),table=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;table[n]=c>>>0}const crc32=b=>{let c=0xffffffff;for(const x of b)c=table[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0},parts=[],central=[];let offset=0,centralSize=0;for(const [name,text] of Object.entries(files)){const nb=enc.encode(name),db=enc.encode(text),crc=crc32(db),local=new Uint8Array(30+nb.length),lv=new DataView(local.buffer);lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint32(14,crc,true);lv.setUint32(18,db.length,true);lv.setUint32(22,db.length,true);lv.setUint16(26,nb.length,true);local.set(nb,30);parts.push(local,db);const cd=new Uint8Array(46+nb.length),cv=new DataView(cd.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint32(16,crc,true);cv.setUint32(20,db.length,true);cv.setUint32(24,db.length,true);cv.setUint16(28,nb.length,true);cv.setUint32(42,offset,true);cd.set(nb,46);central.push(cd);centralSize+=cd.length;offset+=local.length+db.length}const end=new Uint8Array(22),ev=new DataView(end.buffer),count=central.length;ev.setUint32(0,0x06054b50,true);ev.setUint16(8,count,true);ev.setUint16(10,count,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);return new Blob([...parts,...central,end],{type:'application/zip'})}
 const PKG=[['index.html','slideshow-line',['演示文件','Presentation'],'text/html'],['talk.md','file-text-line',['讲稿','Script'],'text/markdown'],['storyboard.md','layout-grid-line',['页面大纲','Slide outline'],'text/markdown'],['design-system.md','palette-line',['设计系统','Design system'],'text/markdown'],['lumi-project.json','archive-line',['项目数据','Project data'],'application/json']];
