@@ -6,7 +6,7 @@ An inline route from a missing or degraded AI connection to the exact place that
 
 - **Concept:** a calm handoff from the interrupted task to the exact repair point. The prompt, target row and help read as one path instead of three separate messages.
 - **Mood:** specific, calm, reassuring, local.
-- **Palette:** blocked text uses `danger` #9d4b49; degraded text uses `muted` #677181; the target row uses `action-bg` #e7ecf3 with an `action-ink` #526787 leading bar; focus uses `blue` #7e8fae. No provider brand colours.
+- **Palette:** blocked text uses `danger` #9d4b49; degraded text uses `muted` #5c6675; the target row uses `action-bg` #e7ecf3 with an `action-ink` #526787 leading bar; focus uses `info` #526787. No provider brand colours.
 - **Type:** system sans; prompt and help at 14px/500, provider name at 14px/600, supporting copy at 12px/500.
 - **Shape and imagery:** existing 6px controls and 8px content radius; no illustration, provider logo or new icon style.
 
@@ -55,7 +55,7 @@ Do not duplicate setup prose or URLs in the Help renderer. Help and Settings rea
 ## Accessibility
 
 - The prompt's accessible name includes the missing provider and action.
-- The focused provider row has a visible 2px `blue` focus outline in addition to the persistent highlight.
+- The focused provider row has a visible 2px `info` focus outline in addition to the persistent highlight.
 - Announce blocked prompts with `role="alert"`; degraded prompts use `role="status"`.
 - The inline help disclosure is a real button with `aria-expanded` and `aria-controls`.
 - Highlight and focus carry the orientation; never rely on colour alone.

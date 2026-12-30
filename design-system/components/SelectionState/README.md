@@ -31,9 +31,9 @@ Quiet, specific, steady, familiar. State should be obvious without making the pa
 | `sunken` | `#eeede8` | `#1b1d23` | Hover on an idle row |
 | `line` | `#e3e1db` | `#2c3039` | Dividers and unchecked checkbox border |
 | `ink` | `#252a38` | `#e9e6df` | Primary text |
-| `muted` | `#677181` | `#9aa1ad` | Idle row number and secondary text |
+| `muted` | `#5c6675` | `#9aa1ad` | Idle row number and secondary text |
 | `action-bg` | `#e7ecf3` | `#232a36` | Current row; checked checkbox fill |
-| `action-line` | `#7e8fae` | `#9fb0cf` | Selected border, check and focus outline |
+| `action-line` | `#7e8fae` | `#9fb0cf` | Selected border and check |
 | `action-ink` | `#526787` | `#a9bbd6` | Current-row leading bar and number |
 
 Type stays on the system sans stack. Row numbers and labels use the existing Step 3 sizes; this change does not resize text. Spacing uses the shared row grid: `s-4` (16px) inline padding, a 24px centred number column and `s-3` (12px) gap.
@@ -47,7 +47,7 @@ Type stays on the system sans stack. Row numbers and labels use the existing Ste
 | Rest | `paper`, bottom `line` divider | `muted`, 500 | Plain text; no white field, border or ring |
 | Hover | `sunken`; divider unchanged | unchanged | Text stays plain; pointer cursor reflects the actual target |
 | Current / editing | `action-bg` plus inset 3px `action-ink` leading bar | `action-ink`, 600 | Only the active text target becomes `surface` with the existing blue edit ring |
-| Keyboard focus on thumbnail or delete control | Row state is unchanged unless an editor is open | unchanged | The focused control gets the normal 2px `blue` / `action-line` outline with 2px offset |
+| Keyboard focus on thumbnail or delete control | Row state is unchanged unless an editor is open | unchanged | The focused control gets the normal 2px `info` outline with 2px offset |
 | Dragging | Existing drag opacity and drop indicator win | unchanged | End editing before drag starts |
 
 Interaction contract:
@@ -77,7 +77,7 @@ The checkbox itself carries selected state. Its label row remains a neutral list
 | Unchecked hover | Border remains `line` | `sunken` hover only |
 | Checked | `action-bg`, 1px `action-line` border, `action-line` check | Transparent; no persistent blue fill |
 | Pointer focus | Same as checked/unchecked state | No visible focus ring |
-| Keyboard focus | 2px `action-line` outline, 2px offset around the checkbox | No row outline |
+| Keyboard focus | 2px `info` outline, 2px offset around the checkbox | No row outline |
 | Disabled | Not used on this screen | If introduced later, define it separately rather than lowering opacity ad hoc |
 
 Interaction contract:

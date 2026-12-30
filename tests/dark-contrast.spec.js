@@ -137,3 +137,21 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const [mode, time, muted, info] of [
+  ['light', DAY, 'rgb(92, 102, 117)', 'rgb(82, 103, 135)'],
+  ['dark', NIGHT, 'rgb(154, 161, 173)', 'rgb(169, 187, 214)'],
+]) {
+  test(`${mode} Settings uses legible hint text and focus colors`, async ({ page }) => {
+    await page.clock.setFixedTime(time);
+    await openApp(page);
+    await page.click('#sidebar [data-page="settings"]');
+    const key = page.locator('#key-claude');
+    await expect(page.locator('.settings-note')).toHaveCSS('color', muted);
+    expect(await key.evaluate(el => getComputedStyle(el, '::placeholder').color)).toBe(muted);
+    await key.focus();
+    await expect(key).toHaveCSS('box-shadow', info + ' 0px 0px 0px 2px');
+    await page.keyboard.press('Tab');
+    await expect(page.locator(':focus')).toHaveCSS('outline-color', info);
+  });
+}
