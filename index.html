@@ -1587,8 +1587,15 @@ function guardNumbers(text,source,L){const have=new Set((source.match(NUM_RE)||[
 const defendKey=()=>textKey(state.lang+JSON.stringify(getScenes().map(s=>[s.job,s.ev]))+storyKey());
 async function draftDefend(){if(!aiReady('claude')||aiTask)return;const key=defendKey();if(defTried===key)return;const L=state.lang,values=storyValues(),open=getScenes().map((s,i)=>({s,i,f:FOUNDATION.find(x=>x.id===s.job)})).filter(x=>x.f&&!(state.defend?.[x.i]||'').trim());if(!open.length)return;defTried=key;const task=startAiTask('defend','defend');try{const out=await claudeJSON('draft-defend',{language:L,purpose:state.purpose,audience:audienceLabel(),questions:open.map(({s,i,f})=>({index:i,question:f.probe[L==='zh'?0:1],evidence:s.ev||'stated',answer:values[f.id]||''})),story:STORY_IDS.map(id=>({id,answer:values[id]||''}))},DEFEND_SCHEMA,task.ctl.signal);if(!aiLive(task))return;const want=new Set(open.map(x=>x.i)),source=Object.values(values).join('\n');state.defend=state.defend||{};state.defIsDraft=state.defIsDraft||{};(Array.isArray(out.answers)?out.answers:[]).forEach(a=>{const text=typeof a?.text==='string'?a.text.trim():'';if(!want.has(a?.index)||!text||(state.defend[a.index]||'').trim())return;want.delete(a.index);state.defend[a.index]=guardNumbers(text,source,L);state.defIsDraft[a.index]=true});persist()}catch(err){if(aiLive(task))state.aiError={page:'defend',provider:err.provider,kind:err.kind,text:err.message}}finally{if(aiTask===task){endAiTask(task);aiRefresh()}}}
 const slidesKey=()=>textKey(state.lang+storyKey());
-function applySlides(out,L,values,sc=getScenes()){const source=Object.values(values).join('\n');let n=0;(Array.isArray(out?.slides)?out.slides:[]).forEach(item=>{const id=item?.id;if(!SCENE_ORDER.includes(id)||!(values[id]||'').trim())return;const s=sc.find(x=>x.job===id);if(!s||s.userEdited)return;const ti=typeof item.title==='string'?guardNumbers(item.title.trim().replace(/[。．.!！？?]$/,''),source,L):'',pts=Array.isArray(item.points)?item.points.map(p=>typeof p==='string'?guardNumbers(p.trim(),source,L):'').filter(Boolean):[],br=typeof item.bridge==='string'?guardNumbers(item.bridge.trim(),source,L):'',sy=typeof item.say==='string'?guardNumbers(item.say.trim(),source,L):'';const result=id==='outcome',numeric=x=>result&&resultNumbers.hasAmount(x);
- if(ti){s[L]=generatedTitle(s,ti,L,true);n++}if(pts.length){s[L+'p']=pts.join('\n');n++}if(br||s.job==='stake')s[L+'b']=s.job==='stake'||numeric(br)?'':br;if(s[L+'sd'])invalidateSpeech(s,L);if(sy&&!s[L+'s']){if(result)s[L+'Generated']=true;s[L+'s']=numeric(sy)?neutralResult(L):sy;s[L+'sd']=true;n++}});if(n&&!state.scriptEdited[L])state.script[L]=talkDraft();return n}
+function applySlides(out,L,values,sc=getScenes()){let n=0;(Array.isArray(out?.slides)?out.slides:[]).forEach(item=>{const id=item?.id;if(!SCENE_ORDER.includes(id)||!(values[id]||'').trim())return;const s=sc.find(x=>x.job===id);if(!s||s.userEdited)return;
+ const source=values[id],result=id==='outcome';
+ const guard=(text,fallback='')=>{
+  const checked=guardNumbers(text,source,L);
+  if(result)return checked;
+  return checked!==text||resultNumbers.unsupported(text,source)?fallback:checked
+ };
+ const ti=typeof item.title==='string'?guard(item.title.trim().replace(/[。．.!！？?]$/,'')) :'',pts=Array.isArray(item.points)?item.points.map(p=>typeof p==='string'?guard(p.trim(),source) :'').filter(Boolean):[],br=typeof item.bridge==='string'?guard(item.bridge.trim()) :'',sy=typeof item.say==='string'?guard(item.say.trim()) :'';const numeric=x=>result&&resultNumbers.hasAmount(x);
+ if(ti){s[L]=generatedTitle(s,ti,L,true);n++}if(pts.length){s[L+'p']=pts.join('\n');n++}if(item.bridge||s.job==='stake')s[L+'b']=s.job==='stake'||numeric(br)?'':br;if(s[L+'sd'])invalidateSpeech(s,L);if(sy&&!s[L+'s']){if(result)s[L+'Generated']=true;s[L+'s']=numeric(sy)?neutralResult(L):sy;s[L+'sd']=true;n++}});if(n&&!state.scriptEdited[L])state.script[L]=talkDraft();return n}
 async function draftSlides(force=false){const prov=storyProvider();if(!prov||aiTask)return;const L=state.lang,key=slidesKey(),sc=getScenes(),values=storyValues();if(!Object.values(values).some(v=>(v||'').trim()))return;if(!force&&(state.slidesDrafted===key||slidesTried===key||!sc.some(s=>s.job&&!s.userEdited)))return;slidesTried=key;const task=startAiTask('slides','build');try{const out=await aiJSON('story-slides',{language:L,purpose:state.purpose,audience:audienceLabel(),duration:state.duration||'',answers:SCENE_ORDER.map(id=>{const f=FOUNDATION.find(x=>x.id===id);return {id,question:f.q[L==='zh'?0:1],answer:values[id]||''}}),three:state.three.filter(x=>(x||'').trim()),skill:CASE_STUDY_SKILL},SLIDES_SCHEMA,task.ctl.signal,prov);if(!aiLive(task))return;if(applySlides(out,L,values,sc)){state.slidesDrafted=key;persist()}}catch(err){if(aiLive(task)){slidesTried=null;state.aiError={page:'build',provider:err.provider,kind:err.kind,text:err.message}}}finally{if(aiTask===task){endAiTask(task);aiRefresh()}}}
 const pages=['dump','story','build','defend','publish'];
 const PHASES=[['plan',['dump','story'],'构思','Plan it'],['make',['build'],'制作','Make it'],['tell',['defend','publish'],'讲述','Tell it']];
@@ -1643,7 +1650,18 @@ const enNumber='\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|elev
 const numeral='[零〇一二两三四五六七八九十百千万亿半]+(?:点[零〇一二三四五六七八九]+)?';
 const unit='(?:milliseconds?\\b|(?:thousand|million|billion)(?: +(?:users?|people|customers?))?\\b|个半小时|天半|小时半|[km](?: +users?)?\\b|h\\b|‰|percent\\b|'+Q_UNIT+')';
 const token=new RegExp('([+−负正-]?(?:[百千]分之)?(?:'+Q_MONEY+'|'+Q_DIGITS+'|'+numeral+'|'+enNumber+'))(?:[ \\t]*('+unit+'))?','gi');
-const sources=x=>String(x||'').split(/(?<=[。！？!?；;]|(?<!\bapprox)\.(?!\d))\s*|\n+/i).map(x=>x.trim()).filter(Boolean);
+// A line break in a compound quantity is not a new candidate.
+const continuation=new RegExp('^(?:'+token.source+')','i');
+function sources(text){
+ const lines=[];
+ for(const part of String(text||'').split(/(?<=[。！？!?；;]|(?<!\bapprox)\.(?!\d))\s*|\n+/i)){
+  const line=part.trim(),prev=lines.at(-1);
+  if(!line)continue;
+  if(prev&&!/[。！？!?；;.]$/.test(prev)&&continuation.test(line))lines[lines.length-1]+='\n'+line;
+  else lines.push(line)
+ }
+ return lines
+}
 const pageText=(s,L)=>JSON.stringify([s[L]||'',s[L+'p']||'']);
 function sourceAnswer(s){
  const f=FOUNDATION.find(f=>f.id===s.job);
@@ -1651,18 +1669,21 @@ function sourceAnswer(s){
 }
 const signature=cs=>JSON.stringify([...new Set(cs.map(c=>c.src))]);
 // Ambiguous wording stays intact as a quote. Only the user can supply its value.
-// The token includes attached signs. A separate modifier would be lost
-// when copying the token alone, so offer the complete sentence for editing.
-const modifier=/(?:[\d/.＋－+−–—~～≈≃≲≳±<>＜＞≤≥≦≧-]|[<>]=|负|正|少于|低于|高于|超过|至少|至多|最多|最少|约|近|不到|小于|大于|不及|不满|不足|至多为|至少为|以上|以下|大概|将达|\b(?:out\s+of|minus|plus|negative|positive|under|over|below|above|(?:less|more|fewer|greater|higher|lower)\s+than|at\s+(?:least|most)|up\s+to|nearly|about|around|approx(?:imately)?|roughly|almost|between|circa))\s*$/i;
+// Fail closed. A quantity must be a whole statement, or follow a
+// supported introduction. A second value requires an explicit relation.
+const singleLead=/(?:^|[了是]|达到|降到|缩短到|完成率|等待|(?:率|度|时间|结果|收益)为|\b(?:completion|by|reached|is|was|fell|fell\s+to|rose\s+to))\s*$/i;
+const changeLead=/(?:从|^from|\b(?:rose|fell|went|cut|dropped|grew|reduced|increased|decreased)\s+from)\s*$/i;
+const endMark=/^\s*[。！？!?；;.,]*\s*$/;
+const manualOnly=src=>[{src,manual:true}];
+const canConfirm=cs=>cs.length===1&&!cs[0].manual;
 function amounts(src){
  if(src.length>4096)return /[0-9０-９%％零一二三四五六七八九十]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(src)?[{src,manual:true}]:[];
- const manual=[{src,manual:true}];
- // Keep ambiguous clauses editable alongside a separate, explicit change.
- // Neither clause can turn the whole sentence into a one-click suggestion.
+ const manual=manualOnly(src);
+ // Two separate changes may share a sentence. Preserve the source quote.
  const clauses=src.split(/[，,](?!\d)/);
- if(clauses.length>1&&clauses.some(x=>/从|由|\b(?:from|became)\b/i.test(x))){
-  const choices=clauses.flatMap(x=>amounts(x).map(c=>({...c,src})));
-  if(choices.length>1&&choices.some(c=>c.manual)&&choices.some(c=>c.v?.length===4))return choices
+ if(clauses.length>1&&clauses.some(part=>/从|\bfrom\b/i.test(part))){
+  const choices=clauses.flatMap(x=>amounts(x.trim()).map(c=>({...c,src})));
+  if(choices.length>1&&choices.some(c=>c.v?.length===4)&&choices.every(c=>c.manual||c.v.length===4))return choices
  }
  if(/\b(?:a (?:third|quarter|half)|doubled?|tripled?|halved?|quadrupled?|(?:two|three|four|five|six|seven|eight|nine|ten)fold)\b|翻倍|翻番|分之|[０-９]/i.test(src))return manual;
  const nums=[];
@@ -1670,26 +1691,20 @@ function amounts(src){
   const before=src.slice(0,m.index),after=src.slice(m.index+m[0].length);
   if(/^one$/i.test(m[1])&&/\bno\s+$/i.test(before))continue;
   if(m[1]==='一'&&((/进$/.test(before)&&m[2]==='步')||(!m[2]&&(/统$/.test(before)||/^[起样直定些般致]/.test(after)))))continue;
-  if(!m[2]||m[0].length>24||modifier.test(before))return manual;
+  if(!m[2]||m[0].length>24||!/^([0-9零〇一二两三四五六七八九十百千万亿半]|[a-z])/i.test(m[1]))return manual;
   nums.push(m)
  }
- const out=[];
- for(let i=0;i<nums.length;i++){
-  const m=nums[i],n=nums[i+1],end=m.index+m[0].length;
-  const link=src.slice(end,n?.index).trim();
-  const change=/^(?:→|->|became|(?:缩短|降低|下降|提高|上升|提升|增加|降|升|减|增)[到至])$/i.test(link)||/^to$/i.test(link)&&/\b(?:rose|fell|cut|went|dropped|grew|reduced|increased|decreased)\b/i.test(src);
-  const range=/^(?:至|到|to|and|–|~)$/i.test(link)&&/不等|之间|范围|\b(?:ranges?|ranging|between)\b/i.test(src);
-  const boundary=/^\s*(?:$|[，。！？!?；;、：:)]|[.,](?!\d))/;
-  if(n&&(change||range)){
-   const tail=src.slice(n.index+n[0].length);
-   if(!boundary.test(tail)||range&&m[2]!==n[2])return manual;
-   out.push({src,v:range?[m[1],m[2],n[1],'','range']:[m[1],m[2],n[1],n[2]]});i++
-  }else{
-   if(!boundary.test(src.slice(end)))return manual;
-   out.push({src,v:[m[1],m[2]],literal:m[0]})
-  }
- }
- return out
+ if(!nums.length)return [];
+ if(nums.length>2)return manual;
+ const [m,n]=nums,lead=src.slice(0,m.index),end=m.index+m[0].length;
+ if(!n)return singleLead.test(lead)&&endMark.test(src.slice(end))?[{src,v:[m[1],m[2]],literal:m[0]}]:manual;
+ const link=src.slice(end,n.index).trim(),tail=src.slice(n.index+n[0].length).trim();
+ const range=(/^到$/.test(link)&&/^之间[。！？!?；;.]*$/.test(tail)&&singleLead.test(lead))||
+  (/\bbetween\s+$/i.test(lead)&&/^and$/i.test(link)&&endMark.test(tail));
+ if(range&&m[2]===n[2])return [{src,v:[m[1],m[2],n[1],'','range']}];
+ if(changeLead.test(lead)&&/^(?:to|(?:缩短|降低|下降|提高|上升|提升|增加|降|升|减|增)?[到至])$/i.test(link)&&endMark.test(tail))
+  return [{src,v:[m[1],m[2],n[1],n[2]]}];
+ return manual
 }
 function candidates(s,L){
  const body=String(s[L+'p']||''),title=String(s[L]||''),lines=new Set(sources(body));
@@ -1742,7 +1757,7 @@ const join=(n,u)=>{n=(n||'').trim();u=(u||'').trim();return !n?'':u&&!/^(?:[kmh]
 const show=v=>v[4]==='range'?join(v[0]+'–'+v[2],v[1]):v.length===4?join(v[0],v[1])+' → '+join(v[2],v[3]):join(v[0],v[1]);
 const act=(a,label,cls='secondary',x='')=>`<button type="button" class="${cls}" data-num="${a}" ${x}>${label}</button>`;
 function askOne(){const c=cands()[0];return [t('这是你的结果吗？','Is this your result?'),'',`<p class="num-value" id="numValue">${esc(c.manual?t('自己填一个','Add a number'):(c.literal||show(c.v)))}</p><p class="num-src">${t('来自你的材料：','From your notes: ')}${t('「','“')}${esc(c.src)}${t('」','”')}</p><div class="num-actions" role="group" aria-labelledby="numValue">${act('yes',t('是','Yes'))}${act('edit',t('改一下','Edit'))}${act('no',t('不用','Skip'))}</div>`]}
-function askMany(){const cs=cands();return [cs.length===1?t('填上你的结果数字。','Add your result number.'):t('哪个是你的结果？','Which one is your result?'),cs.length===1?'':t(`你的材料里有 ${cs.length} 个数字，选一个放到页面上。`,`Your notes have ${cs.length} numbers. Pick one for the slide.`),`<div class="num-list" role="radiogroup" aria-label="${t('材料里的数字','Numbers in your notes')}">${cs.map((c,i)=>`<div class="num-opt" role="radio" aria-checked="${view.pick===i}" tabindex="${(view.pick<0?0:view.pick)===i?0:-1}" data-num="pick:${i}"><b>${esc(c.manual?t('自己填一个','Add a number'):(c.literal||show(c.v)))}</b><span>${t('「','“')}${esc(c.src)}${t('」','”')}</span></div>`).join('')}</div><div class="num-actions">${act('use',t('用这个','Use this'),'secondary',view.pick<0?'disabled':'')}${act('edit',t('改一下','Edit'),'secondary',view.pick<0?'disabled':'')}${act('no',t('都不用','Skip all'))}</div>`]}
+function askMany(){const cs=cands();return [cs.length===1?t('填上你的结果数字。','Add your result number.'):t('哪个是你的结果？','Which one is your result?'),cs.length===1?'':t(`你的材料里有 ${cs.length} 个数字，选一个放到页面上。`,`Your notes have ${cs.length} numbers. Pick one for the slide.`),`<div class="num-list" role="radiogroup" aria-label="${t('材料里的数字','Numbers in your notes')}">${cs.map((c,i)=>`<div class="num-opt" role="radio" aria-checked="${view.pick===i}" tabindex="${(view.pick<0?0:view.pick)===i?0:-1}" data-num="pick:${i}"><b>${esc(c.manual?t('自己填一个','Add a number'):(c.literal||show(c.v)))}</b><span>${t('「','“')}${esc(c.src)}${t('」','”')}</span></div>`).join('')}</div><div class="num-actions">${cs.length===1?'':act('use',t('用这个','Use this'),'secondary',view.pick<0?'disabled':'')+act('edit',t('改一下','Edit'),'secondary',view.pick<0?'disabled':'')}${act('no',t('都不用','Skip all'))}</div>`]}
 function askNone(){return [t('没找到结果数字。','No result number found.'),t('可以自己填一个。不填，这一页就不放大数字。','Add one yourself. If you don’t, this slide has no big number.'),`<div class="num-actions" style="margin-top:0">${act('edit',t('自己填一个','Add a number'))}</div>`]}
 const getDraft=()=>view.draft||(view.draft={mode:'one',a:'',au:'',b:'',bu:''});
 function draftStat(){const d=getDraft();if(d.mode==='one')return join(d.a,d.au);if(!d.a.trim()||!d.b.trim())return '';return d.mode==='change'?join(d.a,d.au)+' → '+join(d.b,d.bu):join(d.a.trim()+'–'+d.b.trim(),d.au)}
@@ -1751,18 +1766,19 @@ const outHTML=()=>{const v=draftStat();return view.err&&!v?`<span class="num-err
 function editor(){const d=getDraft(),U=t('单位','Unit'),modes=[['one',t('一个数','One number')],['change',t('前后变化','Before → after')],['range',t('范围','Range')]];
  const pair=(...f)=>`<div class="num-pair ${f.length<2?'one':''}">${f.join('')}</div>`,mid=x=>`<span class="num-to" aria-hidden="true">${x}</span>`;
  const f=d.mode==='one'?pair(field('a',t('数字','Number')),field('au',U,t('如 天、%','e.g. days, %'))):d.mode==='change'?pair(field('a',t('原来','Before')),field('au',U))+mid('→')+pair(field('b',t('现在','After')),field('bu',U)):pair(field('a',t('最低','Lowest')))+mid('–')+pair(field('b',t('最高','Highest')),field('au',U));
- return [t('把数字改对。','Fix the number.'),'',`<div class="seg" role="group" aria-label="${t('写法','Format')}">${modes.map(([k,n])=>`<button type="button" class="${d.mode===k?'on':''}" aria-pressed="${d.mode===k}" data-num="mode:${k}">${n}</button>`).join('')}</div><div class="num-form">${f}</div><p class="num-out" id="numOut" aria-live="polite">${outHTML()}</p><div class="num-actions">${act('save',t('保存','Save'))}${act('cancel',t('取消','Cancel'),'text-link')}${view.status==='done'?act('no',t('不用','Skip'))+act('reselect',t('重新选','Choose again'),'text-link'):''}</div>`]}
+ const quote=view.status!=='done'&&chosen()?.manual?chosen().src:'';
+ return [quote?t('填上你的结果数字。','Add your result number.'):t('把数字改对。','Fix the number.'),'',`${quote?`<p class="num-src">${esc(quote)}</p>`:''}<div class="seg" role="group" aria-label="${t('写法','Format')}">${modes.map(([k,n])=>`<button type="button" class="${d.mode===k?'on':''}" aria-pressed="${d.mode===k}" data-num="mode:${k}">${n}</button>`).join('')}</div><div class="num-form">${f}</div><p class="num-out" id="numOut" aria-live="polite">${outHTML()}</p><div class="num-actions">${act('save',t('保存','Save'))}${act('cancel',t('取消','Cancel'),'text-link')}${view.status==='done'?act('no',t('不用','Skip'))+act('reselect',t('重新选','Choose again'),'text-link'):''}</div>`]}
 function panel(s,i){
  if(sceneType(s,i)!=='number')return {};
  const r=info(s,i);
  if(view.key!==r.key||view.sig!==r.sig||view.scene!==s)view={pick:-1,scene:s};
  Object.assign(view,r,{i});
- if(s.numberStale)return {ask:t('回答已更新，请核对这一页。','Your answer changed. Check this slide.'),html:`<div class="num-block"><p class="num-src">${t('旧页面：','Previous slide: ')}${esc(s[state.lang+'p']||'')}</p><p class="num-src">${t('最新回答：','Latest answer: ')}${esc(sourceAnswer(s))}</p><div class="num-actions">${act('refresh',t('用最新回答更新这一页','Update this slide from the answer'))}</div></div>`};
+ if(s.numberStale)return {ask:t('回答已更新，请核对这一页。','Your answer changed. Check this slide.'),html:`<div class="num-block"><p class="num-src">${t('旧页面：','Previous slide: ')}${esc(s[state.lang+'p']||'')}</p><p class="num-src">${t('最新回答：','Latest answer: ')}${esc(sourceAnswer(s))}</p><div class="num-actions">${act('refresh',t('用最新回答更新这一页','Update this slide from the answer'))}${act('keep',t('保留我的页面','Keep my slide'))}</div></div>`};
  if(!view.editing&&(view.status==='done'||view.status==='skipped')){
   const d=view.status==='done';
   return {html:`<p class="num-status"><span>${d?t(`已放到页面上：${esc(view.stat)}`,`On the slide: ${esc(view.stat)}`):t('没用材料里的数字，这一页不放大数字。','No number used. This slide has no big number.')}</span>${act('again',d?t('改一下','Edit'):t('重新选','Choose again'),'text-link')}</p>`}
  }
- const [ask,detail,body]=view.editing?editor():view.cs.length===1&&!view.cs[0].manual?askOne():view.cs.length?askMany():askNone();
+ const [ask,detail,body]=view.editing?editor():canConfirm(view.cs)?askOne():view.cs.length?askMany():askNone();
  return {ask:view.editing&&!view.cs.length?t('填上你的结果数字。','Add your result number.'):ask,detail,html:`<div class="num-block">${body}</div>`}
 }
 function link(s,i){
@@ -1803,7 +1819,10 @@ function remind(action){
  m.querySelector('[data-num^=review]').focus();return true
 }
 function accept(){const c=chosen();if(c?.manual)return actions.edit();if(c){view.draft=toDraft(c.v);finish((c.literal||show(c.v)))}}
-const actions={refresh:()=>{
+const actions={keep:()=>{
+ delete view.scene.numberStale;
+ set({pick:-1,editing:false,draft:null},'#content [data-num=yes], #content .num-opt, #content [data-num=edit]')
+},refresh:()=>{
  const s=view.scene,L=state.lang;
  s[L+'p']=sourceAnswer(s);s[L]=t('项目带来的变化','What changed');
  s.ev=s[L+'p']?'stated':'missing';delete s.numberStale;
@@ -1832,7 +1851,11 @@ window.addEventListener('keydown',e=>{if(imeKey(e)||e.metaKey||e.ctrlKey||e.altK
  if(T.matches?.('.num-opt')){const n=cands().length,i=+T.dataset.num.split(':')[1],to={ArrowDown:i+1,ArrowRight:i+1,ArrowUp:i-1,ArrowLeft:i-1,Home:0,End:n-1}[e.key];if(to!==undefined){stop();const next=T.parentNode.children[(to+n)%n];T.tabIndex=-1;next.tabIndex=0;next.focus()}else if(e.key===' '){stop();actions.pick(i)}else if(e.key==='Enter'){stop();view.pick===i?actions.use():actions.pick(i)}return}
  if(view.editing&&T.closest?.('.num-block')){if(e.key==='Escape'){stop();cancel()}else if(e.key==='Enter'&&T.matches('input')){stop();save()}}},true);
 const hasAmount=text=>typeof text==='string'&&amounts(text).length>0;
-return {panel,link,info,hero,pending,needed,hasAmount,forExport,reset(){view={};reminded=''}}
+function unsupported(text,source){
+ const evidence=new Set([...source.matchAll(token)].map(m=>m[0].toLowerCase()));
+ return [...text.matchAll(token)].some(m=>(m[2]||/^[a-z]/i.test(m[1]))&&!evidence.has(m[0].toLowerCase()))
+}
+return {panel,link,info,hero,pending,needed,hasAmount,unsupported,forExport,reset(){view={};reminded=''}}
 })();
 
 function sceneStat(s,i=getScenes().indexOf(s)){return resultNumbers.hero(s,i)}
@@ -1877,7 +1900,7 @@ function getScenes(){
 function thumbHTML(type){const k={statement:'<b class="eb"></b><b class="hl"></b><b class="ln"></b><b class="ln s"></b>',comparison:'<b class="card"><i class="av"></i><i class="tx"></i><i class="tx s"></i></b><b class="arr">↔</b><b class="card dk"><i class="av"></i><i class="tx"></i><i class="tx s"></i></b>',diagram:'<b class="dot d1"></b><b class="ar"></b><b class="dot d2"></b><b class="ar"></b><b class="dot d3"></b>',number:'<b class="num">3×</b><b class="trk"><i class="on"></i><i></i><i></i></b>',image:'<b class="sun"></b><b class="m1"></b><b class="m2"></b>'}[type]||'';return `<div class="thumb t-${type}" aria-hidden="true">${k}</div>`}
 const SAMPLE_KEYS=['numberChoices','brief','answers','purpose','duration','found','three','gapsAccepted','storyState','script','scriptEdited','scenes','slidesDrafted','direction','approved','defend','followups','skippedFollowups','mapStale'];
 function clearSample(){const snap=state.preSample||{};SAMPLE_KEYS.forEach(k=>{state[k]=k in snap?JSON.parse(JSON.stringify(snap[k])):(Array.isArray(state[k])?(k==='three'?['','','']:[]):typeof state[k]==='object'&&state[k]!==null?{}:typeof state[k]==='boolean'?false:k==='storyState'?'draft':(k==='scenes'||k==='slidesDrafted')?null:'')});state.sample=false;state.preSample=null;state.focus=null;state.threeFocus=null;state.editing=null;state.draftFrom=null;state.draftMoved=false;state.feedback=null;state.undo=null;slidesTried=null;persist();render();notify(t('示例已清除。','Sample cleared.'))}
-function loadSample(){if(!state.sample)state.preSample=JSON.parse(JSON.stringify(Object.fromEntries(SAMPLE_KEYS.map(k=>[k,state[k]]))));if(!state.sample)state.numberChoices={};resultNumbers.reset();state.sample=true;const zh=state.lang==='zh';state.brief=zh?'我为一家咨询公司的研究团队重新设计了 AI 辅助的研究到汇报流程。以前从客户访谈到给客户演示要花三天，资料散落在 Notion、Figma 和邮件里。':'I redesigned the research-to-presentation workflow for a consulting research team. Going from client interviews to a client deck took three days, with material spread across Notion, Figma and email.';state.purpose='interview';state.duration='10';state.found={stake:{text:zh?'客户每周要等三天才能看到研究结论，两个大客户因此推迟了续约讨论。':'Clients waited three days a week for findings; two large clients delayed renewal talks.'},reframe:{text:zh?'大家以为是工具太多，其实是步骤之间没人负责交接。':'Everyone blamed too many tools; the real gap was that nobody owned the hand-offs.'},challenge:{text:zh?'研究负责人反对，他担心 AI 生成的结论不可信，客户会质疑。':'The research lead pushed back; he worried AI-generated findings would not be trusted by clients.'},decision:{text:zh?'我放弃了全自动生成，改成每一步由研究员确认，代价是比纯自动慢一些。':'I gave up full automation and added a researcher check at each step, at the cost of some speed.'},outcome:{text:zh?'试点四周后，从三天缩短到四小时；研究团队开始复用我们的模板。':'After a four-week pilot, three days became four hours; the team started reusing our templates.'},wisdom:{text:zh?'我学到先让人信任流程，再谈效率。下次我会更早把反对的人拉进来。':'I learned to earn trust in the process before chasing speed. Next time I would bring the sceptic in earlier.'}};state.three=zh?['我能把模糊的问题拆清楚','我在取舍时判断清楚','我能推动事情落地']:['I break down messy problems','I make clear trade-offs','I get things shipped'];state.gapsAccepted=false;state.focus=null;state.threeFocus=null;state.scenes=null;state.slidesDrafted=slidesKey();slidesTried=state.slidesDrafted;state.script={};state.scriptEdited={};state.mapStale=false;state.storyState='approved';state.approved={map:true};state.dumpBeat=null;state.styleAsked=true;persist();render();notify(t('已载入示例项目，5 步都可以看了。','Sample project loaded. All five steps are open.'))}
+function loadSample(){if(!state.sample)state.preSample=JSON.parse(JSON.stringify(Object.fromEntries(SAMPLE_KEYS.map(k=>[k,state[k]]))));if(!state.sample)state.numberChoices={};resultNumbers.reset();state.sample=true;const zh=state.lang==='zh';state.brief=zh?'我为一家咨询公司的研究团队重新设计了 AI 辅助的研究到汇报流程。以前从客户访谈到给客户演示要花三天，资料散落在 Notion、Figma 和邮件里。':'I redesigned the research-to-presentation workflow for a consulting research team. Going from client interviews to a client deck took three days, with material spread across Notion, Figma and email.';state.purpose='interview';state.duration='10';state.found={stake:{text:zh?'客户每周要等三天才能看到研究结论，两个大客户因此推迟了续约讨论。':'Clients waited three days a week for findings; two large clients delayed renewal talks.'},reframe:{text:zh?'大家以为是工具太多，其实是步骤之间没人负责交接。':'Everyone blamed too many tools; the real gap was that nobody owned the hand-offs.'},challenge:{text:zh?'研究负责人反对，他担心 AI 生成的结论不可信，客户会质疑。':'The research lead pushed back; he worried AI-generated findings would not be trusted by clients.'},decision:{text:zh?'我放弃了全自动生成，改成每一步由研究员确认，代价是比纯自动慢一些。':'I gave up full automation and added a researcher check at each step, at the cost of some speed.'},outcome:{text:zh?'试点四周后，从三天缩短到四小时；研究团队开始复用我们的模板。':'After a four-week pilot, delivery fell from three days to four hours; the team started reusing our templates.'},wisdom:{text:zh?'我学到先让人信任流程，再谈效率。下次我会更早把反对的人拉进来。':'I learned to earn trust in the process before chasing speed. Next time I would bring the sceptic in earlier.'}};state.three=zh?['我能把模糊的问题拆清楚','我在取舍时判断清楚','我能推动事情落地']:['I break down messy problems','I make clear trade-offs','I get things shipped'];state.gapsAccepted=false;state.focus=null;state.threeFocus=null;state.scenes=null;state.slidesDrafted=slidesKey();slidesTried=state.slidesDrafted;state.script={};state.scriptEdited={};state.mapStale=false;state.storyState='approved';state.approved={map:true};state.dumpBeat=null;state.styleAsked=true;persist();render();notify(t('已载入示例项目，5 步都可以看了。','Sample project loaded. All five steps are open.'))}
 function talkFromDOM(root){const out=[],three=state.three.filter(x=>(x||'').trim());if(three.length)out.push('## '+t('要让对方记住','Make them remember'),three.map(x=>'- '+x).join('\n'));[...root.children].forEach(el=>{if(el.matches('h3.sr-sec'))out.push('## '+el.innerText.trim());else if(el.matches('h3.slide-row')){const n=el.querySelector('.sr-n')?.innerText.trim(),tt=el.querySelector('.sr-t')?.innerText.trim();out.push('## '+n+' · '+tt)}else if(el.tagName==='UL')out.push([...el.children].map(li=>'- '+li.innerText.trim()).filter(x=>x!=='- ').join('\n'));else if(el.innerText.trim())out.push(el.innerText.trim())});return out.join('\n\n')}
 function growComposer(){const ta=$('#guideText');if(!ta)return;ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,160)+'px'}
 function editComposer(){const ta=$('#guideText');if(!ta)return;ta.focus();const n=ta.value.length;ta.setSelectionRange(n,n);growComposer();ta.scrollTop=ta.scrollHeight}
@@ -1927,7 +1950,11 @@ function sayText(s,i){
  if(s[L+'s']&&!s[L+'sd'])return s[L+'s'];
  if(s.job==='outcome'&&s[L+'Generated']){
   const choice=resultNumbers.info(s,i,L);
-  if(choice.status==='done')return t('我的结果是','My result was ')+choice.stat+t('。','.');
+  if(choice.status==='done'){
+   const pair=choice.stat.split(' → ');
+   if(pair.length===2)return t(`我的结果是从 ${pair[0]}到 ${pair[1]}。`,`My result went from ${pair[0]} to ${pair[1]}.`);
+   return t('我的结果是 ','My result was ')+choice.stat+t('。','.')
+  }
   return s[L+'s']||t('项目带来了变化。','The project made a difference.')
  }
  return s[L+'s']||sayDraft(s,i)

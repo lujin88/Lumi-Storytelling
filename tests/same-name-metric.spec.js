@@ -171,7 +171,7 @@ test('reading copies preserve text and mark only result statements and quotes',a
 for(const [text,expected] of [
   ['等待一天半','一天半'],['15k users','15k users'],['两个半小时','两个半小时'],['6h','6h'],
   ['twenty minutes','twenty minutes'],['fifteen steps','fifteen steps'],
-  ['完成率为 30% 至 50% 之间。'],['完成率在 30% 至 50%。'],['完成率范围 30% 至 50%。','30–50%'],['Retention typically ranges from 40% to 60%.','40–60%'],
+  ['完成率为 30% 至 50% 之间。'],['完成率在 30% 至 50%。'],['完成率范围 30% 至 50%。'],['Retention typically ranges from 40% to 60%.'],['完成率为 30% 到 50% 之间。','30–50%'],['Retention is between 40% and 60%.','40–60%'],
   ['三成'],['五分之一'],['五家新客户'],['两页'],['a third'],['doubled'],['15xyz'],['八艘船'],
 ])test('whole quantity or source-only edit: '+text,async ({page})=>{
   await build(page,text);
@@ -320,12 +320,12 @@ test('one-click offers preserve the complete quantity across random unit boundar
       const n=choose(['3','50','1.5','200','1,250']),space=choose(['',' ','  ']);
       const unit=choose(['%','毫秒','milliseconds','days','分钟','million users','k','家','']);
       const rest=choose(['','',' foo',' 多条','/5',' out of 5',' 15 秒','xyz',' 盒']);
-      const prefix=i<800?'':choose(['负 ','正 ','- ','+ ','少于','低于','高于','超过','不超过','至少','最多','约','近','不到','将近','小于','大于','minus ','negative ','under ','over ','below ','above ','less than ','more than ','at least ','at most ','up to ','nearly ','about ','around ','approx. ','<','>','≤','≥','~','±']);
+      const prefix=i<800?choose(['是','达到 ','is ','by ','reached ','了']):choose(['几','数','上','第','几乎','iOS ','top ','several ','a few ','HK$','RMB ','负 ','正 ','- ','+ ','少于','低于','高于','超过','不超过','至少','最多','约','近','不到','将近','小于','大于','minus ','negative ','under ','over ','below ','above ','less than ','more than ','at least ','at most ','up to ','nearly ','about ','around ','approx. ','<','>','≤','≥','~','±']);
       const qty=n+space+unit;
       slide.zhp='结果 '+prefix+qty+rest+'。';
       const panel=document.createElement('div');panel.innerHTML=resultNumbers.panel(slide,4).html;
       const yes=panel.querySelector('[data-num=yes]');
-      if(yes&&(prefix||rest||!unit||unit==='家'||panel.querySelector('#numValue').textContent!==qty))bad.push(slide.zhp);
+      if(yes&&(i>=800||rest||!unit||unit==='家'||panel.querySelector('#numValue').textContent!==qty))bad.push(slide.zhp);
     }
     return bad;
   });
@@ -402,9 +402,10 @@ for(const [text,value,lang] of [
   for(const name of ['talk.md','storyboard.md'])expect(zip[name]).toContain(text);
 });
 
-for(const value of ['-35%','负35%','+35%','−35%'])test('one-click signed quantity survives download '+value,async ({page})=>{
+for(const value of ['-35%','负35%','+35%','−35%'])test('signed quantity requires entry and survives download '+value,async ({page})=>{
   await build(page,'收益为'+value+'。');
-  await expect(page.locator('#numValue')).toHaveText(value);await page.click('[data-num=yes]');
+  await expect(page.locator('[data-num=yes]')).toHaveCount(0);
+  await page.click('.num-opt');await page.fill('#num-a',value);await page.click('[data-num=save]');
   const zip=await files(page);
   expect(zip['index.html']).toContain('<div class="stat">'+value+'</div>');
   expect(Object.values(JSON.parse(zip['lumi-project.json']).numberChoices)[0].stat).toBe(value);
@@ -433,3 +434,53 @@ for(const lang of ['en','zh'])test('rewrite keeps the title neutral and warns on
   expect(zip['talk.md']).toContain(warning);expect(zip['talk.md']).toContain('Manual 42%');
   expect(zip['storyboard.md']).not.toContain(warning);expect(zip['storyboard.md']).toContain(body);
 });
+
+test('unknown introductions, deltas and adjacent values never expose a partial candidate',async ({page})=>{
+  await build(page,'完成率 42%。');
+  const cases=['访问量涨了几十倍。','活动吸引了几百人。','节省了数百万元。','参与的有上千人。','A few hundred users.','We reached several thousand people.','NPS rose 8 points to 52 points.','Churn fell 2% to 5%.','Usage grew by 20% to 60%.','NPS 提高 8 个百分点升到 52%。','Between launch and now, usage grew 20% and 30%.','上线第二天，投诉就停了。','第 3 周，全员用上了新流程。','Adopted by iOS 17 users.','We are in the top 5%.','同比是负 5%。','退货率变化 - 3%。','Growth was minus 5%.','Margin is - 5%.','误差控制在 ±5%。','收入 HK$3 million。','It brought in HK$3 million.','Revenue is RMB 3 million.','Call time is 2 hours, 15 minutes.','每周省 3 hrs，30 mins。','时长 2 小时\n15 分钟。','It took up to 3 days.'];
+  const bad=await page.evaluate(cases=>cases.filter(text=>{
+    const s=getScenes()[4];s.zhp=text;
+    const cs=resultNumbers.info(s,4).cs;
+    return cs.length!==1||!cs[0].manual||cs[0].src.replace(/\s/g,'')!==text.replace(/\s/g,'');
+  }),cases);
+  expect(bad).toEqual([]);
+});
+
+for(const lang of ['zh','en']){
+  const zh=lang==='zh';
+  test('manual card keeps the quote in the blank editor '+lang,async ({page})=>{
+    const text=zh?'访问量涨了几十倍。':'It reached several thousand users.';
+    await build(page,text,lang);
+    await expect(page.locator('[data-num=use], [data-num=edit]')).toHaveCount(0);
+    await page.click('.num-opt');
+    await expect(page.locator('.lesson h1')).toHaveText(zh?'填上你的结果数字。':'Add your result number.');
+    await expect(page.locator('.num-block .num-src')).toHaveText(text);
+    await expect(page.locator('#num-a')).toHaveValue('');
+  });
+  test('keep authored slide and confirm again after editing notes '+lang,async ({page})=>{
+    await build(page,'Completion was 71%.',lang);
+    await page.evaluate(()=>{const s=getScenes()[4];s[state.lang]='My title';s[state.lang+'p']='Completion 71%.';s.userEdited=true;render()});
+    await page.click('[data-num=yes]');
+    await page.evaluate(()=>{inlineSet('outcome','Completion was 71%. Extra detail.');render()});
+    await page.click('[data-num=keep]');
+    await expect(page.locator('[data-num=yes]')).toBeVisible();
+    await page.click('[data-num=yes]');
+    const zip=await files(page);
+    expect(zip['storyboard.md']).toContain('My title');expect(zip['storyboard.md']).toContain('Completion 71%.');
+    expect(zip['index.html']).toContain('<div class="stat">71%</div>');
+  });
+  test('each drafted slide uses its own evidence and full narration speaks a change '+lang,async ({page})=>{
+    const text=zh?'开发从 8 天降到 3 天。':'Time fell from 8 days to 3 days.';
+    await build(page,text,lang);
+    await page.evaluate(text=>{
+      const L=state.lang;state.scriptMode='full';
+      applySlides({slides:[{id:'outcome',title:'Result',points:[text],say:text},{id:'wisdom',title:text,points:[text],bridge:text,say:text}]},L,{outcome:text,wisdom:'Discuss first.'});
+      render();
+    },text);
+    await page.click('[data-num=yes]');
+    const zip=await files(page);
+    expect(zip['talk.md']).toContain(zh?'我的结果是从 8 天到 3 天。':'My result went from 8 days to 3 days.');
+    expect(zip['talk.md']).not.toContain('→');
+    expect(JSON.stringify(JSON.parse(zip['lumi-project.json']).scenes[5])).not.toContain(text);
+  });
+}
