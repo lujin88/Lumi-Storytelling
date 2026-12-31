@@ -16,10 +16,10 @@ test('loads with five steps and no page errors', async ({ page }) => {
 
 test('language toggle switches the UI to English', async ({ page }) => {
   await openApp(page);
-  await expect(page.locator('#content h1')).toContainText('这次用在哪');
+  await expect(page.locator('#content h1')).toContainText('讲讲你做过的一个项目');
   await page.locator('#sidebar [data-action="lang:en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#content h1')).not.toContainText('这次用在哪');
+  await expect(page.locator('#content h1')).not.toContainText('讲讲你做过的一个项目');
 });
 
 test('Cmd or Ctrl Enter leaves the last step 2 screen for slides', async ({ page }) => {
@@ -384,6 +384,7 @@ test('Enter or Esc that closes an input method stays in the slide field', async 
   await openApp(page);
   await clickSample(page);
   await page.click('#sidebar [data-page="build"]');
+  await showAll(page);
   const field = page.locator('#content [data-deck-field="title"]').first();
   await field.evaluate((el) => { el.contentEditable = 'true'; el.focus(); });
   for (const key of ['Enter', 'Escape']) {

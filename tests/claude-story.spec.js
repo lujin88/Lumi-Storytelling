@@ -219,7 +219,7 @@ test.describe('step 2 review and score', () => {
 
   test('ruleAudit measures 6-question completeness only (已填/未填), signal checks only decision and challenge for "我", and without key shows "接上 key 才能评内容"', async ({ page }) => {
     await openWithKeys(page, []);
-    await page.click('[data-action="firstRunSample"]');
+    await clickSample(page);
     await page.click('#sidebar [data-page="story"]');
     await expect(page.locator('.sc-label')).toHaveText('完整度');
     await expect(page.locator('.sc-num')).toContainText('6/6');
@@ -378,6 +378,7 @@ test.describe('busy line and cancel', () => {
   test('the busy line names the request, can be cancelled from the keyboard, and a late reply writes nothing', async ({ page }) => {
     const { errors } = await openSample(page);
     await page.click('#sidebar [data-page="build"]');
+    await page.click('[data-action="lessonAll"]');
     const before = await page.locator('#slide-0 h2').innerText();
     let pending = null;
     await page.route(CLAUDE, (route) => { pending = route; });

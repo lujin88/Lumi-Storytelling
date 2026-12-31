@@ -47,7 +47,7 @@ test('a: step 5 says ready once nothing is open', async ({ page }) => {
 
 test('b: step 3 warns when the script is far shorter than the chosen duration', async ({ page }) => {
   await sample(page);
-  const info = await page.evaluate(() => { go('build'); return talkCheck(); });
+  const info = await page.evaluate(() => { state.lessonAll = true; go('build'); return talkCheck(); });
   expect(info.short).toBe(true);
   expect(info.minutes).toBeLessThan(info.target);
   await expect(page.locator('#content')).toContainText(/讲稿约/);
@@ -63,6 +63,7 @@ test('c: reframe and challenge titles carry the turn, not a label or half of it'
 
 test('first open explains how to get a key and that it stays in the browser', async ({ page }) => {
   await openApp(page);
+  await page.evaluate(() => { state.lessonAll = true; render(); });
   const help = page.locator('.first-run .key-help');
   await expect(help).toBeVisible();
   await help.locator('summary').click();

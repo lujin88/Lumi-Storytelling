@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp, clickSample } = require('./helpers');
 
 // The page turns dark from 19:00 to 07:00 local time (applyTheme), so tests set the
 // clock. Lu, 2026-10-25: "Connect Claude" on the first-run card was light text on a
@@ -53,6 +53,7 @@ async function thumbTextColors(page) {
 test('dark mode: first-run card buttons are readable', async ({ page }) => {
   await page.clock.install({ time: NIGHT });
   const errors = await openApp(page);
+  await page.evaluate(() => { state.lessonAll = true; render(); });
   await expect(page.locator('html')).toHaveClass(/dark/);
   await expect(page.locator('[data-action="firstRunConnect"]')).toBeVisible();
   expect(await lowContrastButtons(page)).toEqual([]);
@@ -62,7 +63,7 @@ test('dark mode: first-run card buttons are readable', async ({ page }) => {
 test('dark mode: buttons on every step and settings are readable', async ({ page }) => {
   await page.clock.install({ time: NIGHT });
   const errors = await openApp(page);
-  await page.click('[data-action="firstRunSample"]');
+  await clickSample(page);
   const bad = [];
   for (const p of ['dump', 'story', 'build', 'defend', 'publish', 'settings']) {
     await page.click(`#sidebar [data-page="${p}"]`);
@@ -80,7 +81,7 @@ for (const style of ['empty', 'guizang', 'zara']) {
       const page = await browser.newPage();
       await page.clock.install({ time });
       const errors = await openApp(page);
-      await page.click('[data-action="firstRunSample"]');
+      await clickSample(page);
       await page.click('#sidebar [data-page="build"]');
       if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
       await page.selectOption('[data-style-pick]', style);
@@ -98,7 +99,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
   test(`${theme}: hovered follow-up question rows and slide titles meet 4.5:1 contrast`, async ({ page }) => {
     await page.clock.install({ time });
     const errors = await openApp(page);
-    await page.click('[data-action="firstRunSample"]');
+    await clickSample(page);
 
     const measureRatio = (locator) => locator.evaluate((el) => {
       const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);

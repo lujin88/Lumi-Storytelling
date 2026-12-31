@@ -15,6 +15,7 @@ for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 850 });
       await openApp(page, { storage: { 'lumi-workbench-v1': JSON.stringify({ lang }) } });
       await expect(page.locator('html')).toHaveAttribute('lang', lang === 'en' ? 'en' : 'zh-CN');
+      await page.evaluate(() => { state.dumpBeat = 'purpose'; render(); });
       await page.click('[data-action="purpose:interview"]');
       await page.click('[data-action="lessonNext"]');
       await page.click('[data-action="lessonSkip"]');
@@ -64,7 +65,7 @@ test('mobile slide rows keep 16px side padding', async ({ page }) => {
   await fillStepOne(page, NOTES);
   // The sidebar is off-canvas at this width; trigger its Slides link directly.
   await page.locator('#sidebar [data-page="build"]').evaluate((el) => el.click());
-  if (await page.locator('[data-action="lessonSkip"]').count()) await page.click('[data-action="lessonSkip"]');
+  if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
   const row = page.locator('#content .deck-row').first();
   await expect(row).toBeVisible();
   await expect(row).toHaveCSS('padding-left', '16px');
@@ -82,7 +83,7 @@ for (const [scheme, time] of [['light', '2026-10-25T10:00:00'], ['dark', '2026-1
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
     await fillStepOne(page, NOTES);
     await page.locator('#sidebar [data-page="build"]').evaluate((el) => el.click());
-    if (await page.locator('[data-action="lessonSkip"]').count()) await page.click('[data-action="lessonSkip"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await page.locator('[data-action="deckZoom:0"]').first().evaluate((el) => el.click());
     const modal = page.locator('#modal.wide');
     await expect(modal).toBeVisible();
@@ -116,6 +117,7 @@ for (const width of [390, 700, 1440]) {
 test('the text links on the first screen are at least 24px tall at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await openApp(page);
+  await page.evaluate(() => { state.dumpBeat = 'purpose'; render(); });
   for (const link of ['[data-action="firstRunSample"]', '.lesson-all .text-link'])
     expect((await page.locator('#content ' + link).boundingBox())?.height, link).toBeGreaterThanOrEqual(24);
 });

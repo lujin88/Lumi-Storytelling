@@ -574,7 +574,7 @@ const clipInfo = (page) => page.evaluate(() => {
     const v = document.querySelector(`video[data-lumi-video][src="assets/lumi/${src}.webm"]`), b = v.getBoundingClientRect();
     return { shown: v.getClientRects().length > 0, opacity: v.style.opacity, paused: v.paused, pinned: v.style.position === 'absolute', w: Math.round(b.width), h: Math.round(b.height), sw: v.style.width, sh: v.style.height };
   };
-  return { wave: one('wave'), think: one('think'), art: Math.round(document.querySelector('.lumi-guide').getBoundingClientRect().height) };
+  return { wave: one('wave'), think: one('think'), art: Math.round(document.querySelector('.lumi-guide, .voice-hero').getBoundingClientRect().height) };
 });
 
 test('a new clip with no frame after 1.5 s leaves the old clip on screen; it switches once the frame comes', async ({ page }) => {
@@ -646,7 +646,7 @@ test('while the preloaded think clip has no metadata yet, Lumi keeps her box siz
   await expect.poll(() => page.locator(WAVE).evaluate((v) => v.readyState)).toBeGreaterThanOrEqual(1);
   const box = () => page.evaluate(() => {
     const w = document.querySelector('video[src="assets/lumi/wave.webm"]'), t = document.querySelector('video[src="assets/lumi/think.webm"]'), h = (x) => Math.round(x.getBoundingClientRect().height);
-    return { wave: h(w), think: t.getClientRects().length ? h(t) : null, thinkState: t.readyState, thinkCss: t.style.cssText, art: h(document.querySelector('.lumi-guide')) };
+    return { wave: h(w), think: t.getClientRects().length ? h(t) : null, thinkState: t.readyState, thinkCss: t.style.cssText, art: h(document.querySelector('.lumi-guide, .voice-hero')) };
   });
   const before = await box();
   expect(before).toMatchObject({ think: null, thinkState: 0 });
@@ -925,7 +925,7 @@ test('the cheer clip on the download page stays inside the viewport and the page
 // Visual review of de57eae (D1): the "first slide" preview is the step 3 first slide, not a separate mock-up.
 test('the download preview shows the same first slide as step 3, scaled to fit at every width', async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => { if (!state.sample) loadSample(); go('build'); });
+  await page.evaluate(() => { if (!state.sample) loadSample(); state.lessonAll = true; go('build'); });
   const deckFirst = await page.locator('#content .deck-row[data-deck="0"] .deck-scale').innerHTML();
   await page.evaluate(() => go('publish'));
   expect(await page.locator('.dl-slide .deck-scale').innerHTML()).toBe(deckFirst);
@@ -970,7 +970,7 @@ test('the step 3 thumbnail, zoom modal and download preview show the first slide
     await page.evaluate(setup);
     for (const w of [390, 1000, 1512, 1905]) {
       await page.setViewportSize({ width: w, height: 900 });
-      await page.evaluate(() => go('build'));
+      await page.evaluate(() => { state.lessonAll = true; go('build'); });
       const build = await read('#content .deck-row[data-deck="0"] .deck-scale');
       await page.click('[data-action="deckZoom:0"]');
       await expect(page.locator('#modal .deck-zoom-scale .slide')).toBeVisible();
@@ -1006,7 +1006,7 @@ test('text outside the slide in the zoom modal keeps the dialog styles of other 
     await page.setViewportSize({ width: w, height: 900 });
     // Fresh page, plain modal first, so this compares against a modal that has never been wide.
     await openApp(page);
-    await page.evaluate(() => { if (!state.sample) loadSample(); go('build'); micGuide(); });
+    await page.evaluate(() => { if (!state.sample) loadSample(); state.lessonAll = true; go('build'); micGuide(); });
     await expect(page.locator('#modal h2')).toBeVisible();
     const plain = await probe();
     await page.evaluate(() => $('#modal').close());
@@ -1026,7 +1026,7 @@ test('a dialog opened after the zoom modal is back to its normal width', async (
   await page.setViewportSize({ width: 1512, height: 900 });
   await openApp(page);
   const width = () => page.evaluate(() => Math.round(document.querySelector('#modal').getBoundingClientRect().width));
-  await page.evaluate(() => { if (!state.sample) loadSample(); go('build'); micGuide(); });
+  await page.evaluate(() => { if (!state.sample) loadSample(); state.lessonAll = true; go('build'); micGuide(); });
   await expect(page.locator('#modal h2')).toBeVisible();
   const normal = await width();
   expect(normal, 'microphone guide before any zoom').toBe(540);
@@ -1109,7 +1109,7 @@ const STEPS = ['dump', 'story', 'build', 'defend', 'publish'];
 const VIEWS = [['one-question view', false], ['list view', true]];
 const visibleLumis = (page) => page.locator('#content [data-lumi]:not(.sc-face):visible, #content video[data-lumi-video]:visible');
 /** Open a step in the one-question view or in the list view. */
-const openStep = (page, step, all) => page.evaluate(([p, a]) => { state.lessonAll = a; go(p); }, [step, all]);
+const openStep = (page, step, all) => page.evaluate(([p, a]) => { state.lessonAll = a; if (p === 'dump' && !a && !state.brief.trim()) state.dumpBeat = 'purpose'; go(p); }, [step, all]);
 /** Every reply a step can show, at its longest. */
 const REPLIES = {
   dump: [['purpose', 'interview'], ['purpose', 'report'], ['purpose', 'portfolio'], ['duration', '30'], ['saved']],
@@ -1129,7 +1129,7 @@ for (const [view, all] of VIEWS) {
       await page.evaluate(() => { if (!state.sample) loadSample(); });
       const size = w > 720 ? 128 : 96;
       let ref = null;
-      for (const step of STEPS) {
+      for (const step of (all ? STEPS : ['dump', 'story', 'defend', 'publish'])) {
         await openStep(page, step, all);
         const at = `${w}px ${step}`;
         await expect(page.locator('#content .lumi-guide'), at).toHaveCount(1);
@@ -1225,7 +1225,7 @@ for (const [view, all] of VIEWS) {
         await page.setViewportSize({ width: w, height: 900 });
         await openApp(page);
         await page.evaluate((l) => { state.lang = l; state.sample = false; loadSample(); }, lang);
-        for (const step of STEPS) {
+        for (const step of (all ? STEPS : ['dump', 'story', 'defend', 'publish'])) {
           await openStep(page, step, all);
           const rows = await page.evaluate((keys) => {
             const g = document.querySelector('#content .lumi-guide'), b = g.querySelector('.guide-bubble'), next = document.querySelector('.lesson-coach') || g.parentElement.nextElementSibling;
@@ -1293,6 +1293,7 @@ test('the spoken reply is written to one live region that rendering never replac
   await expect(live).toHaveAttribute('role', 'status');
   expect(await page.evaluate(() => !document.querySelector('#content').contains(document.querySelector('#lumiLive')) && !document.querySelector('#content .guide [role="status"], #content .lumi-guide [role="status"]'))).toBe(true);
   await page.evaluate(() => {
+    state.dumpBeat = 'purpose'; render();
     window.__live = document.querySelector('#lumiLive'); window.__log = [];
     new MutationObserver(() => window.__log.push(window.__live.textContent)).observe(window.__live, { childList: true, characterData: true, subtree: true });
   });
@@ -1310,7 +1311,7 @@ test('the spoken reply is written to one live region that rendering never replac
 
 test('switching language while Lumi speaks switches the reply too, and leaves nothing in the old language', async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => { state.lang = 'en'; render(); });
+  await page.evaluate(() => { state.lang = 'en'; state.dumpBeat = 'purpose'; render(); });
   await page.locator('[data-action="purpose:portfolio"]').press('Enter');
   await expect(page.locator('.guide-say')).toHaveText('Easy to scan.');
   await page.evaluate(() => notify('Saved.'));
@@ -1420,7 +1421,7 @@ test('the question has normal letter spacing at every width', async ({ page }) =
     await page.evaluate(() => { state.lang = 'en'; loadSample(); });
     for (const step of STEPS) {
       await openStep(page, step, false);
-      expect(await page.locator('.lesson-bubble h1').evaluate((el) => getComputedStyle(el).letterSpacing), `${w}px ${step}`).toMatch(/^(normal|0px)$/);
+      expect(await page.locator('#content h1').evaluate((el) => getComputedStyle(el).letterSpacing), `${w}px ${step}`).toMatch(/^(normal|0px)$/);
     }
   }
 });
