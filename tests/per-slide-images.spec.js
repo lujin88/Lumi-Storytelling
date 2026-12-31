@@ -257,17 +257,19 @@ test('text stays readable over a white style background',async({page})=>{
   }
 });
 
-test('no text on an exported slide is smaller than 22px at 1920',async({page})=>{
+for(const source of ['gallery','empty'])test(source+': no text on an exported slide is smaller than 22px at 1920',async({page})=>{
   await editor(page);
+  await page.evaluate(v=>{state.visualSource=v;openZoom(0)},source);
   await page.setInputFiles(add,await imageFile(page,'teal'));await expect(page.locator('.photo-item')).toHaveCount(1);
   const html=await page.evaluate(()=>presentationExport()),deck=await page.context().newPage();
   await deck.setViewportSize({width:1920,height:1080});await deck.setContent(html);
-  const small=await deck.evaluate(()=>[...document.querySelectorAll('section *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(el).fontSize)<22).map(el=>el.outerHTML.slice(0,80)));
+  const small=await deck.evaluate(()=>[...document.querySelectorAll('section *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(el).fontSize)*(el.closest('.gallery-canvas')?.getBoundingClientRect().width/1280||1)<22).map(el=>el.outerHTML.slice(0,80)));
   expect(small).toEqual([]);
 });
 
-test('landscape, portrait and square images are shown whole beside the text',async({page})=>{
+for(const source of ['gallery','empty'])test(source+': landscape, portrait and square images are shown whole beside the text',async({page})=>{
   await editor(page);
+  await page.evaluate(v=>{state.visualSource=v},source);
   for(const [w,h] of [[1600,600],[600,1600],[500,500]]){
     await page.evaluate(()=>{getScenes()[1].photos=[];openZoom(1)});
     await page.setInputFiles(add,asFile(await solid(page,'#c33',w,h)));await expect(page.locator('.photo-item')).toHaveCount(1);
@@ -275,7 +277,7 @@ test('landscape, portrait and square images are shown whole beside the text',asy
     await deck.setViewportSize({width:1920,height:1080});await deck.setContent(html);
     for(const [where,root] of [[page,'#modal .slide'],[deck,'#slide-1']]){
       const box=await where.locator(root).evaluate(el=>{
-        const img=el.querySelector('.slide-gallery img'),r=img.getBoundingClientRect(),s=el.getBoundingClientRect(),text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
+        const img=el.querySelector(':is(.slide-gallery,.gallery-art) img'),r=img.getBoundingClientRect(),s=el.getBoundingClientRect(),text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
         return {fit:getComputedStyle(img).objectFit,inside:r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom,clear:text<=r.left,filter:getComputedStyle(img).filter};
       });
       expect(box).toEqual({fit:'contain',inside:true,clear:true,filter:'none'});
