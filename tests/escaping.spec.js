@@ -462,7 +462,7 @@ test('saved state with wrong types or an unsafe image opens clean', async ({ pag
   expect(run.errors).toEqual([]);
 });
 
-test('images: saved state keeps data, blob and https addresses; a project file only image data', async ({ page }) => {
+test('images: new saves omit the old shared image field; legacy project parsing accepts only image data', async ({ page }) => {
   const run = await open(page);
   const png = 'data:image/png;base64,iVBORw0KGgo=', urls = [png, 'https://x.test/a.png?a=1&b=2', 'blob:http://x.test/1', 'http://x.test/a.png', 'javascript:1', 'data:text/html,x', png + '" x="'];
   const kept = [];
@@ -476,6 +476,6 @@ test('images: saved state keeps data, blob and https addresses; a project file o
   // @ts-ignore
   const imported = await page.evaluate((urls) => urls.map((generatedImage) => { restoreProjectData({ generatedImage }, 'x'); return state.generatedImage; }), urls);
   finish(run);
-  expect(kept).toEqual([...urls.slice(0, 3), null, null, null, null]);
+  expect(kept).toEqual(urls.map(() => null));
   expect(imported).toEqual([png, null, null, null, null, null, null]);
 });
