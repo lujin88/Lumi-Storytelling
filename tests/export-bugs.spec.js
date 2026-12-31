@@ -87,7 +87,7 @@ test.describe('takeaways', () => {
   test('English: only the word I goes, and the result keeps the change', async ({ page }) => {
     await openApp(page);
     const d = await setAnswers(page, 'en', { reframe: 'It was hand-offs.', decision: 'I dropped auto-summary.', outcome: 'In a two-week pilot, the same five people went from 12 minutes to 3 minutes per quote.' });
-    expect(d).toEqual(['I find the real problem: It was hand-offs', 'I make the trade-off: dropped auto-summary', 'I deliver: from 12 minutes to 3 minutes']);
+    expect(d).toEqual(['The problem: It was hand-offs', 'I make the trade-off: dropped auto-summary', 'I deliver: from 12 minutes to 3 minutes']);
   });
 
   test('without Claude, the result draft picks the change, not the first sentence with a number', async ({ page }) => {

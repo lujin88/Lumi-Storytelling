@@ -6,7 +6,7 @@
 // 2. Without key: every answered slide in the sample project has bullet points and a title <= 20 chars
 //    (<= 10 English words); comma-split fallback avoids fragments (< 6 Chinese chars or < 3 English words
 //    falls back to clipping the full sentence).
-// 3. Without key: neutral causal transitions ("但是难的地方在于：" / "所以我当时的判断是：" / ...) without
+// 3. Without key: neutral causal transitions ("但是难的地方在于：" / "当时对问题的理解：" / ...) without
 //    jumping to conclusions for the user; missing adjacent material marks the transition [待补] / [Needed].
 // 4. With key: Claude, OpenAI and Gemini all draft step 3 slides & script via story-slides; numbers not in
 //    step 2 answers are replaced with [待补] / [Needed] by guardNumbers.
@@ -56,10 +56,10 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     // Neutral transitions on slides 2..6 (index 1..5), never presumptuous phrases
     const script = await page.evaluate(() => scriptText());
     expect(script).toContain('但是难的地方在于：');
-    expect(script).toContain('所以我当时的判断是：');
-    expect(script).toContain('因此我的做法是：');
-    expect(script).toContain('所以最后的结果是：');
-    expect(script).toContain('所以回头看，我记住的一点是：');
+    expect(script).toContain('当时对问题的理解：');
+    expect(script).toContain('接下来是做法：');
+    expect(script).toContain('再看结果：');
+    expect(script).toContain('回头看，我记住的一点是：');
     expect(script).not.toContain('遇到了阻力');
     expect(script).not.toContain('真正的问题是');
 
@@ -68,10 +68,10 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     const says = await page.locator('#content .deck-say').allInnerTexts();
     expect(says).toHaveLength(6);
     expect(says[1]).toMatch(/^但是难的地方在于：/);
-    expect(says[2]).toMatch(/^所以我当时的判断是：/);
-    expect(says[3]).toMatch(/^因此我的做法是：/);
-    expect(says[4]).toMatch(/^所以最后的结果是：/);
-    expect(says[5]).toMatch(/^所以回头看，我记住的一点是：/);
+    expect(says[2]).toMatch(/^当时对问题的理解：/);
+    expect(says[3]).toMatch(/^接下来是做法：/);
+    expect(says[4]).toMatch(/^再看结果：/);
+    expect(says[5]).toMatch(/^回头看，我记住的一点是：/);
 
     // Challenge question on step 2 asks what the lowest point looked like
     const challengeQ = await page.evaluate(() => FOUNDATION.find((f) => f.id === 'challenge').q);
