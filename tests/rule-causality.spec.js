@@ -15,6 +15,7 @@ const downloadedScript = async (page, mode) => {
   return fs.readFileSync(await download.path(), 'utf8');
 };
 /** Every sentence the user gave, as saved. */
+const whole = (x) => x.replace(/。\s+/g, '。').replace(/。$/, '');
 const facts = (project) => Object.values(project.found).flatMap((f) => f.text.split(/(?<=。)\s*/));
 
 for (const id of ['C06', 'C07', 'C09', 'C10']) {
@@ -42,7 +43,7 @@ for (const id of ['C01', 'C04', 'C05', 'C08']) {
     const text = await downloadedScript(page, 'full');
     for (const fact of facts(project)) expect(text).toContain(fact.replace(/。$/, ''));
     const decision = await page.evaluate(() => state.three[1]);
-    expect(decision).toBe('做法：' + project.found.decision.text.split('。')[0]);
+    expect(decision).toBe('做法：' + whole(project.found.decision.text));
   });
 }
 
@@ -128,10 +129,64 @@ for (const [id] of [['C01'], ['C07'], ['C08']]) {
       await page.evaluate(() => { state.page = 'story'; render(); });
       await showAll(page);
       const row = (await page.locator('.three-list .f-q').allTextContents())[1];
-      expect(row).toBe((lang === 'zh' ? '做法：' : 'What was done: ') + PROJECTS[id].found.decision.text.split('。')[0]);
+      expect(row).toBe((lang === 'zh' ? '做法：' : 'What was done: ') + whole(PROJECTS[id].found.decision.text));
       expect(await downloadedScript(page, 'notes')).toContain(row);
       const full = await downloadedScript(page, 'full');
       for (const fact of facts(PROJECTS[id])) expect(full).toContain(fact.replace(/。$/, ''));
     });
   }
 }
+
+// Second independent review (22b5e4b): a summary, title or big number must not say more than the whole answer does.
+const NOTE = '运营在周会上逐条整理了各区域反馈，'.repeat(20) + '并写下「我决定取消全文搜索」。这是记录，不代表我决定取消全文搜索。';
+const slides = (page, lang, found) => page.evaluate(([lang, found]) => {
+  Object.assign(state, { lang, brief: '', scenes: null, three: ['', '', ''], threeAuto: ['', '', ''], found: Object.fromEntries(Object.entries(found).map(([k, text]) => [k, { text }])) });
+  const sc = getScenes(), by = (job) => sc.find((s) => s.job === job);
+  return { rows: threeDraft(), titles: Object.fromEntries(sc.map((s) => [s.job, s[lang]])), number: sceneStat(by('outcome')), script: fullScriptMD(), deck: presentationHTML() };
+}, [lang, found]);
+
+test('a summary is the whole answer or nothing, and a quotation is not split', async ({ page }) => {
+  await openApp(page);
+  const quote = 'The committee’s note reads ‘I dropped search. I kept filters.’ I only copied it.';
+  const quoted = await slides(page, 'en', { decision: quote });
+  expect(quoted.rows[1]).toBe('What was done: ' + quote.replace(/\.$/, ''));
+  expect(quoted.titles.decision).toBe('What was done');
+  expect(quoted.script).toContain(quote);
+  const long = await slides(page, 'zh', { decision: NOTE });
+  expect(long.rows[1]).toBe('');
+  expect(long.script).toContain('这是记录，不代表我决定取消全文搜索。');
+  expect((await slides(page, 'zh', { decision: '基于两轮回访，我决定取消默认代收。' })).rows[1]).toBe('做法：基于两轮回访，我决定取消默认代收');
+});
+
+test('the problem title keeps “not verified” and “hypothesis”', async ({ page }) => {
+  await openApp(page);
+  for (const [lang, text, title] of [
+    ['zh', '运营未验证真正的问题是资料缺失，仅在会上提出此假设。', null],
+    ['en', 'We did not establish that the real problem was missing records: it was a hypothesis.', null],
+    ['zh', '真正的问题是资料缺失。这只是假设。', '对问题的理解'],
+    ['en', 'Across three retrospectives we talked about it, but we never established from any record that the real problem was missing files or missing owners at all.', 'How we saw the problem'],
+  ]) expect((await slides(page, lang, { reframe: text })).titles.reframe).toBe(title || text.replace(/[。.]$/, ''));
+});
+
+test('the big number is a measured one, or none', async ({ page }) => {
+  await openApp(page);
+  for (const [lang, outcome, number] of [
+    ['zh', '退款率实测为 19%。', '19%'], ['en', 'The measured refund rate was 19%.', '19%'],
+    ['zh', '两周试用实测，平均时间从 12 分钟降到 3 分钟。', '12 → 3 分钟'], ['en', 'Measured over two weeks, average time went from 12 minutes to 3 minutes.', '12 → 3 minutes'],
+    ['zh', '试点四周后，从三天缩短到四小时。', '三天 → 四小时'],
+    ['zh', '目标是 12%。实测退款率是 19%。', '19%'], ['en', 'The target was 12%. The measured refund rate was 19%.', '19%'],
+    ['zh', '目标是从 12 分钟降到 3 分钟。', ''], ['en', 'The goal was to cut handling time from 12 minutes to 3 minutes.', ''],
+    ['zh', '退款率目标为 12%，实测是 19%，口径不同，不能判断变化。', ''], ['en', 'The refund target was 12%; observed rate was 19% under a different definition.', ''],
+    ['zh', '培训覆盖 17 人。同期发生 43 次退款，两项指标分属不同系统，未建立因果。', ''], ['zh', '第 2 版上线后收到反馈。', ''],
+  ]) {
+    const got = await slides(page, lang, { outcome });
+    expect(got.number, outcome).toBe(number);
+    if (number) expect(got.deck).toContain(number);
+    expect(got.script).toContain(outcome.replace(/[。.]$/, '').split(/。|\. /)[0]);
+  }
+});
+
+test('a saved takeaway with no record of being drafted is left as it was', async ({ page }) => {
+  await open(page, { ...PROJECTS.C07, three: ['', '我敢取舍：旧稿', ''], threeAuto: [] });
+  expect(await page.evaluate(() => state.three[1])).toBe('我敢取舍：旧稿');
+});

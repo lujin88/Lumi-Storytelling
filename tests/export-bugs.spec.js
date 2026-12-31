@@ -103,7 +103,7 @@ test.describe('takeaways', () => {
     expect((await read('zh', '投诉从 10 次涨到 40 次。我改了流程。投诉从 40 次降到 5 次。'))[0]).toBe('投诉从 40 次降到 5 次。');
     expect((await read('zh', '上线后客户反馈很好。'))[0]).toBe('上线后客户反馈很好。');
     // The same order inside one answer.
-    expect(await page.evaluate(() => { state.found.outcome = { text: '原来用了 12 分钟。最后节省了 75%。' }; return threeDraft()[2]; })).toBe('结果：最后节省了 75%');
+    expect(await page.evaluate(() => { state.found.outcome = { text: '原来用了 12 分钟。最后节省了 75%。' }; return threeDraft()[2]; })).toBe('结果：原来用了 12 分钟。最后节省了 75%');
   });
 
   // Several changes in the notes: [name, lang, notes, sentence picked, slide number]. The takeaway shows the picked sentence whole..

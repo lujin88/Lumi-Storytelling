@@ -47,7 +47,8 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     // Slide 05 (outcome, index 4) has a 5-char first clause ("试点四周后"), so accumulating clauses up to <=20 chars yields the full two-clause prefix without mid-word clipping ("…研究团…")
     expect(scenes[4].title).toBe('试点四周后，从三天缩短到四小时');
     for (const s of scenes) {
-      expect(s.titleLen, `title "${s.title}" should be <= 20 chars`).toBeLessThanOrEqual(20);
+      // The problem slide keeps its whole sentence, so a qualifier cannot be cut off it.
+      expect(s.titleLen, `title "${s.title}" is too long`).toBeLessThanOrEqual(s.job === 'reframe' ? 40 : 20);
       expect(s.titleLen, `title "${s.title}" should not be a tiny fragment`).toBeGreaterThanOrEqual(6);
       expect(s.title, `title "${s.title}" in sample project should end cleanly at a clause boundary without ellipsis`).not.toContain('…');
       expect(s.points.length, `slide ${s.job} should have bullet points`).toBeGreaterThan(0);

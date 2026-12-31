@@ -190,7 +190,8 @@ test.describe('a stored value is huge', () => {
     expect(await read()).toEqual(['', '[待补] 结果', '']);
   });
   test('the end of long notes is still read', async ({ page }) => {
-    await openApp(page, { http: true, storage: { [WORK]: JSON.stringify({ lang: 'en', brief: '目标，'.repeat(350000) + END }) } });
+    await openApp(page, { http: true, // The full stop keeps the measured sentence apart from the goal words: a number in a goal sentence is not shown big.
+    storage: { [WORK]: JSON.stringify({ lang: 'en', brief: '目标，'.repeat(350000) + '。' + END }) } });
     expect(await page.evaluate(() => sceneStat(getScenes().find((s) => s.job === 'outcome')))).toBe('8 → 5 days');
   });
 });
