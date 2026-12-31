@@ -928,7 +928,8 @@ test('the download preview shows the same first slide as step 3, scaled to fit a
   await page.evaluate(() => { if (!state.sample) loadSample(); go('build'); });
   const deckFirst = await page.locator('#content .deck-row[data-deck="0"] .deck-scale').innerHTML();
   await page.evaluate(() => go('publish'));
-  expect(await page.locator('.dl-slide .deck-scale').innerHTML()).toBe(deckFirst);
+  // Only the thumbnail carries the slide id: ids stay unique in the document.
+  expect(await page.locator('.dl-slide .deck-scale').innerHTML()).toBe(deckFirst.replace(' id="slide-0"', ''));
   expect(await page.locator('.dl-slide').getAttribute('class')).toBe(await page.evaluate(() => `dl-slide tpl-${deckSrc()}`));
   for (const w of [390, 1000, 1280, 1499, 1512, 1700, 1900]) {
     await page.setViewportSize({ width: w, height: 900 });

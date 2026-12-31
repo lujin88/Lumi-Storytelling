@@ -202,7 +202,7 @@ test('zoom preview: forward enters ~80ms after transition, rapid clicks do not q
 
   // Forward navigation triggers leaving overlay + entering slide, then adds .play ~80ms later
   await page.click('#modal [data-action="deckZoom:1"]');
-  await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveAttribute('id', 'slide-1');
+  await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveAttribute('data-slide', '1');
   await expect(page.locator('#modal .deck-zoom-leaving')).toHaveCount(1);
   await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveClass(/\bplay\b/);
   await expect(page.locator('#modal .deck-zoom-leaving')).toHaveCount(0);
@@ -211,13 +211,13 @@ test('zoom preview: forward enters ~80ms after transition, rapid clicks do not q
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#modal .deck-zoom-leaving')).toHaveCount(1);
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveAttribute('id', 'slide-3');
+  await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveAttribute('data-slide', '3');
   await expect(page.locator('#modal .deck-zoom-leaving')).toHaveCount(0);
   await expect(page.locator('#modal .deck-zoom-scale .slide')).not.toHaveClass(/\bplay\b/);
 
   // Backward navigation immediately shows final state without replaying
   await page.click('#modal [data-action="deckZoom:2"]');
-  await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveAttribute('id', 'slide-2');
+  await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveAttribute('data-slide', '2');
   await expect(page.locator('#modal .deck-zoom-leaving')).toHaveCount(0);
   await expect(page.locator('#modal .deck-zoom-scale .slide')).not.toHaveClass(/\bplay\b/);
   expect(errors).toEqual([]);
@@ -268,7 +268,8 @@ test('3-column comparison modal shows same real content (title + subtitle + 4 po
       // Picking a preset inside compare modal updates state
       await page.click('[data-action="motionPick:crisp"]');
       expect(await page.evaluate(() => state.motionPreset)).toBe('crisp');
-      await page.evaluate(() => $('#modal').close());
+      await expect(page.locator('#modal')).not.toBeVisible();
+      await expect(page.locator('#content [data-action="motionCompare"]')).toBeFocused();
       expect(errors).toEqual([]);
     }
   }
@@ -300,7 +301,7 @@ test('opening a slide to edit it stays static; changing the preset there replays
   await page.click('#content [data-action="deckZoom:0"]');
   await expect(page.locator('#modal .deck-zoom .slide')).toBeVisible();
   await expect(page.locator('#modal .deck-zoom .slide')).not.toHaveClass(/\bplay\b/);
-  await page.selectOption('#modal [data-deck-anim]', 'story');
+  await page.selectOption('#modal [data-deck-anim]', 'rise');
   await expect(page.locator('#modal .deck-zoom .slide')).toHaveClass(/\bplay\b/);
   expect(errors).toEqual([]);
 });
@@ -369,4 +370,243 @@ test('exported file: a quick second key press shows the final state and does not
   await expect(exp.locator('section.slide').nth(2)).not.toHaveClass(/\bplay\b/);
   await exp.close();
   expect(errors).toEqual([]);
+});
+
+const fs = require('fs');
+const path = require('path');
+
+const LONG = Array.from({ length: 12 }, (_, i) => `第 ${i + 1} 条要点：研究员逐步确认结论，并记录原始证据与取舍理由，方便客户追问时回到出处。`);
+
+// The real download button, saved to disk and opened offline over file://.
+async function downloadDeck(page, testInfo, preset = 'calm', edit) {
+  await openStep3Sample(page);
+  await page.evaluate(({ preset, points }) => {
+    state.motionPreset = preset;
+    if (points) { const last = getScenes().length - 1; for (const i of [0, last]) getScenes()[i].zhp = points.join('\n'); }
+    persist();
+    go('publish');
+  }, { preset, points: edit?.long ? LONG : null });
+  if (edit?.run) await page.evaluate(edit.run);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportHTML())]);
+  const file = testInfo.outputPath(`deck-${preset}.html`);
+  await download.saveAs(file);
+  return file;
+}
+
+async function openDeck(browser, file, opts = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 700 }, reducedMotion: 'no-preference', ...opts });
+  const deck = await context.newPage();
+  const errors = [];
+  deck.on('pageerror', (e) => errors.push(e.message));
+  await deck.route(/^https?:/, (r) => r.abort());
+  await deck.goto('file://' + path.resolve(file));
+  return { deck, context, errors };
+}
+
+const rect = (deck, i) => deck.evaluate((i) => { const r = document.querySelectorAll('section.slide')[i].getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: innerHeight, height: r.height }; }, i);
+
+test('downloaded deck at 390x700: keys read a tall slide to its end before turning, last slide included, Shift+Space goes back', async ({ page, browser }, testInfo) => {
+  const file = await downloadDeck(page, testInfo, 'calm', { long: true });
+  const { deck, context, errors } = await openDeck(browser, file);
+  const count = await deck.locator('section.slide').count();
+  expect((await rect(deck, 0)).height).toBeGreaterThan(1200);
+  await expect(deck.locator('section.slide').nth(0).locator('li')).toHaveCount(12);
+
+  // Forward: every press either moves down inside the slide or lands on the next one; no line is skipped.
+  await deck.keyboard.press(' ');
+  let r = await rect(deck, 0);
+  expect(r.top).toBeLessThan(0);
+  expect(r.top).toBeGreaterThanOrEqual(-r.h);
+  for (let n = 0; n < 40 && (await rect(deck, count - 1)).bottom > 702; n++) await deck.keyboard.press(' ');
+  r = await rect(deck, count - 1);
+  expect(Math.abs(r.bottom - r.h)).toBeLessThanOrEqual(2);
+  await deck.keyboard.press(' ');
+  expect((await rect(deck, count - 1)).bottom).toBe(r.bottom);
+
+  // Back: up through the tall last slide first, then to the previous slide.
+  await deck.keyboard.press('Shift+Space');
+  expect((await rect(deck, count - 1)).top).toBeGreaterThan(r.top);
+  for (let n = 0; n < 10 && (await rect(deck, count - 1)).top < 0; n++) await deck.keyboard.press('Shift+Space');
+  await deck.keyboard.press('Shift+Space');
+  expect((await rect(deck, count - 2)).top).toBe(0);
+  await expect(deck.locator('section.slide').nth(count - 2)).not.toHaveClass(/\bplay\b/);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('downloaded deck leaves browser shortcuts and native controls alone', async ({ page, browser }, testInfo) => {
+  const file = await downloadDeck(page, testInfo);
+  const { deck, context } = await openDeck(browser, file, { viewport: { width: 1440, height: 900 } });
+  const prevented = await deck.evaluate(() => {
+    document.body.insertAdjacentHTML('afterbegin', '<input id="x"><button id="b">b</button>');
+    const fire = (el, init) => { const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }); el.dispatchEvent(e); return e.defaultPrevented; };
+    return [
+      fire(document.body, { key: 'ArrowLeft', metaKey: true }),
+      fire(document.body, { key: 'ArrowRight', altKey: true }),
+      fire(document.body, { key: 'PageDown', ctrlKey: true }),
+      fire(document.body, { key: 'ArrowRight', shiftKey: true }),
+      fire(document.getElementById('x'), { key: ' ' }),
+      fire(document.getElementById('x'), { key: 'ArrowRight' }),
+      fire(document.getElementById('b'), { key: ' ' }),
+    ];
+  });
+  expect(prevented).toEqual(Array(7).fill(false));
+  await context.close();
+});
+
+for (const preset of ['calm', 'story', 'crisp']) {
+  for (const device of ['touch', 'wheel']) {
+    test(`downloaded ${preset} deck, ${device} scrolling: an unseen slide never shows its final state before it enters`, async ({ page, browser }, testInfo) => {
+      const file = await downloadDeck(page, testInfo, preset);
+      const size = device === 'touch' ? { viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } };
+      const { deck, context, errors } = await openDeck(browser, file, size);
+      // Sample every frame: once slide 2's title has been visible it must not go back to hidden.
+      await deck.evaluate(() => {
+        window.seenOpacity = [];
+        const h2 = document.querySelectorAll('section.slide h2')[1];
+        const tick = () => {
+          const cs = getComputedStyle(h2);
+          const hidden = Number(cs.opacity) < 0.05 || /inset\(0(px|%)? 0(px|%)? 100%/.test(cs.clipPath);
+          window.seenOpacity.push(hidden ? 0 : 1);
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      // Scroll with real input until slide 2 is on screen. How far one synthetic swipe travels differs by platform,
+      // so the distance is checked, not assumed.
+      const cdp = device === 'touch' ? await context.newCDPSession(deck) : null;
+      const swipe = async () => {
+        if (!cdp) return deck.mouse.wheel(0, 200);
+        const at = (y) => ({ touchPoints: [{ x: 190, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', ...at(600) });
+        for (let y = 560; y >= 360; y -= 40) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', ...at(y) });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      for (let n = 0; n < 20 && (await rect(deck, 1)).top > size.viewport.height / 2; n++) { await swipe(); await deck.waitForTimeout(150); }
+      expect((await rect(deck, 1)).top, `${device} input scrolled slide 2 into view`).toBeLessThanOrEqual(size.viewport.height / 2);
+      await expect.poll(() => deck.evaluate(() => window.seenOpacity.at(-1)), { message: 'slide 2 title has entered' }).toBe(1);
+      await deck.waitForTimeout(400);
+      const frames = await deck.evaluate(() => window.seenOpacity);
+      expect(frames[0]).toBe(0);
+      expect(frames.join('').replace(/(.)\1+/g, '$1')).toBe('01');
+      expect(errors).toEqual([]);
+      await context.close();
+    });
+  }
+}
+
+test('downloaded deck with reduced motion shows every slide in its final state', async ({ page, browser }, testInfo) => {
+  const file = await downloadDeck(page, testInfo, 'story');
+  const { deck, context } = await openDeck(browser, file, { reducedMotion: 'reduce' });
+  const state_ = await deck.evaluate(() => [...document.querySelectorAll('section.slide h2')].map((h) => [getComputedStyle(h).opacity, getComputedStyle(h).animationName].join()));
+  expect(new Set(state_)).toEqual(new Set(['1,none']));
+  await context.close();
+});
+
+test('printing a four-slide export keeps every original line', async ({ page, browser }, testInfo) => {
+  const file = await downloadDeck(page, testInfo, 'story', { run: () => { state.scenes.length = 4; persist(); render(); } });
+  const { deck, context } = await openDeck(browser, file);
+  await deck.emulateMedia({ media: 'print' });
+  const out = await deck.evaluate(() => [...document.querySelectorAll('section.slide')].map((s) => ({
+    text: s.textContent,
+    hidden: [...s.querySelectorAll('h2,p,li')].filter((e) => getComputedStyle(e).opacity !== '1' || getComputedStyle(e).clipPath !== 'none').length,
+  })));
+  const want = await page.evaluate(() => getScenes().map((s) => [s.zh, ...deckPoints(s)]));
+  expect(out).toHaveLength(4);
+  out.forEach((o, i) => { for (const line of want[i]) expect(o.text).toContain(line); expect(o.hidden).toBe(0); });
+  fs.writeFileSync(testInfo.outputPath('four.pdf'), await deck.pdf({ printBackground: true }));
+  await context.close();
+});
+
+test('a slide with its own saved setting keeps it in preview and export; other slides follow the deck', async ({ page, browser }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const file = await downloadDeck(page, testInfo, 'story', { run: () => { getScenes()[1].anim = 'none'; getScenes()[2].anim = 'zoom'; persist(); render(); } });
+  await page.evaluate(() => go('build'));
+  await expect(page.locator('#content .motion-bar')).toContainText('2 页有单独设置');
+  const names = async (target, sel) => target.evaluate((sel) => getComputedStyle(document.querySelector(sel + ' h2')).animationName, sel);
+  for (const [i, want] of [[1, 'none'], [2, 'lmZoom'], [3, 'lmStoryTitle']]) {
+    await page.evaluate((i) => { openZoom(i, { play: true }); }, i);
+    expect(await names(page, '#modal .deck-zoom-scale')).toBe(want);
+    await page.evaluate(() => $('#modal').close());
+  }
+  const { deck, context } = await openDeck(browser, file);
+  await deck.evaluate(() => document.querySelectorAll('section.slide').forEach((s) => s.classList.add('play')));
+  for (const [i, want] of [[1, 'none'], [2, 'lmZoom'], [3, 'lmStoryTitle']]) {
+    expect(await names(deck, `section.slide[data-slide="${i}"]`)).toBe(want);
+  }
+  await context.close();
+  // Switching the deck preset does not overwrite the saved page settings.
+  await pickPreset(page, 'crisp');
+  expect(await page.evaluate(() => getScenes().slice(1, 3).map((s) => s.anim))).toEqual(['none', 'zoom']);
+});
+
+test('preview keys: Shift+Space goes back, and a tall slide is read before the page turns', async ({ page }) => {
+  const errors = await openStep3Sample(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.evaluate((points) => { getScenes()[0].zhp = points.join('\n'); render(); openZoom(0); }, LONG.map((x) => x + x + x));
+  const slide = page.locator('#modal .deck-zoom-scale .slide');
+  const top = () => slide.evaluate((e) => [e.scrollTop, e.scrollHeight - e.clientHeight]);
+  expect((await top())[1]).toBeGreaterThan(100);
+  await page.keyboard.press(' ');
+  expect((await top())[0]).toBeGreaterThan(0);
+  await expect(slide).toHaveAttribute('data-slide', '0');
+  for (let n = 0; n < 20 && (await slide.getAttribute('data-slide')) === '0'; n++) await page.keyboard.press(' ');
+  await expect(slide).toHaveAttribute('data-slide', '1');
+  await page.keyboard.press('Shift+Space');
+  await expect(slide).toHaveAttribute('data-slide', '0');
+  const [at, max] = await top();
+  expect(Math.abs(at - max)).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
+
+test('compare: focus moves in, Escape and Use return it to the trigger, names differ, borrowed lines are labelled, ids are unique', async ({ page }) => {
+  const errors = await openStep3Sample(page);
+  const unique = () => page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return ids.filter((x, i) => ids.indexOf(x) !== i); });
+  const trigger = page.locator('#content [data-action="motionCompare"]');
+  await trigger.click();
+  await expect(page.locator('#modal .mp-pick[aria-pressed="true"]')).toBeFocused();
+  expect(await unique()).toEqual([]);
+  const names = await page.locator('#modal .mp-pick').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  expect(new Set(names).size).toBe(3);
+  const borrowed = await page.locator('#modal .mp-col').first().locator('li').evaluateAll((els) => els.map((e) => !!e.querySelector('.mp-from')));
+  expect(borrowed).toContain(true);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.click('#modal [data-action="motionPick:story"]');
+  await expect(page.locator('#modal')).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  // From the enlarged slide, closing compare returns to that slide's Compare button.
+  await page.click('#content [data-action="deckZoom:2"]');
+  expect(await unique()).toEqual([]);
+  await page.click('#modal [data-action="motionCompare"]');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal .mp-grid')).toHaveCount(0);
+  await expect(page.locator('#modal .deck-zoom-scale .slide')).toHaveAttribute('data-slide', '2');
+  await expect(page.locator('#modal [data-action="motionCompare"]')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('compare never presents an empty placeholder slide as the user text', async ({ page }) => {
+  await openStep3Sample(page);
+  const texts = await page.evaluate(() => {
+    getScenes()[2].ev = 'missing'; getScenes()[2].userEdited = false; getScenes()[2].zh = '占位问题？';
+    return compareDeck().flatMap((x) => [x.scene.zh, x.sub, ...x.points]);
+  });
+  expect(texts).not.toContain('占位问题？');
+});
+
+test('390 wide: reduced motion explains itself instead of a dead Replay, and new controls are 44px tall', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStep3Sample(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  const small = (sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent.trim()));
+  expect(await small('#content .motion-bar button')).toEqual([]);
+  await page.click('#content [data-action="motionPreview"]');
+  await expect(page.locator('#modal [data-action="deckPlay"]')).toHaveCount(0);
+  await expect(page.locator('#modal .dz-bar')).toContainText('已开启减少动态效果');
+  expect(await small('#modal .dz-bar .text-link, #modal .dz-bar select, #modal .close')).toEqual([]);
+  await page.click('#modal [data-action="motionCompare"]');
+  await expect(page.locator('#modal [data-action="compareReplay"]')).toBeDisabled();
+  expect(await small('#modal .mp-head button, #modal .mp-pick, #modal .close')).toEqual([]);
 });
