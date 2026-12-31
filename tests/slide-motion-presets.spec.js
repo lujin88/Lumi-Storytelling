@@ -610,3 +610,91 @@ test('390 wide: reduced motion explains itself instead of a dead Replay, and new
   await expect(page.locator('#modal [data-action="compareReplay"]')).toBeDisabled();
   expect(await small('#modal .mp-head button, #modal .mp-pick, #modal .close')).toEqual([]);
 });
+
+// A scroll that lands on a page while a key-driven turn is still running must not leave that page on its first frame.
+for (const delay of [20, 100, 200]) {
+  test(`downloaded deck: wheel ${delay}ms after Space still brings the page you land on into view, once`, async ({ page, browser }, testInfo) => {
+    const file = await downloadDeck(page, testInfo, 'calm');
+    const { deck, context, errors } = await openDeck(browser, file, { viewport: { width: 1512, height: 900 } });
+    await deck.evaluate(() => {
+      window.seenOpacity = [];
+      const h2 = document.querySelectorAll('section.slide h2')[3];
+      const tick = () => { window.seenOpacity.push(Number(getComputedStyle(h2).opacity) < 0.05 ? 0 : 1); requestAnimationFrame(tick); };
+      tick();
+    });
+    await deck.keyboard.press(' ');
+    await deck.waitForTimeout(delay);
+    await deck.mouse.wheel(0, 1800);
+    await expect.poll(async () => Math.abs((await rect(deck, 3)).top), { message: 'page 4 is on screen' }).toBeLessThan(450);
+    await expect.poll(() => deck.evaluate(() => window.seenOpacity.at(-1)), { message: 'page 4 title has entered', timeout: 3000 }).toBe(1);
+    await deck.waitForTimeout(500);
+    expect((await deck.evaluate(() => window.seenOpacity.join(''))).replace(/(.)\1+/g, '$1')).toBe('01');
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+}
+
+const compareFromSlide = async (page) => {
+  await page.click('#modal [data-action="motionCompare"]');
+  await page.click('#modal [data-action="motionPick:story"]');
+  await expect(page.locator('#modal .mp-grid')).toHaveCount(0);
+  await expect(page.locator('#modal [data-action="motionCompare"]')).toBeFocused();
+};
+for (const [name, opener, inside] of [
+  ['Preview, Compare, Use', '#content [data-action="motionPreview"]', compareFromSlide],
+  ['thumbnail, Compare, Use', '#content [data-action="deckZoom:2"]', compareFromSlide],
+  ['thumbnail, change this slide', '#content [data-action="deckZoom:2"]', (page) => page.selectOption('#modal [data-deck-anim]', 'zoom')],
+  ['thumbnail, change layout', '#content [data-action="deckZoom:2"]', (page) => page.selectOption('#modal [data-deck-type]', 'statement')],
+]) {
+  test(`focus returns to the opener after a redraw: ${name}, Escape`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const errors = await openStep3Sample(page);
+    await page.click(opener);
+    await inside(page);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal')).not.toBeVisible();
+    await expect(page.locator(opener)).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const [lang, marker] of [['en', '[Needed] the result'], ['zh', '[待补] 结果']]) {
+  test(`compare never borrows a ${lang} placeholder line`, async ({ page }) => {
+    await openStep3Sample(page);
+    const lines = await page.evaluate(({ lang, marker }) => {
+      state.lang = lang;
+      getScenes()[1][lang + 'p'] = marker + '\nA real line';
+      return compareDeck()[0].points;
+    }, { lang, marker });
+    expect(lines).toContain('A real line');
+    expect(lines).not.toContain(marker);
+  });
+}
+
+test('per-slide settings chosen from the dropdown survive a reload and reach the download slide by slide', async ({ page }, testInfo) => {
+  await openStep3Sample(page);
+  const choose = async (i, value) => {
+    await page.click(`#content [data-action="deckZoom:${i}"]`);
+    await page.selectOption('#modal [data-deck-anim]', value);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal')).not.toBeVisible();
+  };
+  await choose(0, 'none');
+  await choose(1, 'zoom');
+  await choose(2, 'stagger');
+  await choose(3, 'fade');
+  await choose(3, ''); // back to following the deck
+  const want = ['none', 'zoom', 'stagger', null, null, null];
+  await page.reload();
+  await page.evaluate(() => { state.lessonAll = true; go('build'); });
+  for (let i = 0; i < want.length; i++) {
+    await page.click(`#content [data-action="deckZoom:${i}"]`);
+    await expect(page.locator('#modal [data-deck-anim]')).toHaveValue(want[i] || '');
+    await page.keyboard.press('Escape');
+  }
+  const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportHTML())]);
+  const file = testInfo.outputPath('per-slide.html');
+  await download.saveAs(file);
+  await page.goto('file://' + path.resolve(file));
+  expect(await page.locator('section.slide').evaluateAll((els) => els.map((e) => e.getAttribute('data-anim')))).toEqual(want);
+});
