@@ -2136,11 +2136,14 @@ function commitZoomText(){
   refreshDeckText(e.s);paintZoomText();
 }
 function undoZoomText(){
+  const typing=!!zoomSheet();
+  // Undo hides after the last step. Leave it first, or losing the focused button would close the field.
+  if(typing)$('#zoomInput').focus({preventScroll:true});
   commitZoomText();
   let e;do e=zoomUndo.pop();while(e&&!getScenes().includes(e.s));
   if(!e){paintZoomText();return}
   Object.assign(e.s,{[e.key]:e.text,ev:e.ev,userEdited:e.userEdited});deckCommit();refreshDeckText(e.s);
-  const i=getScenes().indexOf(e.s),typing=!!zoomSheet();
+  const i=getScenes().indexOf(e.s);
   if(i!==state.selected)openZoom(i);else paintZoomText();
   if(typing)openZoomSheet(e.kind);else zoomNode(e.kind)?.focus();
 }
@@ -2183,7 +2186,7 @@ document.addEventListener('focusout',e=>{
   if(!sheet&&!zoomInput(el)||document.activeElement===el)return;
   if(sheet?.contains(e.relatedTarget))return;
   commitZoomText();
-  if(sheet){$('#modal').querySelectorAll('.is-editing').forEach(x=>x.classList.remove('is-editing'));setTimeout(()=>sheet.remove())}
+  if(sheet){$('#modal').querySelectorAll('.is-editing').forEach(x=>x.classList.remove('is-editing'));setTimeout(()=>{if(!sheet.contains(document.activeElement))sheet.remove()})}
 });
 document.addEventListener('input',e=>{
   const el=e.target;if(!zoomInput(el)||!zoomEdit)return;

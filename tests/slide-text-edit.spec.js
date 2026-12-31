@@ -214,7 +214,10 @@ test('keyboard focus can move from the phone field to Undo and Done without clos
   await page.locator(TITLE).click();await replace(page,'Changed');
   await page.keyboard.press('Shift+Tab');await expect(done).toBeFocused();
   await page.keyboard.press('Shift+Tab');await expect(undo).toBeFocused();
+  // Undo hides after the last step; it must not be focused then, or the browser drops the focus.
+  await undo.evaluate(b=>{window.__focusedWhenHidden=[];const set=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'hidden').set;Object.defineProperty(b,'hidden',{configurable:true,set(v){if(v)window.__focusedWhenHidden.push(document.activeElement===b);set.call(b,v)}})});
   await page.keyboard.press('Enter');
+  expect(await page.evaluate(()=>__focusedWhenHidden)).not.toContain(true);
   await expect(page.locator(FIELD)).toBeFocused();await expect(page.locator(FIELD)).toHaveValue(before.title);
   // Done and Esc end editing from the buttons too, and the popup stays open.
   for(const key of ['Enter','Escape']){
