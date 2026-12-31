@@ -37,6 +37,7 @@ const composerBox = (page) =>
       padRight: send ? Math.round(r.right - bw - send.getBoundingClientRect().right) : null,
       addH: add ? Math.round(add.getBoundingClientRect().height) : null,
       micH: mic ? Math.round(mic.getBoundingClientRect().height) : null,
+      micRadius: micCs ? micCs.borderTopLeftRadius : null,
       micBorder: micCs ? micCs.borderTopWidth : null,
       micShadow: micCs ? micCs.boxShadow : null,
     };
@@ -75,6 +76,7 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     expect(startBox.footerLine).toBe('0px');
     expect(startBox.addH).toBe(44);
     expect(startBox.micH).toBe(44);
+    expect(startBox.micRadius).toBe('999px');
     expect(startBox.micBorder).toBe('0px');
     expect(startBox.micShadow).toBe('none');
     expect(startBox.padLeft).toBe(8);
@@ -172,6 +174,11 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     await expect(page.locator('.story-set')).toContainText('给跨部门评审 · 10 分钟 · 调整');
     await expect(page.locator('.story-rows')).toContainText('转折点');
     await expect(page.locator('.story-rows')).toContainText('数字待核对');
+    // No duplicate slide titles and commanding headline size in right preview card
+    const rowTitles = await page.locator('.story-rowb .ti').allInnerTexts();
+    expect(new Set(rowTitles).size).toBe(rowTitles.length);
+    const slideH2Px = await page.locator('.story-slide h2').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(slideH2Px).toBeGreaterThanOrEqual(28);
     // No two rows of fixed toggle buttons or tutorial filler
     await expect(page.locator('#content [role="radiogroup"]')).toHaveCount(0);
     expect(await page.locator('#content').innerText()).not.toMatch(/点一页|点字就能改/);
@@ -266,5 +273,56 @@ test('listening motion: rounded soundwave bars + Lumi warm halo + reduced-motion
   const auraAnim = await page.locator('.voice-hero .voice-lumi').first().evaluate((el) => getComputedStyle(el).animationName);
   expect(auraAnim).toBe('none');
   await page.evaluate(() => { recording = false; stopRecClock(); render(); });
+  expect(errors).toEqual([]);
+});
+
+test('mic lifecycle: concurrent startMic/stopMic releases stale tracks, background/step switch stops mic, and real flow updates main UI', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = await openApp(page);
+
+  // Stub Gemini ready + controlled getUserMedia / MediaRecorder
+  await page.evaluate(() => {
+    state.keys.gemini = 'FAKE-KEY';
+    state.providerStatus.gemini = 'connected';
+    window.__tracks = [];
+    window.__resolvers = [];
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: () => new Promise((resolve) => {
+          const track = { stopped: false, stop() { this.stopped = true; } };
+          window.__tracks.push(track);
+          window.__resolvers.push(() => resolve({ getTracks: () => [track] }));
+        }),
+      },
+    });
+    window.MediaRecorder = class FakeMR {
+      constructor(stream) { this.stream = stream; this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+      start() { this.state = 'recording'; }
+      stop() { this.state = 'inactive'; if (this.onstop) this.onstop(); }
+    };
+  });
+
+  // 1. Race: startMic() then stopMic() before getUserMedia resolves -> track must be stopped immediately on resolve
+  await page.evaluate(() => { startMic(); stopMic(); window.__resolvers.shift()(); });
+  await expect.poll(() => page.evaluate(() => window.__tracks[0]?.stopped)).toBe(true);
+  expect(await page.evaluate(() => recording)).toBe(false);
+
+  // 2. Real flow: startMic() resolves -> main bubble updates to "我在听" without manual render()
+  await page.evaluate(() => { startMic(); window.__resolvers.shift()(); });
+  await expect(page.locator('.voice-bubble h1')).toContainText('我在听');
+  await expect(page.locator('.voice-hero.is-listening')).toBeVisible();
+  await expect(page.locator('#footer .voice-bars i')).toHaveCount(20);
+
+  // 3. Page hide / background stops mic, releases track, and clears timer
+  await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
+  expect(await page.evaluate(() => ({ rec: recording, stopped: window.__tracks[1]?.stopped, timer: recTimer }))).toEqual({ rec: false, stopped: true, timer: 0 });
+  await expect(page.locator('.voice-bubble h1')).toContainText('讲讲你做过的一个项目');
+
+  // 4. Step switch (voiceAdjust / loadSample) aborts active mic cleanly
+  await page.evaluate(() => { startMic(); window.__resolvers.shift()(); });
+  await expect(page.locator('.voice-hero.is-listening')).toBeVisible();
+  await page.evaluate(() => { loadSample(); });
+  expect(await page.evaluate(() => ({ rec: recording, stopped: window.__tracks[2]?.stopped, timer: recTimer }))).toEqual({ rec: false, stopped: true, timer: 0 });
   expect(errors).toEqual([]);
 });
