@@ -156,3 +156,16 @@ for (const [mode, time, muted, info] of [
     await expect(page.locator(':focus')).toHaveCSS('outline-color', info);
   });
 }
+
+for (const time of [DAY, NIGHT]) {
+  test('home sample link and cards at ' + time.getHours(), async ({ page }) => {
+    await page.clock.setFixedTime(time);
+    await page.setViewportSize({width:390,height:844});
+    await openApp(page);
+    await expect(page.locator('.voice-sample')).toHaveCSS('color', time===DAY?'rgb(77, 99, 136)':'rgb(185, 206, 243)');
+    expect(await lowContrastButtons(page)).toEqual([]);
+    await expect(page.locator('.voice-bubble')).toHaveCSS('background-color', await page.locator('.voice-peek.a').evaluate(el=>getComputedStyle(el).backgroundColor));
+    await page.click('.voice-sample');
+    expect(await page.evaluate(()=>state.sample)).toBeTruthy();
+  });
+}

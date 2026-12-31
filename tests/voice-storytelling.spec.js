@@ -1,6 +1,6 @@
 // @ts-check
 // End-to-end coverage for the approved Lumi voice storytelling flow:
-// start screen (2x Lumi + 3 preview cards + promise), unified fixed bottom composer,
+// start screen (Lumi + 3 preview cards + pedestal), unified fixed bottom composer,
 // Claude-style audience & duration question cards, and clean storyline page.
 const { test, expect } = require('@playwright/test');
 const { openApp } = require('./helpers');
@@ -51,25 +51,35 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     await page.setViewportSize({ width, height });
     const errors = await openApp(page);
 
-    // 1. Start screen: 2x Lumi + 3 staggered preview cards + bubble + promise
+    // 1. Start screen: Lumi, preview cards, bubble and pedestal
     await expect(page.locator('.voice-start')).toBeVisible();
     await expect(page.locator('.voice-peek')).toHaveCount(3);
-    await expect(page.locator('.voice-bubble h1')).toContainText('讲讲你做过的一个项目');
-    await expect(page.locator('.voice-promise')).toHaveText('讲完给你一套故事页和讲稿');
+    await expect(page.locator('.voice-bubble')).toContainText('讲讲你做过的一个项目');
+    await expect(page.getByRole('heading',{level:1})).toHaveText('过耳不忘');
+    await expect(page.locator('.voice-pod')).toHaveAttribute('alt','');
+    await expect(page.locator('.voice-promise')).toHaveCount(0);
+    const link=await page.locator('.voice-sample').boundingBox();
+    expect(link.height).toBeGreaterThanOrEqual(44);
+    const box=await page.locator('#composer').boundingBox();
+    expect(link.x).toBe(box.x);
+    expect(box.y-link.y-link.height).toBe(4);
+    for(const [selector,z] of [['.voice-pod','0'],['.voice-shadow','1'],['.voice-peek','2'],['.voice-lumi','3'],['.voice-bubble','3']]){
+      await expect(page.locator(selector).first()).toHaveCSS('z-index',z);
+    }
     expect(await overflow(page)).toBe(0);
 
     // Fits above the fixed composer without scrolling
     const fits = await page.evaluate(() => {
-      const promise = document.querySelector('.voice-promise').getBoundingClientRect();
+      const pod = document.querySelector('.voice-pod').getBoundingClientRect();
       const footer = document.querySelector('#footer').getBoundingClientRect();
       const lumi = [...document.querySelectorAll('.voice-hero .voice-lumi')].map((el) => el.getBoundingClientRect()).find((r) => r.height > 0);
       return {
-        aboveDock: promise.bottom < footer.top,
+        aboveDock: pod.bottom < footer.top,
         lumiH: lumi ? Math.round(lumi.height) : 0,
       };
     });
     expect(fits.aboveDock).toBe(true);
-    expect(fits.lumiH).toBe(width <= 720 ? 240 : 352);
+    expect(fits.lumiH).toBe(width <= 720 ? 212 : 300);
 
     // Composer geometry on start screen
     const startBox = await composerBox(page);
@@ -215,8 +225,10 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
 test('bilingual EN parity and prefers-reduced-motion static fallback', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = await openApp(page, { storage: { 'lumi-workbench-v1': JSON.stringify({ lang: 'en' }) } });
-  await expect(page.locator('.voice-bubble h1')).toContainText('Tell me about a project you did');
-  await expect(page.locator('.voice-promise')).toHaveText('When you finish, you get slides and a script');
+  await expect(page.locator('.voice-bubble')).toContainText('Tell me about a project you did');
+  await expect(page.locator('h1')).toHaveText('Hard to forget');
+  await expect(page.locator('.voice-bubble span').first()).toHaveCSS('opacity','1');
+  await expect(page.locator('.voice-hero video')).toHaveCount(0);
   const anim = await page.locator('.voice-peek').first().evaluate((el) => getComputedStyle(el).animationName);
   expect(anim).toBe('none');
 
@@ -231,12 +243,15 @@ test('bilingual EN parity and prefers-reduced-motion static fallback', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('listening motion: full-width fluid wave curve + quiet Lumi + reduced-motion static fallback', async ({ page }) => {
+test('listening motion: live analyser bars + quiet Lumi + reduced-motion static fallback', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await openApp(page);
 
-  // Trigger listening state (simulating active mic recording with fallback cadence)
+  // Trigger listening state (Web Audio oscillator feeding a real MediaStream)
   await page.evaluate(() => {
+    const ctx=new AudioContext(), osc=ctx.createOscillator(), dest=ctx.createMediaStreamDestination();
+    osc.connect(dest); osc.start();
+    attachMicAnalyser(dest.stream);
     recording = true;
     transcribing = false;
     render();
@@ -244,21 +259,16 @@ test('listening motion: full-width fluid wave curve + quiet Lumi + reduced-motio
   });
   await expect(page.locator('.voice-hero.is-listening')).toBeVisible();
   await expect(page.locator('.voice-aura')).toHaveCount(0);
-  await expect(page.locator('#footer svg.voice-wave path')).toBeVisible();
-  await expect(page.locator('#footer [data-action="stopMic"]')).toHaveText('说完了');
+  await expect(page.locator('#footer svg.voice-wave')).toBeVisible();
+  await expect(page.locator('#footer [data-action="stopMic"]')).toHaveText('完成');
 
-  // Wave spans full width of the rec-live container and animates smoothly over time
-  await page.waitForTimeout(120);
-  const wave1 = await page.evaluate(() => {
-    const svg = document.querySelector('#footer svg.voice-wave');
-    const path = svg?.querySelector('path');
-    return { width: svg ? Math.round(svg.getBoundingClientRect().width) : 0, d: path?.getAttribute('d') || '' };
-  });
-  expect(wave1.width).toBeGreaterThan(400);
-  expect(wave1.d.startsWith('M0 ')).toBe(true);
-  await page.waitForTimeout(220);
-  const wave2 = await page.locator('#footer svg.voice-wave path').getAttribute('d');
-  expect(wave2).not.toBe(wave1.d);
+  await expect(page.locator('.voice-sample')).toHaveCount(0);
+  const bars=page.locator('.voice-wave path:last-child');
+  await expect(bars).toHaveCSS('stroke-width','2px');
+  await expect(bars).toHaveCSS('stroke-linecap','round');
+  await expect(bars).toHaveAttribute('d',/v26\.00M.*v26/);
+  expect(await bars.evaluate(el=>el.getBBox().width)).toBeGreaterThanOrEqual(4);
+  await expect(page.locator('.voice-wave path:first-child')).toHaveAttribute('opacity','.45');
 
   // Transition to transcribing switches Lumi to thinking state and clears listening state
   await page.evaluate(() => {
@@ -269,7 +279,7 @@ test('listening motion: full-width fluid wave curve + quiet Lumi + reduced-motio
     render();
   });
   await expect(page.locator('.voice-hero.is-listening')).toHaveCount(0);
-  await expect(page.locator('#footer .rec-live')).toContainText('正在转成文字');
+  await expect(page.locator('#footer .rec-live')).toContainText('正在转文字');
   expect(await page.evaluate(() => lumiAnim.state)).toBe('think');
 
   // Reduced motion keeps Lumi and wave curve static
@@ -281,9 +291,10 @@ test('listening motion: full-width fluid wave curve + quiet Lumi + reduced-motio
     startRecClock();
   });
   await page.waitForTimeout(100);
-  const staticD1 = await page.locator('#footer svg.voice-wave path').getAttribute('d');
+  const staticD1 = await page.locator('#footer svg.voice-wave path:first-child').getAttribute('d');
   await page.waitForTimeout(200);
-  const staticD2 = await page.locator('#footer svg.voice-wave path').getAttribute('d');
+  const staticD2 = await page.locator('#footer svg.voice-wave path:first-child').getAttribute('d');
+  expect(await page.evaluate(()=>recRaf)).toBe(0);
   expect(staticD1).toBeTruthy();
   expect(staticD2).toBe(staticD1);
   const lumiAnimName = await page.locator('.voice-hero .voice-lumi').first().evaluate((el) => getComputedStyle(el).animationName);
@@ -324,16 +335,16 @@ test('mic lifecycle: concurrent startMic/stopMic releases stale tracks, backgrou
   await expect.poll(() => page.evaluate(() => window.__tracks[0]?.stopped)).toBe(true);
   expect(await page.evaluate(() => recording)).toBe(false);
 
-  // 2. Real flow: startMic() resolves -> main bubble updates to "我在听" without manual render()
+  // 2. Real flow: startMic() resolves -> main bubble updates to "正在听，直接说。" without manual render()
   await page.evaluate(() => { startMic(); window.__resolvers.shift()(); });
-  await expect(page.locator('.voice-bubble h1')).toContainText('我在听');
+  await expect(page.locator('.voice-bubble')).toContainText('正在听，直接说。');
   await expect(page.locator('.voice-hero.is-listening')).toBeVisible();
-  await expect(page.locator('#footer svg.voice-wave path')).toBeVisible();
+  await expect(page.locator('#footer svg.voice-wave')).toBeVisible();
 
   // 3. Page hide / background stops mic, releases track, and clears timer
   await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
   expect(await page.evaluate(() => ({ rec: recording, stopped: window.__tracks[1]?.stopped, timer: recTimer }))).toEqual({ rec: false, stopped: true, timer: 0 });
-  await expect(page.locator('.voice-bubble h1')).toContainText('讲讲你做过的一个项目');
+  await expect(page.locator('.voice-bubble')).toContainText('讲讲你做过的一个项目');
 
   // 4. Step switch (voiceAdjust / loadSample) aborts active mic cleanly
   await page.evaluate(() => { startMic(); window.__resolvers.shift()(); });
@@ -341,4 +352,27 @@ test('mic lifecycle: concurrent startMic/stopMic releases stale tracks, backgrou
   await page.evaluate(() => { loadSample(); });
   expect(await page.evaluate(() => ({ rec: recording, stopped: window.__tracks[2]?.stopped, timer: recTimer }))).toEqual({ rec: false, stopped: true, timer: 0 });
   expect(errors).toEqual([]);
+});
+
+test('phone English keeps the third card clear of the inscription and the bubble readable', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await openApp(page,{storage:{'lumi-workbench-v1':JSON.stringify({lang:'en'})}});
+  await expect(page.locator('.voice-bubble')).toHaveText('Tell me about a project you did');
+  await expect(page.locator('.voice-peek.c i').first()).toHaveCSS('display','inline');
+  await expect(page.locator('.voice-peek.c i').first()).toHaveCSS('font-size','14px');
+  await expect(page.locator('.voice-peek.c b')).toHaveCSS('text-wrap','balance');
+  await expect(page.locator('#guideText')).toHaveAttribute('placeholder','Describe a project');
+  const card=await page.locator('.voice-peek.c').boundingBox();
+  const pod=await page.locator('.voice-pod').boundingBox();
+  expect(card.y+card.height).toBeLessThan(pod.y+pod.height/2);
+});
+
+test('step 3 hides only exact duplicates of the original words', async ({page}) => {
+  await openApp(page);
+  const [same,different]=await page.evaluate(()=>{
+    state.found.stake={text:'原话。'};
+    return ['原话。','原话！'].map(say=>storySource({job:'stake'},say));
+  });
+  expect(same).toBe('');
+  expect(different).toContain('class="story-src">原话。');
 });

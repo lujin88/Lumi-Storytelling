@@ -19,6 +19,10 @@ test('Lumi keeps waving on step 1 with a looping transparent WebM', async ({ pag
   const still = page.locator('img.intro-lumi[data-lumi]');
   const video = page.locator(WAVE);
   expect(await lumiState(page)).toBe('wave');
+  const greeting = page.locator('video[src="assets/lumi/lumi-speak.webm"]');
+  await expect(greeting).toBeVisible();
+  expect(await greeting.evaluate(v=>v.loop)).toBe(false);
+  await expect(greeting).toHaveCount(0,{timeout:8000});
   // The clip replaces the CSS placeholder: the <video> takes the still's place, the <img> is hidden.
   await expect(video).toHaveAttribute('src', 'assets/lumi/wave.webm');
   await expect(video).toBeVisible();
@@ -47,6 +51,7 @@ test('leaving step 1 stops the wave; coming back starts it again', async ({ page
 
 test('a wave clip made after the loop began joins it at the right place', async ({ page }) => {
   await openApp(page);
+  await expect(page.locator(WAVE)).toBeVisible({timeout:8000});
   // Wait for the initial wave handover to settle (img hidden via display:none and lumiAnim.pending cleared)
   // before removing the <video>; removing it while a handover for the same clip is pending makes apply() return early.
   await expect.poll(() => page.evaluate(() => {
@@ -62,20 +67,21 @@ test('a wave clip made after the loop began joins it at the right place', async 
   expect(t).toBeLessThan(2.5);
 });
 
-test('a WebM that fails to load falls back to the animated WebP', async ({ page }) => {
+test('a failed home WebM restores the static image', async ({ page }) => {
   await openApp(page);
+  await expect(page.locator(WAVE)).toBeVisible({timeout:8000});
   await page.evaluate(() => {
     LUMI_CLIPS.wave = { webm: 'assets/lumi/missing.webm', webp: 'assets/lumi/wave.webp' };
     lumiAnim.set('wave');
   });
   const still = page.locator('img.intro-lumi[data-lumi]');
-  await expect(still).toHaveAttribute('src', 'assets/lumi/wave.webp');
+  await expect(still).toHaveAttribute('src', /^data:image\/webp/);
   await expect(still).toBeVisible();
   await expect(page.locator('video[data-lumi-video]')).toHaveCount(0);
 });
 
 // Safari, every iOS browser and in-app WebKit browsers (no "Safari" in the UA) cannot show
-// WebM alpha, so they get the animated WebP.
+// WebM alpha, so the homepage keeps its still.
 const WEBP_USER_AGENTS = {
   'Mac Safari': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
   'iOS Chrome': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0.6723.90 Mobile/15E148 Safari/604.1',
@@ -88,11 +94,11 @@ for (const [name, userAgent] of Object.entries(WEBP_USER_AGENTS)) {
   test.describe(name, () => {
     test.use({ userAgent });
 
-    test('gets the animated WebP instead of the WebM', async ({ page }) => {
+    test('gets a static home image', async ({ page }) => {
       await openApp(page);
       const still = page.locator('img.intro-lumi[data-lumi]');
       expect(await lumiState(page)).toBe('wave');
-      await expect(still).toHaveAttribute('src', 'assets/lumi/wave.webp');
+      await expect(still).toHaveAttribute('src', /^data:image\/webp/);
       await expect(still).toBeVisible();
       await expect(page.locator('video[data-lumi-video]')).toHaveCount(0);
     });
@@ -115,7 +121,7 @@ test.describe('phone width', () => {
   });
 });
 
-const LUMI_FILES = ['wave.webm', 'wave.webp', 'cheer.webm', 'cheer.webp'];
+const LUMI_FILES = ['lumi-speak.webm', 'wave.webm', 'wave.webp', 'cheer.webm', 'cheer.webp'];
 
 test('each approved clip file stays under 1 MB', () => {
   // 1 MB = 1024 × 1024 bytes, the same limit scripts/lumi-clip.sh checks.
@@ -432,6 +438,7 @@ test('without a think clip, typing keeps the same wave playing', async ({ page }
 
 test('typing shows the think clip; the wave comes back where it stopped', async ({ page }) => {
   await openApp(page);
+  await expect(page.locator(WAVE)).toBeVisible({timeout:8000});
   await reachNotes(page);
   const videos = page.locator('video[data-lumi-video]');
   const wave = await page.locator(WAVE).elementHandle();

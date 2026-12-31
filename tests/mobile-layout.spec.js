@@ -51,12 +51,12 @@ test('desktop step CTA keeps the 40px control height', async ({ page }) => {
   expect(height).toBe(40);
 });
 
-test('score note is a 12px caption', async ({ page }) => {
+test('score hides the key prompt', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await openApp(page);
   await fillStepOne(page, NOTES);
   await page.click('#footer [data-action="next"]');
-  await expect(page.locator('.sc-note')).toHaveCSS('font-size', '12px');
+  await expect(page.locator('.sc-note')).toHaveCount(0);
 });
 
 test('mobile slide rows keep 16px side padding', async ({ page }) => {

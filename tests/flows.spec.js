@@ -16,10 +16,10 @@ test('loads with five steps and no page errors', async ({ page }) => {
 
 test('language toggle switches the UI to English', async ({ page }) => {
   await openApp(page);
-  await expect(page.locator('#content h1')).toContainText('讲讲你做过的一个项目');
+  await expect(page.locator('#content h1')).toContainText('过耳不忘');
   await page.locator('#sidebar [data-action="lang:en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#content h1')).not.toContainText('讲讲你做过的一个项目');
+  await expect(page.locator('#content h1')).toHaveText('Hard to forget');
 });
 
 test('Cmd or Ctrl Enter leaves the last step 2 screen for slides', async ({ page }) => {
