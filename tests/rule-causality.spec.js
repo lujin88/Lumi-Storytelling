@@ -35,31 +35,16 @@ for (const id of ['C06', 'C07', 'C09', 'C10']) {
   });
 }
 
-for (const [id, traded] of [['C01', true], ['C04', false], ['C05', false], ['C08', true]]) {
-  test(`${id}: a supported turn keeps the user's cause and old direction`, async ({ page }) => {
+for (const id of ['C01', 'C04', 'C05', 'C08']) {
+  test(`${id}: a supported turn keeps the user's cause, old direction and own words`, async ({ page }) => {
     const project = PROJECTS[id];
     await open(page, project);
     const text = await downloadedScript(page, 'full');
     for (const fact of facts(project)) expect(text).toContain(fact.replace(/。$/, ''));
     const decision = await page.evaluate(() => state.three[1]);
-    // C01 and C08 are the speaker's own choice; C04 names no cost; in C05 operations chose.
-    expect(decision.startsWith(traded ? '我敢取舍：' : '做法：')).toBe(true);
+    expect(decision).toBe('做法：' + project.found.decision.text.split('。')[0]);
   });
 }
-
-test('takeaway claims follow the words in the answer, in Chinese and English', async ({ page }) => {
-  await openApp(page);
-  const draft = (lang, reframe, decision) => page.evaluate(([lang, reframe, decision]) => {
-    state.lang = lang; state.found = { reframe: { text: reframe }, decision: { text: decision } }; return threeDraft().slice(0, 2);
-  }, [lang, reframe, decision]);
-  const label = async (...args) => (await draft(...args)).map((x) => x.split(/[：:]/)[0]);
-  expect(await label('zh', '后来发现卡点是找订单。', '我放弃了自动摘要。')).toEqual(['我能看清真正的问题', '我敢取舍']);
-  expect(await label('zh', '没有发现问题定义改变的记录。', '我没有放弃任何功能。')).toEqual(['问题理解', '做法']);
-  expect(await label('zh', '启动时就明确了任务。', '团队推迟了改版。')).toEqual(['问题理解', '做法']);
-  expect(await label('en', 'It turned out to be hand-offs.', 'I postponed the redesign.')).toEqual(['I find the real problem', 'I make the trade-off']);
-  expect(await label('en', 'We never found a cause.', 'I did not drop it, and nothing was postponed.')).toEqual(['The problem', 'What was done']);
-  expect(await label('en', 'The task was clear at kickoff.', 'The team dropped the export.')).toEqual(['The problem', 'What was done']);
-});
 
 test('English rule transitions add no cause', async ({ page }) => {
   await open(page, { ...PROJECTS.C07, lang: 'en' });
@@ -74,31 +59,6 @@ test('hand-edited takeaways, lines and scripts stay as written', async ({ page }
   await page.evaluate(() => { state.script.zh = '所以这是我手改的逐字稿'; state.scriptEdited.zh = true; });
   expect(await downloadedScript(page, 'notes')).toContain('所以这是我手改的逐字稿');
 });
-
-// Who gave something up, not just whether “I” appears in the same sentence.
-const SUBJECTS = {
-  zh: {
-    mine: ['我最终选择可选两小时时段，取消将门卫代收设为默认。', '基于两轮回访，我决定取消默认代收。', '我放弃了自动摘要。', '我决定先做查单入口，推迟表单改版。', '我决定把表单改版推迟。'],
-    notMine: ['我记录了最终审批放弃全文搜索，改按团队筛选。', '最终审批放弃全文搜索，改按团队筛选。', '放弃全文搜索，改按团队筛选。', '审批要求我放弃全文搜索。', '我选择接受审批结果，审批取消了全文搜索。', '我负责取消订单功能。', '我把取消按钮移到右边。', '我们放弃了全文搜索。'],
-    prefix: ['我敢取舍：', '做法：'],
-  },
-  en: {
-    mine: ['I ultimately chose optional two-hour slots and cancelled doorman pickup as the default.', 'I decided to drop full-text search.', 'I dropped the auto-summary.', 'I chose team filtering instead of full-text search.'],
-    notMine: ['I recorded that final approval dropped full-text search and switched to team filtering.', 'Final approval dropped full-text search.', 'Dropped full-text search and switched to team filtering.', 'Approval asked me to drop full-text search.', 'I chose to accept the result and final approval dropped full-text search.', 'We dropped full-text search.'],
-    prefix: ['I make the trade-off: ', 'What was done: '],
-  },
-};
-for (const [lang, { mine, notMine, prefix }] of Object.entries(SUBJECTS)) {
-  test(`${lang}: the trade-off is claimed only for the speaker's own choice`, async ({ page }) => {
-    await openApp(page);
-    for (const [sentences, want] of [[mine, prefix[0]], [notMine, prefix[1]]]) {
-      for (const sentence of sentences) {
-        const got = await page.evaluate(([lang, text]) => { state.lang = lang; state.found = { decision: { text } }; return threeDraft()[1]; }, [lang, sentence]);
-        expect(got.startsWith(want), `${sentence} -> ${got}`).toBe(true);
-      }
-    }
-  });
-}
 
 // A project saved by the old rules, with the approval recorded in the first person.
 for (const [lang, text, claim, subject] of [
@@ -120,11 +80,58 @@ for (const [lang, text, claim, subject] of [
   });
 }
 
-test('C08 saved data keeps the personal choice in the story and both downloads', async ({ page }) => {
-  await open(page, PROJECTS.C08);
-  await page.evaluate(() => { state.page = 'story'; render(); });
-  await showAll(page);
-  await expect(page.locator('.three-list')).toContainText('我敢取舍：最终选择可选两小时时段，取消将门卫代收设为默认');
-  expect(await downloadedScript(page, 'notes')).toContain('我敢取舍：最终选择可选两小时时段，取消将门卫代收设为默认');
-  expect(await downloadedScript(page, 'full')).toContain('我最终选择可选两小时时段，取消将门卫代收设为默认');
+// Independent re-check of 40c95b0: [id, ui language, speaker's own choice?, decision answer]. The six wrong
+// claims and the dropped sentence came from here. No case is claimed now, including the speaker's own choices.
+const CLAIMS = require('./fixtures/takeaway-claims.json');
+const HELD_OUT = require('./fixtures/takeaway-heldout.json');
+const CLAIM = /我敢取舍|我能看清|我能拿到|I make the trade-off|I find the real|I deliver/;
+for (const [id, lang, , text] of CLAIMS) {
+  test(`${id}: page, notes download and full script keep the words and claim nothing`, async ({ page }) => {
+    await open(page, { ...PROJECTS.C07, lang, found: { ...PROJECTS.C07.found, decision: { text } }, three: ['', '', ''], threeAuto: ['', '', ''], scenes: null });
+    await page.evaluate(() => { state.page = 'story'; render(); });
+    await showAll(page);
+    const row = (await page.locator('.three-list .f-q').allTextContents())[1];
+    expect(row).not.toMatch(CLAIM);
+    const notes = await downloadedScript(page, 'notes');
+    expect(notes).toContain(row);
+    const full = await downloadedScript(page, 'full');
+    // Each sentence as often as it was given, so a repeat inside a quotation cannot stand in for it.
+    const sentences = text.split(/(?<=[。！？!?])|(?<=\.)(?=\s)|\n+/).map((x) => x.trim().replace(/[。.]$/, '')).filter(Boolean);
+    for (const out of [notes, full]) {
+      expect(out).not.toMatch(CLAIM);
+      let rest = out.split(/^## 04[^\n]*$/m)[1].split(/^## 05/m)[0];
+      for (const sentence of [...sentences].sort((a, b) => b.length - a.length)) {
+        expect(rest, `missing: ${sentence}`).toContain(sentence);
+        rest = rest.replace(sentence, '');
+      }
+    }
+  });
+}
+
+test('sentences the narrow rules misread stay plain, and a quotation is not cut open', async ({ page }) => {
+  await openApp(page);
+  for (const [, text] of HELD_OUT) {
+    const got = await page.evaluate((text) => { state.lang = 'zh'; state.found = { reframe: { text }, decision: { text }, outcome: { text } }; return threeDraft(); }, text);
+    for (const line of got) {
+      expect(line).not.toMatch(CLAIM);
+      if (line) expect(line).toContain(text.replace(/[。.]$/, ''));
+    }
+  }
+  const quoted = '王岚说：「先别急。我取消全文搜索。」';
+  expect(await page.evaluate((text) => { state.found = { decision: { text } }; return threeDraft()[1]; }, quoted)).toBe('做法：' + quoted);
 });
+
+for (const [id] of [['C01'], ['C07'], ['C08']]) {
+  for (const lang of ['zh', 'en']) {
+    test(`${id} (${lang} ui): the evaluation project on the page and in both downloads`, async ({ page }) => {
+      await open(page, { ...PROJECTS[id], lang });
+      await page.evaluate(() => { state.page = 'story'; render(); });
+      await showAll(page);
+      const row = (await page.locator('.three-list .f-q').allTextContents())[1];
+      expect(row).toBe((lang === 'zh' ? '做法：' : 'What was done: ') + PROJECTS[id].found.decision.text.split('。')[0]);
+      expect(await downloadedScript(page, 'notes')).toContain(row);
+      const full = await downloadedScript(page, 'full');
+      for (const fact of facts(PROJECTS[id])) expect(full).toContain(fact.replace(/。$/, ''));
+    });
+  }
+}

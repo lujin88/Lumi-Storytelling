@@ -1,0 +1,110 @@
+[
+ [
+  false,
+  "我决定先做试点，取消全文搜索是王岚拍板的。"
+ ],
+ [
+  false,
+  "我决定照办，取消全文搜索。"
+ ],
+ [
+  false,
+  "我选了王岚的方案，取消全文搜索。"
+ ],
+ [
+  false,
+  "我决定听老板的，砍掉全文搜索。"
+ ],
+ [
+  false,
+  "我取消全文搜索这件事并不属实。"
+ ],
+ [
+  false,
+  "我决定暂缓表态，推迟由团队讨论。"
+ ],
+ [
+  false,
+  "我取消了订阅邮件。"
+ ],
+ [
+  false,
+  "我放弃争论，王岚取消了全文搜索。"
+ ],
+ [
+  false,
+  "本人对取消全文搜索持保留意见。"
+ ],
+ [
+  false,
+  "我决定取消全文搜索，结果没做成。"
+ ],
+ [
+  false,
+  "I chose to let Priya own scope, dropped from the call, and returned later."
+ ],
+ [
+  false,
+  "I decided to go with what my manager wanted and dropped full-text search."
+ ],
+ [
+  false,
+  "I dropped full-text search from my notes, not from the product."
+ ],
+ [
+  false,
+  "I decided to stay, and cancelled orders kept arriving."
+ ],
+ [
+  false,
+  "I removed myself from the project."
+ ],
+ [
+  false,
+  "I chose a pilot, and dropped calls became the main complaint."
+ ],
+ [
+  true,
+  "经过两轮比较，我放弃了全文搜索。"
+ ],
+ [
+  true,
+  "我决定不做全文搜索。"
+ ],
+ [
+  true,
+  "全文搜索被我砍掉了。"
+ ],
+ [
+  true,
+  "我最后拍板砍掉全文搜索。"
+ ],
+ [
+  true,
+  "我把导出功能推迟到下一期。"
+ ],
+ [
+  true,
+  "我决定先让引语带时间戳，点击就能回听，放弃本期自动摘要。"
+ ],
+ [
+  true,
+  "I cut full-text search."
+ ],
+ [
+  true,
+  "I deprioritized full-text search."
+ ],
+ [
+  true,
+  "After two rounds, I dropped full-text search."
+ ],
+ [
+  true,
+  "I decided not to build full-text search."
+ ],
+ [
+  true,
+  "I then deliberately postponed the export."
+ ]
+]

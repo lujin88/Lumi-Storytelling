@@ -75,74 +75,73 @@ test.describe('takeaways', () => {
     state.lang = lang; state.found = Object.fromEntries(Object.entries(found).map(([k, text]) => [k, { text }])); return threeDraft();
   }, /** @type {const} */ ([lang, found]));
 
-  test('Chinese: 我们 stays whole, a leading 我 goes, and the result keeps the change', async ({ page }) => {
+  test('Chinese: a plain label over each whole sentence, with no claim about who did it', async ({ page }) => {
     await openApp(page);
+    const bare = (x) => x.replace(/。$/, '');
     const d = await setAnswers(page, 'zh', { reframe: NOTES[2], decision: NOTES[3], outcome: NOTES[4] });
-    expect(d[0]).toMatch(/^我能看清真正的问题：我们起初以为/);
-    expect(d[1]).toMatch(/^我敢取舍：决定先让引语/);
-    expect(d[2]).toBe('我能拿到结果：平均时间从 12 分钟降到 3 分钟');
-    expect((await setAnswers(page, 'zh', { outcome: '等待从 4.5 小时降到 2 小时。' }))[2]).toBe('我能拿到结果：等待从 4.5 小时降到 2 小时');
+    expect(d).toEqual(['问题理解：' + bare(NOTES[2]), '做法：' + bare(NOTES[3]), '结果：' + bare(NOTES[4])]);
+    expect((await setAnswers(page, 'zh', { outcome: '等待从 4.5 小时降到 2 小时。' }))[2]).toBe('结果：等待从 4.5 小时降到 2 小时');
   });
 
-  test('English: only the word I goes, and the result keeps the change', async ({ page }) => {
+  test('English: a plain label over each whole sentence', async ({ page }) => {
     await openApp(page);
     const d = await setAnswers(page, 'en', { reframe: 'It was hand-offs.', decision: 'I dropped auto-summary.', outcome: 'In a two-week pilot, the same five people went from 12 minutes to 3 minutes per quote.' });
-    expect(d).toEqual(['The problem: It was hand-offs', 'I make the trade-off: dropped auto-summary', 'I deliver: from 12 minutes to 3 minutes']);
+    expect(d).toEqual(['The problem: It was hand-offs', 'What was done: I dropped auto-summary', 'Result: In a two-week pilot, the same five people went from 12 minutes to 3 minutes per quote']);
   });
 
   test('without Claude, the result draft picks the change, not the first sentence with a number', async ({ page }) => {
     await openApp(page);
     const out = await page.evaluate((notes) => { state.lang = 'zh'; state.brief = notes; return [foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text, threeDraft()[2]]; }, NOTES.join('\n'));
-    expect(out).toEqual([NOTES[4], '我能拿到结果：平均时间从 12 分钟降到 3 分钟']);
+    expect(out).toEqual([NOTES[4], '结果：' + NOTES[4].replace(/。$/, '')]);
   });
 
   test('without Claude, the result comes from any sentence: a pair, then a single change, then a keyword', async ({ page }) => {
     await openApp(page);
     const read = (lang, brief) => page.evaluate(([lang, brief]) => { state.lang = lang; state.brief = brief; return [foundationValue(FOUNDATION.find((f) => f.id === 'outcome')).text, threeDraft()[2]]; }, [lang, brief]);
-    expect(await read('zh', '原来用了 12 分钟。最后节省了 75%。')).toEqual(['最后节省了 75%。', '我能拿到结果：最后节省了 75%']);
-    expect(await read('en', 'We interviewed 5 researchers. Checking went from 12 minutes to 3 minutes.')).toEqual(['Checking went from 12 minutes to 3 minutes.', 'I deliver: from 12 minutes to 3 minutes']);
+    expect(await read('zh', '原来用了 12 分钟。最后节省了 75%。')).toEqual(['最后节省了 75%。', '结果：最后节省了 75%']);
+    expect(await read('en', 'We interviewed 5 researchers. Checking went from 12 minutes to 3 minutes.')).toEqual(['Checking went from 12 minutes to 3 minutes.', 'Result: Checking went from 12 minutes to 3 minutes']);
     expect((await read('zh', '投诉从 10 次涨到 40 次。我改了流程。投诉从 40 次降到 5 次。'))[0]).toBe('投诉从 40 次降到 5 次。');
     expect((await read('zh', '上线后客户反馈很好。'))[0]).toBe('上线后客户反馈很好。');
     // The same order inside one answer.
-    expect(await page.evaluate(() => { state.found.outcome = { text: '原来用了 12 分钟。最后节省了 75%。' }; return threeDraft()[2]; })).toBe('我能拿到结果：最后节省了 75%');
+    expect(await page.evaluate(() => { state.found.outcome = { text: '原来用了 12 分钟。最后节省了 75%。' }; return threeDraft()[2]; })).toBe('结果：最后节省了 75%');
   });
 
-  // Several changes in the notes: [name, lang, notes, sentence picked, takeaway, slide number].
-  for (const [name, lang, notes, sentence, takeaway, stat] of [
-    ['time, then headcount: time', 'zh', '核对时间从 12 分钟降到 3 分钟。后来团队从 5 人增加到 8 人。', '核对时间从 12 分钟降到 3 分钟。', '我能拿到结果：核对时间从 12 分钟降到 3 分钟', '12 → 3 分钟'],
-    ['time, then headcount: time', 'en', 'Checking fell from 12 minutes to 3 minutes. The team grew from 5 to 8 people.', 'Checking fell from 12 minutes to 3 minutes.', 'I deliver: from 12 minutes to 3 minutes', '12 → 3 minutes'],
-    ['a final improvement beats an earlier turn for the worse', 'zh', '原来耗时从 3 分钟升到 12 分钟。最终减少了 75%。', '最终减少了 75%。', '我能拿到结果：最终减少了 75%', '75%'],
-    ['a final improvement beats an earlier turn for the worse', 'en', 'Review time rose from 3 minutes to 12 minutes. In the end we cut it by 75%.', 'In the end we cut it by 75%.', 'I deliver: cut it by 75%', '75%'],
-    ['an improvement without a cue word still beats it', 'zh', '耗时从 3 分钟升到 12 分钟。改流程减少了 75%。', '改流程减少了 75%。', '我能拿到结果：改流程减少了 75%', '75%'],
-    ['worse, then better, in one sentence', 'zh', '投诉从10次涨到40次，最后从40次降到5次。', '投诉从10次涨到40次，最后从40次降到5次。', '我能拿到结果：最后从40次降到5次', '40 → 5 次'],
-    ['worse, then better, in one sentence', 'en', 'Complaints rose from 10 to 40, and finally fell from 40 to 5.', 'Complaints rose from 10 to 40, and finally fell from 40 to 5.', 'I deliver: from 40 to 5', '40 → 5'],
-    ['a result cue beats a later change', 'zh', '最终核对时间从 12 分钟降到 3 分钟。之后页面从 3 个减到 2 个。', '最终核对时间从 12 分钟降到 3 分钟。', '我能拿到结果：最终核对时间从 12 分钟降到 3 分钟', '12 → 3 分钟'],
-    ['the measure the notes started with beats a later one', 'zh', '核对一条要 12 分钟。核对从 12 分钟降到 3 分钟。步骤从 8 个减到 5 个。', '核对从 12 分钟降到 3 分钟。', '我能拿到结果：核对从 12 分钟降到 3 分钟', '12 → 3 分钟'],
-    ['a result that ends worse is not hidden', 'zh', '核对时间从 12 分钟降到 3 分钟。最后又从 3 分钟涨到 10 分钟。', '最后又从 3 分钟涨到 10 分钟。', '我能拿到结果：最后又从 3 分钟涨到 10 分钟', '3 → 10 分钟'],
-    ['headcount alone is still a result', 'zh', '团队从 5 人增加到 8 人。', '团队从 5 人增加到 8 人。', '我能拿到结果：团队从 5 人增加到 8 人', '5 → 8 人'],
-    ['another measure starting at 80% does not replace the result', 'zh', '最终完成率从 40% 提升到 80%。后来留存率从 80% 降到 60%。', '最终完成率从 40% 提升到 80%。', '我能拿到结果：最终完成率从 40% 提升到 80%', '40% → 80%'],
-    ['another measure starting at 80% does not replace the result', 'en', 'After launch, completion rose from 40% to 80%. Retention fell from 80% to 60%.', 'After launch, completion rose from 40% to 80%.', 'I deliver: from 40% to 80%', '40% → 80%'],
-    ['another measure starting at 80% in the same sentence', 'zh', '完成率从 40% 提升到 80%，后来留存率从 80% 降到 60%。', '完成率从 40% 提升到 80%，后来留存率从 80% 降到 60%。', '我能拿到结果：完成率从 40% 提升到 80%', '40% → 80%'],
-    ['another measure starting at 80% in the same sentence', 'en', 'Completion rose from 40% to 80%, then retention fell from 80% to 60%.', 'Completion rose from 40% to 80%, then retention fell from 80% to 60%.', 'I deliver: from 40% to 80%', '40% → 80%'],
-    ['another measure starting at 81% does not replace the result', 'zh', '最终完成率从 40% 提升到 80%。后来留存率从 81% 降到 60%。', '最终完成率从 40% 提升到 80%。', '我能拿到结果：最终完成率从 40% 提升到 80%', '40% → 80%'],
-    ['another measure starting at 81% does not replace the result', 'en', 'After launch, completion rose from 40% to 80%. Retention fell from 81% to 60%.', 'After launch, completion rose from 40% to 80%.', 'I deliver: from 40% to 80%', '40% → 80%'],
-    ['another measure starting at 81% in the same sentence', 'zh', '完成率从 40% 提升到 80%，后来留存率从 81% 降到 60%。', '完成率从 40% 提升到 80%，后来留存率从 81% 降到 60%。', '我能拿到结果：完成率从 40% 提升到 80%', '40% → 80%'],
-    ['another measure starting at 81% in the same sentence', 'en', 'Completion rose from 40% to 80%, then retention fell from 81% to 60%.', 'Completion rose from 40% to 80%, then retention fell from 81% to 60%.', 'I deliver: from 40% to 80%', '40% → 80%'],
-    ['the same measure carries on', 'zh', '完成率从 40% 提升到 80%。后来完成率从 80% 降到 60%。', '后来完成率从 80% 降到 60%。', '我能拿到结果：后来完成率从 80% 降到 60%', '80% → 60%'],
-    ['the same measure carries on, left out', 'en', 'Completion rose from 40% to 80%, then fell from 80% to 60%.', 'Completion rose from 40% to 80%, then fell from 80% to 60%.', 'I deliver: from 80% to 60%', '80% → 60%'],
+  // Several changes in the notes: [name, lang, notes, sentence picked, slide number]. The takeaway shows the picked sentence whole..
+  for (const [name, lang, notes, sentence, stat] of [
+    ['time, then headcount: time', 'zh', '核对时间从 12 分钟降到 3 分钟。后来团队从 5 人增加到 8 人。', '核对时间从 12 分钟降到 3 分钟。', '12 → 3 分钟'],
+    ['time, then headcount: time', 'en', 'Checking fell from 12 minutes to 3 minutes. The team grew from 5 to 8 people.', 'Checking fell from 12 minutes to 3 minutes.', '12 → 3 minutes'],
+    ['a final improvement beats an earlier turn for the worse', 'zh', '原来耗时从 3 分钟升到 12 分钟。最终减少了 75%。', '最终减少了 75%。', '75%'],
+    ['a final improvement beats an earlier turn for the worse', 'en', 'Review time rose from 3 minutes to 12 minutes. In the end we cut it by 75%.', 'In the end we cut it by 75%.', '75%'],
+    ['an improvement without a cue word still beats it', 'zh', '耗时从 3 分钟升到 12 分钟。改流程减少了 75%。', '改流程减少了 75%。', '75%'],
+    ['worse, then better, in one sentence', 'zh', '投诉从10次涨到40次，最后从40次降到5次。', '投诉从10次涨到40次，最后从40次降到5次。', '40 → 5 次'],
+    ['worse, then better, in one sentence', 'en', 'Complaints rose from 10 to 40, and finally fell from 40 to 5.', 'Complaints rose from 10 to 40, and finally fell from 40 to 5.', '40 → 5'],
+    ['a result cue beats a later change', 'zh', '最终核对时间从 12 分钟降到 3 分钟。之后页面从 3 个减到 2 个。', '最终核对时间从 12 分钟降到 3 分钟。', '12 → 3 分钟'],
+    ['the measure the notes started with beats a later one', 'zh', '核对一条要 12 分钟。核对从 12 分钟降到 3 分钟。步骤从 8 个减到 5 个。', '核对从 12 分钟降到 3 分钟。', '12 → 3 分钟'],
+    ['a result that ends worse is not hidden', 'zh', '核对时间从 12 分钟降到 3 分钟。最后又从 3 分钟涨到 10 分钟。', '最后又从 3 分钟涨到 10 分钟。', '3 → 10 分钟'],
+    ['headcount alone is still a result', 'zh', '团队从 5 人增加到 8 人。', '团队从 5 人增加到 8 人。', '5 → 8 人'],
+    ['another measure starting at 80% does not replace the result', 'zh', '最终完成率从 40% 提升到 80%。后来留存率从 80% 降到 60%。', '最终完成率从 40% 提升到 80%。', '40% → 80%'],
+    ['another measure starting at 80% does not replace the result', 'en', 'After launch, completion rose from 40% to 80%. Retention fell from 80% to 60%.', 'After launch, completion rose from 40% to 80%.', '40% → 80%'],
+    ['another measure starting at 80% in the same sentence', 'zh', '完成率从 40% 提升到 80%，后来留存率从 80% 降到 60%。', '完成率从 40% 提升到 80%，后来留存率从 80% 降到 60%。', '40% → 80%'],
+    ['another measure starting at 80% in the same sentence', 'en', 'Completion rose from 40% to 80%, then retention fell from 80% to 60%.', 'Completion rose from 40% to 80%, then retention fell from 80% to 60%.', '40% → 80%'],
+    ['another measure starting at 81% does not replace the result', 'zh', '最终完成率从 40% 提升到 80%。后来留存率从 81% 降到 60%。', '最终完成率从 40% 提升到 80%。', '40% → 80%'],
+    ['another measure starting at 81% does not replace the result', 'en', 'After launch, completion rose from 40% to 80%. Retention fell from 81% to 60%.', 'After launch, completion rose from 40% to 80%.', '40% → 80%'],
+    ['another measure starting at 81% in the same sentence', 'zh', '完成率从 40% 提升到 80%，后来留存率从 81% 降到 60%。', '完成率从 40% 提升到 80%，后来留存率从 81% 降到 60%。', '40% → 80%'],
+    ['another measure starting at 81% in the same sentence', 'en', 'Completion rose from 40% to 80%, then retention fell from 81% to 60%.', 'Completion rose from 40% to 80%, then retention fell from 81% to 60%.', '40% → 80%'],
+    ['the same measure carries on', 'zh', '完成率从 40% 提升到 80%。后来完成率从 80% 降到 60%。', '后来完成率从 80% 降到 60%。', '80% → 60%'],
+    ['the same measure carries on, left out', 'en', 'Completion rose from 40% to 80%, then fell from 80% to 60%.', 'Completion rose from 40% to 80%, then fell from 80% to 60%.', '80% → 60%'],
   ]) test(`several changes: ${name} (${lang}, ${stat})`, async ({ page }) => {
     await openApp(page);
     const got = await page.evaluate(([lang, notes]) => { state.lang = lang; state.brief = notes; state.found = {}; return [fromBrief(FOUNDATION.find((f) => f.id === 'outcome')), threeDraft()[2], statFrom(notes)]; }, [lang, notes]);
-    expect(got).toEqual([sentence, takeaway, stat]);
+    expect(got).toEqual([sentence, (lang === 'zh' ? '结果：' : 'Result: ') + sentence.replace(/[。.]$/, ''), stat]);
   });
 
   test('a drafted takeaway follows its answer; one the user wrote stays, also after a reload', async ({ page }) => {
     await openApp(page);
     const step = (outcome) => page.evaluate((outcome) => { state.found.outcome = { text: outcome }; ensureThreeDraft(); persist(); return [...state.three]; }, outcome);
     await page.evaluate(() => { state.lang = 'zh'; state.found = { decision: { text: '我决定先做回听。' } }; });
-    expect((await step('核对要 12 分钟。'))[2]).toBe('我能拿到结果：核对要 12 分钟');
+    expect((await step('核对要 12 分钟。'))[2]).toBe('结果：核对要 12 分钟');
     await page.reload();
-    expect((await step(NOTES[4]))[2]).toBe('我能拿到结果：平均时间从 12 分钟降到 3 分钟');
+    expect((await step(NOTES[4]))[2]).toBe('结果：' + NOTES[4].replace(/。$/, ''));
     await page.evaluate(() => { state.three[2] = '我让核对快了四倍'; });
     expect((await step('核对只要 3 分钟。'))[2]).toBe('我让核对快了四倍');
   });
