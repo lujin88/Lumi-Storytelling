@@ -58,6 +58,7 @@ Lumi the mascot is part of the process: on each of the five steps she carries th
    - Answered row: the answer turns into an inline text field in the row. Enter saves, Shift+Enter adds a line, Esc cancels.
    - Unanswered row: becomes the current row; answer in the bottom Composer (typing or voice).
    - Talk notes: click any line to edit in place.
+   - Slide text in the enlarged preview: click the title or text and type on the slide. The text never moves when editing starts. Hover shows a dashed line, editing a solid one: `info` on Lumi Clean, a light blue mixed from `soft` and `blue` on images, the text colour on other templates. Enter goes from the title to the text, Esc ends editing and **keeps** the words, and Undo sits quietly at the top right of the slide once something changed. On phones and touch screens the slide text is too small for a caret, so it opens in a 16px field above the keyboard and the slide follows along.
 2. **One current thing at a time.** The current row, active slide row, or the one open accordion item gets the `soft` fill with a 3px `info` bar on the left and an `info` number. Opening or editing another item clears the previous one. See `SelectionState` for the Step 3 editing contract.
 3. **Flag only what needs action.** Evidence shows nothing when fine. Only 待确认 (inferred) and 缺材料 (missing) get an EvidenceMark.
 4. **Icons trail the text** (ⓘ after the sentence, ↗ after a link, ✓ after a chip label). Only status icons inside a chip may lead.
