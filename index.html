@@ -1267,16 +1267,48 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
 #content .deck-scale .slide .slide-index,.modal .deck-zoom-scale .slide .slide-index{font-size:12px}
 #content .deck-scale .slide.has-photo h2,.modal .deck-zoom-scale .slide.has-photo h2{font-size:32px}
 #content .deck-scale .slide.has-photo .stat,.modal .deck-zoom-scale .slide.has-photo .stat{font-size:48px}
-/* Slide image controls in the enlarged preview */
-.photo-panel{display:grid;gap:var(--s-3);margin-block:var(--s-4)}
-.photo-item{display:grid;grid-template-columns:var(--s-8) minmax(0,1fr);gap:var(--s-2);align-items:center}
-.photo-item img{width:var(--s-8);height:var(--s-7);object-fit:contain}
-.photo-item small,.photo-actions{grid-column:1/-1}
-.photo-actions{display:flex;flex-wrap:wrap;gap:var(--s-2)}
-.photo-panel input{width:100%;min-width:0}
-.photo-picker{width:fit-content}
-/* The shared modal secondary button resets min-height with !important. */
-#modal .photo-panel button{min-height:44px!important;min-width:44px}
+/* Slide image cards in the enlarged preview */
+.photo-panel{margin-block:var(--s-4)}
+.photo-panel [hidden]{display:none!important}
+.photo-panel h3{margin:0 0 var(--s-3);font-size:var(--fs-16);line-height:24px}
+.photo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s-4);align-items:start}
+.photo-item{min-width:0}
+.photo-frame{position:relative;aspect-ratio:16/9;border:1px solid var(--line);border-radius:var(--r-surface);background:var(--sunken)}
+.photo-frame:hover,.photo-frame:has([aria-expanded=true]){border-color:var(--info)}
+.photo-frame>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px}
+.photo-frame>img.is-contain{object-fit:contain}
+#modal .photo-note,#modal .photo-error{margin:var(--s-2) 0 0;font-size:var(--fs-12);line-height:1.5;color:var(--danger)}
+#modal .photo-error{margin:0 0 var(--s-2)}
+#modal .photo-more,#modal .photo-alt-chip{position:absolute;min-height:0;padding:0;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+#modal .photo-more{top:7px;right:7px;width:32px;height:32px;display:grid;place-items:center}
+#modal .photo-alt-chip{left:7px;bottom:7px;height:24px;padding:0 var(--s-2);border-radius:var(--r-chip);font-size:var(--fs-12);line-height:22px}
+/* Small controls keep a 44px target. */
+.photo-more::after,.photo-alt-chip::after{content:"";position:absolute;inset:-7px}
+.photo-alt-chip::after{inset:-11px -7px}
+#modal :is(.photo-more,.photo-alt-chip):is(:hover,[aria-expanded=true]){background:var(--selected);border-color:var(--info)}
+.photo-menu,.photo-alt{position:absolute;z-index:3;border:1px solid var(--line);border-radius:var(--r-surface);background:var(--surface);box-shadow:0 8px 24px #0002}
+.photo-menu{top:44px;right:7px;width:168px;padding:var(--s-1)}
+#modal .photo-menu button{display:block;width:100%;height:36px;min-height:0;padding:0 var(--s-3);border:0;border-radius:var(--r-chip);background:transparent;color:var(--ink);text-align:left;font-weight:400}
+#modal .photo-menu button:is(:hover,:focus-visible):enabled{background:var(--selected)}
+#modal .photo-menu .danger-link{color:var(--danger)}
+.photo-menu hr{height:1px;margin:var(--s-1) var(--s-3);border:0;background:var(--line)}
+.photo-alt{left:-1px;bottom:-1px;display:flex;gap:var(--s-2);width:320px;padding:var(--s-2)}
+.photo-alt input{flex:1;min-width:0}
+#modal .photo-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-1);width:100%;height:auto!important;min-height:0!important;aspect-ratio:16/9;padding:0!important;border-radius:var(--r-surface)}
+.photo-add .ms{font-size:20px}
+.photo-add small{font-size:var(--fs-12);font-weight:400;color:var(--muted)}
+.photo-grid.is-empty{grid-template-columns:minmax(0,1fr)}
+#modal .is-empty .photo-add{aspect-ratio:auto;height:120px!important}
+.photo-undo{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-2) 0 0;color:var(--muted);font-size:var(--fs-14)}
+#modal .photo-undo button{height:40px;min-height:0;padding:0 var(--s-1);border:0;background:transparent;color:var(--info);text-decoration:underline;text-underline-offset:4px}
+@media(min-width:721px){.photo-item:nth-child(4n) .photo-alt{left:auto;right:-1px}}
+@media(max-width:720px){
+  .photo-grid:not(.is-empty){grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-3)}
+  .photo-alt{width:calc(200% + var(--s-3) + 4px)}
+  .photo-item:nth-child(even) .photo-alt{left:auto;right:-1px}
+  .photo-item:nth-child(odd) .photo-menu{right:auto;left:-1px}
+  #modal .photo-menu button,#modal .photo-undo button,.photo-alt input,#modal .photo-alt button{height:44px!important}
+}
 </style></head><body><aside id="sidebar" class="sidebar"></aside><main class="main"><header id="topbar" class="topbar"></header><div id="content" class="content"></div></main><footer id="footer" class="footer"></footer><dialog id="modal" class="modal"></dialog><p id="lumiLive" role="status"></p><div id="toast" class="toast" role="status" hidden></div>
 <script type="text/plain" id="prompt-draft-answers">You are Lumi, a calm senior colleague helping someone build a case-study talk. You are on step 2, Find the story. The user has pasted their project notes. Draft an answer to each story question from the notes alone. The message holds a JSON object:
 
@@ -1837,7 +1869,8 @@ async function rasterBlob(file,allowLegacyGif=false){
    shown whole over a blurred copy of itself, and a cut-out with transparency is shown whole over a plain backdrop. */
 function photoFit(img){
   const size=64,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
-  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,size,size);
+  const ctx=canvas.getContext('2d');if(!ctx)return 'cover';
+  ctx.drawImage(img,0,0,size,size);
   const data=ctx.getImageData(0,0,size,size).data;let clear=0;
   for(let i=3;i<data.length;i+=4)if(data[i]<250)clear++;
   if(clear>size*size*.01)return 'cutout';
@@ -1880,61 +1913,136 @@ document.addEventListener('focusin',event=>{
   const row=event.target.closest('.deck-row[data-deck]');
   if(row)state.selected=Number(row.dataset.deck);
 });
+/* The last removed image stays in memory, not in storage, until the popup closes or the images change again. */
+let removedPhoto=null;
 function photoPanel(s,i){
-  const items=photos(s);
-  const picker=(index,label)=>`<button type="button" class="secondary photo-picker" data-photo-pick>${label}</button><input type="file" accept="image/png,image/jpeg,image/webp" data-photo-slide="${i}" data-photo-index="${index}" hidden>`;
-  const rows=items.map((p,j)=>{
-    const alt=esc(p.alt||s[state.lang]);
-    const action=(op,label,disabled=false)=>`<button class="quiet${op==='remove'?' danger-link':''}" data-photo-op="${op}" data-slide="${i}" data-index="${j}" ${disabled?'disabled':''}>${label}</button>`;
-    return `<div class="photo-item">
-      <img src="${esc(photoURLs.get(p.id)||'')}" alt="${alt}">
-      <label>${t('替代文字','Alt text')}<input data-photo-alt="${j}" data-slide="${i}" value="${esc(p.alt)}" placeholder="${esc(s[state.lang])}"></label>
-      ${unreadablePhotos.has(p.id)?`<small role="alert">${photoReadError()}</small>`:''}
-      ${p.width<800?`<small>${t('这张图宽度不足 800 像素，建议换用较大的原图。','This image is under 800 pixels wide. A larger original may look clearer.')}</small>`:''}
-      <div class="photo-actions">
-        ${picker(j,t('更换','Replace'))}
-        ${action('up',t('前移','Earlier'),j===0)}
-        ${action('down',t('后移','Later'),j===items.length-1)}
-        ${action('remove',t('删除','Remove'))}
-      </div></div>`;
+  const items=photos(s),n=items.length;
+  const file=index=>`<input type="file" accept="image/png,image/jpeg,image/webp" data-photo-slide="${i}" data-photo-index="${index}" hidden>`;
+  const cards=items.map((p,j)=>{
+    const url=unreadablePhotos.has(p.id)?'':photoURLs.get(p.id),alt=p.alt||'',k=j+1;
+    const op=(name,label,disabled=false)=>`<button type="button" role="menuitem" tabindex="-1" data-photo-op="${name}" ${name==='remove'?'class="danger-link"':''} ${disabled?'disabled':''}>${label}</button>`;
+    const note=unreadablePhotos.has(p.id)?`<p class="photo-note" role="alert">${photoReadError()}</p>`:p.width<800?`<p class="photo-note">${t('这张图宽度不足 800 像素，建议换用较大的原图。','This image is under 800 pixels wide. A larger original may look clearer.')}</p>`:'';
+    return `<div class="photo-item" data-slide="${i}" data-index="${j}"><div class="photo-frame">
+      ${url?`<img src="${esc(url)}" alt="${esc(alt||s[state.lang])}" ${p.fit==='cutout'?'class="is-contain"':''}>`:''}
+      <button type="button" class="photo-more" data-photo-open="menu" aria-haspopup="menu" aria-expanded="false" aria-label="${t(`第 ${k} 张图的操作`,`Actions for image ${k}`)}"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg></button>
+      <button type="button" class="photo-alt-chip" data-photo-open="alt" aria-expanded="false" title="${esc(alt)}" aria-label="${alt?t(`第 ${k} 张图的替代文字（ALT）：`,`Alt text for image ${k}: `)+esc(alt):t(`+ 说明：给第 ${k} 张图写替代文字`,`+ ALT: add alt text to image ${k}`)}">${alt?'ALT':t('+ 说明','+ ALT')}</button>
+      <div class="photo-menu" role="menu" aria-label="${t(`第 ${k} 张图的操作`,`Actions for image ${k}`)}" hidden>
+        <button type="button" role="menuitem" tabindex="-1" data-photo-pick>${t('替换','Replace')}</button>${op('alt',t('替代文字…','Alt text…'))}
+        ${n>1?op('up',t('左移','Move left'),j===0)+op('down',t('右移','Move right'),k===n):''}<hr role="separator">${op('remove',t('删除','Remove'))}
+      </div>
+      <div class="photo-alt" hidden><input type="text" data-photo-alt="${j}" value="${esc(alt)}" placeholder="${t('描述这张图','Describe this image')}" aria-label="${t(`第 ${k} 张图的替代文字`,`Alt text for image ${k}`)}" enterkeyhint="done"><button type="button" class="secondary" data-photo-save>${t('保存','Save')}</button></div>
+      ${file(j)}</div>${note}</div>`;
   });
-  return `<section class="photo-panel"><h3>${t('本页图片','Slide images')}</h3><p role="alert" class="photo-error" hidden></p>${rows.join('')}${picker(-1,t('添加图片','Add image'))}</section>`;
+  const undo=removedPhoto?.s===s?`<p class="photo-undo"><span role="status">${t('图片已删除','Image removed')}</span><button type="button" data-photo-undo>${t('撤销','Undo')}</button></p>`:'';
+  return `<section class="photo-panel"><h3>${t('本页图片','Slide images')}</h3><p role="alert" class="photo-error" hidden></p><div class="photo-grid${n?'':' is-empty'}">${cards.join('')}<div><button type="button" class="secondary photo-add" data-photo-pick>${icon('add-line')}${t('添加图片','Add image')}${n?'':'<small>PNG, JPG, WebP</small>'}</button>${file(-1)}</div></div>${undo}</section>`;
 }
-function refreshPhotos(s){
-  const saved=persist(),i=getScenes().indexOf(s);
-  if(i>=0){deckRefresh(i);if($('#modal').open&&$('#modal [data-photo-slide]')?.dataset.photoSlide===String(i))openZoom(i)}
+function photoError(message){const box=$('#modal .photo-error');if(box){box.textContent=message;box.hidden=false}}
+const photoCard=j=>$('#modal').querySelectorAll('.photo-item')[j];
+function saveAlt(input){
+  const card=input.closest('.photo-item'),i=+card.dataset.slide,s=getScenes()[i],p=photos(s)[+card.dataset.index],alt=input.value.trim();
+  if(!p||alt===(p.alt||''))return;
+  p.alt=alt;
+  const chip=card.querySelector('.photo-alt-chip'),img=card.querySelector('img'),k=+card.dataset.index+1;
+  chip.textContent=alt?'ALT':t('+ 说明','+ ALT');chip.title=alt;
+  chip.setAttribute('aria-label',alt?t(`第 ${k} 张图的替代文字（ALT）：`,`Alt text for image ${k}: `)+alt:t(`+ 说明：给第 ${k} 张图写替代文字`,`+ ALT: add alt text to image ${k}`));
+  if(img)img.alt=alt||s[state.lang];
+  $('#modal .deck-zoom-scale').innerHTML=slideHTML(s,i);persist();deckRefresh(i);
+}
+/* Closes the open menu or alt text field. Anything typed is kept, except when Esc cancels it. */
+function closePhotoPops({save=true,focus=false}={}){
+  for(const pop of $('#modal').querySelectorAll('.photo-menu:not([hidden]),.photo-alt:not([hidden])')){
+    const input=pop.querySelector('[data-photo-alt]'),card=pop.closest('.photo-item');
+    if(input&&save)saveAlt(input);
+    pop.hidden=true;
+    card.querySelectorAll('[data-photo-open]').forEach(b=>b.setAttribute('aria-expanded','false'));
+    if(focus)card.querySelector(pop.dataset.from==='alt'?'.photo-alt-chip':'.photo-more').focus();
+  }
+}
+function openPhotoPop(card,kind,from=kind){
+  closePhotoPops();
+  const pop=card.querySelector(kind==='alt'?'.photo-alt':'.photo-menu'),input=pop.querySelector('[data-photo-alt]');
+  pop.hidden=false;pop.dataset.from=from;card.querySelector(`[data-photo-open="${kind}"]`).setAttribute('aria-expanded','true');
+  if(input){input.value=photos(getScenes()[+card.dataset.slide])[+card.dataset.index]?.alt||'';input.focus();input.select()}
+  else pop.querySelector('[role=menuitem]').focus();
+  pop.scrollIntoView({block:'nearest'});
+}
+function refreshPhotos(s,focus){
+  closePhotoPops();
+  const saved=persist(),i=getScenes().indexOf(s),box=$('#modal');
+  if(i>=0){
+    deckRefresh(i);
+    if(box.open&&$('#modal [data-photo-slide]')?.dataset.photoSlide===String(i)){const top=box.scrollTop;openZoom(i);box.scrollTop=top;focus?.()?.focus()}
+  }
   return saved;
 }
 document.addEventListener('change',async e=>{
   const el=e.target;
-  if(el.matches('[data-photo-alt]')){const i=+el.dataset.slide,s=getScenes()[i];photos(s)[+el.dataset.photoAlt].alt=el.value;el.closest('.photo-item').querySelector('img').alt=el.value||s[state.lang];$('#modal .deck-zoom-scale').innerHTML=slideHTML(s,i);persist();deckRefresh(i);return}
   if(!el.matches('[data-photo-slide]')||!el.files.length)return;
   const s=getScenes()[+el.dataset.photoSlide],old=photos(s)[+el.dataset.photoIndex];
   try{
     const p=await savePhoto(el.files[0],old?.alt||'');
     if(!getScenes().includes(s)){discardPhoto(p);return}
+    closePhotoPops();
     if(!s.photos)s.photos=[];
-    if(old){const j=s.photos.indexOf(old);if(j<0){discardPhoto(p);return}s.photos[j]=p}else s.photos.push(p);
-    if(refreshPhotos(s)&&old)discardPhoto(old);
-  }catch(error){el.value='';const errorBox=el.closest('.photo-panel').querySelector('.photo-error');errorBox.textContent=error.message;errorBox.hidden=false}
+    if(old){const j=s.photos.indexOf(old);if(j<0){discardPhoto(p);return}p.alt=old.alt;s.photos[j]=p}else s.photos.push(p);
+    removedPhoto=null;
+    if(refreshPhotos(s,()=>old?photoCard(s.photos.indexOf(p))?.querySelector('.photo-more'):$('#modal .photo-add'))&&old)discardPhoto(old);
+  }catch(error){el.value='';photoError(error.message)}
 });
-function discardPhoto(p){
+async function discardPhoto(p){
   if([state.scenes,state.preSample?.scenes].some(sc=>sc?.some(s=>photos(s).some(x=>x.id===p.id))))return;
   URL.revokeObjectURL(photoURLs.get(p.id));photoURLs.delete(p.id);
-  photoStore('readwrite',store=>store.delete(p.id)).catch(()=>notify(t('未能清理本机图片存储。','Could not clear local image storage.')));
+  await photoStore('readwrite',store=>store.delete(p.id)).catch(()=>notify(t('未能清理本机图片存储。','Could not clear local image storage.')));
+}
+function removePhoto(s,j){
+  const [p]=s.photos.splice(j,1),entry=removedPhoto={s,p,j};
+  // Read the file before its stored copy goes, so Undo can put the same bytes back.
+  const read=readPhoto(p).then(async blob=>new Blob([await blob.arrayBuffer()],{type:blob.type})).catch(()=>null);
+  const saved=refreshPhotos(s,()=>$('#modal [data-photo-undo]'));
+  entry.blob=read.then(async blob=>{if(saved)await discardPhoto(p);return blob});
+}
+async function undoRemovePhoto(){
+  const entry=removedPhoto;if(!entry)return;
+  removedPhoto=null;
+  const {s,p,j}=entry,blob=await entry.blob;
+  try{
+    if(blob){
+      await photoStore('readwrite',store=>store.put(blob,p.id)).catch(()=>{throw Error(t('无法保存图片，请检查浏览器存储空间后重试。','Could not save the image. Check browser storage and try again.'))});
+      if(!photoURLs.has(p.id))photoURLs.set(p.id,URL.createObjectURL(blob));
+    }
+    if(!getScenes().includes(s)){discardPhoto(p);return}
+    s.photos.splice(j,0,p);
+    refreshPhotos(s,()=>photoCard(s.photos.indexOf(p))?.querySelector('.photo-more'));
+  }catch(error){removedPhoto=entry;photoError(error.message)}
 }
 document.addEventListener('click',e=>{
-  const picker=e.target.closest('[data-photo-pick]');if(picker){picker.nextElementSibling.click();return}
-  const el=e.target.closest('[data-photo-op]');if(!el)return;
-  const s=getScenes()[+el.dataset.slide],list=photos(s),j=+el.dataset.index,p=list[j];
-  list.splice(j,1);if(el.dataset.photoOp!=='remove')list.splice(j+(el.dataset.photoOp==='up'?-1:1),0,p);
-  if(refreshPhotos(s)&&el.dataset.photoOp==='remove')discardPhoto(p);
-  if(el.dataset.photoOp!=='remove'){
-    const row=$('#modal').querySelectorAll('.photo-item')[list.indexOf(p)];
-    const control=row?.querySelector('[data-photo-op="'+el.dataset.photoOp+'"]:enabled')||row?.querySelector('[data-photo-op]:enabled');
-    control?.focus();
-  }
+  const el=e.target,card=el.closest('.photo-item'),opener=el.closest('[data-photo-open]');
+  if(opener){const open=opener.getAttribute('aria-expanded')==='true';if(open)closePhotoPops({focus:true});else openPhotoPop(card,opener.dataset.photoOpen);return}
+  if(el.closest('[data-photo-save]')){closePhotoPops({focus:true});return}
+  if(!el.closest('.photo-menu,.photo-alt'))closePhotoPops();
+  const picker=el.closest('[data-photo-pick]');
+  if(picker){if(card)closePhotoPops({focus:true});(card||picker.parentElement).querySelector('[data-photo-slide]').click();return}
+  if(el.closest('[data-photo-undo]')){undoRemovePhoto();return}
+  const op=el.closest('[data-photo-op]')?.dataset.photoOp;if(!op)return;
+  const s=getScenes()[+card.dataset.slide],j=+card.dataset.index;
+  if(op==='alt'){openPhotoPop(card,'alt','menu');return}
+  if(op==='remove'){removePhoto(s,j);return}
+  const [p]=s.photos.splice(j,1);s.photos.splice(j+(op==='up'?-1:1),0,p);removedPhoto=null;
+  refreshPhotos(s,()=>photoCard(s.photos.indexOf(p))?.querySelector('.photo-more'));
 });
+document.addEventListener('keydown',e=>{
+  const pop=e.target.closest?.('#modal .photo-frame')?.querySelector('.photo-menu:not([hidden]),.photo-alt:not([hidden])');if(!pop||imeKey(e))return;
+  // The popup is a dialog, so Esc must stop here or it would close the slide too.
+  if(e.key==='Escape'){e.preventDefault();closePhotoPops({save:false,focus:true});return}
+  if(e.key==='Enter'&&e.target.matches('[data-photo-alt]')){e.preventDefault();closePhotoPops({focus:true});return}
+  if(!pop.matches('.photo-menu'))return;
+  if(e.key==='Tab'){closePhotoPops({focus:true});return}
+  const items=[...pop.querySelectorAll('[role=menuitem]:enabled')],at=items.indexOf(document.activeElement);
+  const next={ArrowDown:(at+1)%items.length,ArrowUp:(at-1+items.length)%items.length,Home:0,End:items.length-1}[e.key];
+  if(next!==undefined){e.preventDefault();items[next].focus()}
+});
+// Leaving the slide keeps what was typed and ends Undo.
+$('#modal').addEventListener('close',()=>{closePhotoPops();removedPhoto=null});
 async function portableProject(read=readPhoto){
   if(state.generatedImage&&state.generatedImage===saved.generatedImage)throw Error(photoReadError());
   const data=structuredClone(projectData());
@@ -2264,7 +2372,7 @@ function slideMedia(s,i,imageOnly,fallback,imageURLs){
   const scrim='<div class="slide-scrim" aria-hidden="true"></div>';
   if(items.length){
     const count=items.length+(video?1:0),many=count>1,fit=many?'':items[0].fit;
-    const img=(p,cls='')=>`<img${cls?` class="${cls}"`:''} src="${esc(imageURLs.get(p.id)||'')}" alt="${cls==='slide-blur'?'':esc(p.alt||s[state.lang])}">`;
+    const img=(p,cls='')=>`<img${cls?` class="${cls}"`:''}${cls==='slide-blur'?' aria-hidden="true"':''} src="${esc(imageURLs.get(p.id)||'')}" alt="${cls==='slide-blur'?'':esc(p.alt||s[state.lang])}">`;
     if(fit==='whole')return `<div class="slide-gallery" style="--cols:1">${img(items[0],'slide-blur')}</div>${scrim}${img(items[0],'slide-whole')}`;
     if(fit==='cutout')return `<div class="slide-gallery is-backdrop" style="--cols:1"></div>${scrim}${img(items[0],'slide-whole')}`;
     return `<div class="slide-gallery${many?' is-many is-backdrop':''}" style="--cols:${count>2||imageOnly&&many?2:1}">${video?`<video src="${video}" autoplay muted loop playsinline></video>`:''}${items.map(p=>img(p,many&&p.fit!=='cover'?'is-whole':'')).join('')}</div>${scrim}`;
