@@ -791,9 +791,12 @@ test('a clip whose files do not load falls back to the still, on step 1 and the 
   // Same as opening index.html without assets/lumi/ next to it.
   await page.context().route(/assets\/lumi\//, (route) => route.abort());
   const webpFailed = (name) => page.waitForEvent('requestfailed', (r) => r.url().endsWith(`assets/lumi/${name}.webp`));
-  let failed = webpFailed('wave');
+  const greetingFailed = page.waitForEvent('requestfailed', r => r.url().endsWith('assets/lumi/lumi-speak.webm'));
   await openApp(page);
-  await failed;
+  await greetingFailed;
+  await expect(page.locator('img.voice-lumi')).toBeVisible();
+  await expect(page.locator('.voice-hero video')).toHaveCount(0);
+  let failed = webpFailed('wave');
   await clickSample(page);
   for (const [step, clip] of [['dump', 'wave'], ['publish', 'cheer']]) {
     if (step === 'publish') failed = webpFailed(clip);
