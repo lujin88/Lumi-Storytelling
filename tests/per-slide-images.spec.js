@@ -225,11 +225,13 @@ const solid=(page,fill,w=1600,h=900)=>page.evaluate(({fill,w,h})=>{
 },{fill,w,h});
 const asFile=data=>({name:'image.png',mimeType:'image/png',buffer:Buffer.from(data.split(',')[1],'base64')});
 
-for(const [name,fill] of [['pure white','#fff'],['transparent',null]])test('text stays readable on a slide with a '+name+' image',async({page})=>{
+for(const [name,fill,w,h,count=1] of [['pure white','#fff'],['transparent',null],['white portrait','#fff',600,1600],['second white','#fff',1600,900,2]])test('text stays readable on a slide with a '+name+' image',async({page})=>{
   await editor(page);
   await page.evaluate(()=>{myStyles=[{id:'light',name:'Light',accent:'#f7f5f0',bg:'light',font:'sans'}];openZoom(0)});
-  await page.setInputFiles(add,asFile(await solid(page,fill)));
-  await expect(page.locator('.photo-item')).toHaveCount(1);
+  for(let n=1;n<=count;n++){
+    await page.setInputFiles(add,asFile(await solid(page,fill,w,h)));
+    await expect(page.locator('.photo-item')).toHaveCount(n);
+  }
   const deck=await page.context().newPage();
   for(const source of ['empty','guizang','zara','style:light']){
     await page.evaluate(v=>{state.visualSource=v;openZoom(0);$('#modal').scrollTop=0},source);
@@ -266,22 +268,28 @@ test('no text on an exported slide is smaller than 22px at 1920',async({page})=>
   expect(small).toEqual([]);
 });
 
-test('landscape, portrait and square images are shown whole beside the text',async({page})=>{
+test('a photo fills the slide; portrait, square and cut-out images stay whole on a filled slide',async({page})=>{
   await editor(page);
-  for(const [w,h] of [[1600,600],[600,1600],[500,500]]){
+  const deck=await page.context().newPage();await deck.setViewportSize({width:1920,height:1080});
+  for(const [w,h,fill,fit] of [[1600,900,'#c33','cover'],[1200,900,'#c33','cover'],[600,1600,'#c33','whole'],[500,500,'#c33','whole'],[1600,900,null,'cutout']]){
     await page.evaluate(()=>{getScenes()[1].photos=[];openZoom(1)});
-    await page.setInputFiles(add,asFile(await solid(page,'#c33',w,h)));await expect(page.locator('.photo-item')).toHaveCount(1);
-    const html=await page.evaluate(()=>presentationExport()),deck=await page.context().newPage();
-    await deck.setViewportSize({width:1920,height:1080});await deck.setContent(html);
+    await page.setInputFiles(add,asFile(await solid(page,fill,w,h)));await expect(page.locator('.photo-item')).toHaveCount(1);
+    expect(await page.evaluate(()=>getScenes()[1].photos[0].fit)).toBe(fit);
+    await deck.setContent(await page.evaluate(()=>presentationExport()));
     for(const [where,root] of [[page,'#modal .slide'],[deck,'#slide-1']]){
-      const box=await where.locator(root).evaluate(el=>{
-        const img=el.querySelector('.slide-gallery img'),r=img.getBoundingClientRect(),s=el.getBoundingClientRect(),text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
-        return {fit:getComputedStyle(img).objectFit,inside:r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom,clear:text<=r.left,filter:getComputedStyle(img).filter};
+      const got=await where.locator(root).evaluate(el=>{
+        const s=el.getBoundingClientRect(),near=(a,b)=>Math.abs(a-b)<2;
+        const fills=x=>{const r=x.getBoundingClientRect();return near(r.left,s.left)&&near(r.right,s.right)&&near(r.top,s.top)&&r.bottom>=s.bottom-2};
+        const back=el.querySelector('.slide-gallery'),photo=back.querySelector('img:not(.slide-blur)'),whole=el.querySelector('.slide-whole');
+        const text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
+        return {back:fills(back),photo:photo?fills(photo)&&getComputedStyle(photo).objectFit:null,whole:whole?getComputedStyle(whole).objectFit==='contain'&&whole.getBoundingClientRect().right<=s.right&&whole.getBoundingClientRect().left>=text:null};
       });
-      expect(box).toEqual({fit:'contain',inside:true,clear:true,filter:'none'});
+      expect(got,`${w}x${h} ${root}`).toEqual(fit==='cover'?{back:true,photo:'cover',whole:null}:{back:true,photo:null,whole:true});
     }
-    await deck.close();
   }
+  // The choice survives a reload, which cleans the saved project.
+  await page.reload();
+  await expect.poll(()=>page.evaluate(()=>getScenes()[1].photos[0].fit)).toBe('cutout');
 });
 
 test('image actions look enabled, delete looks destructive, titles wrap evenly',async({page})=>{
