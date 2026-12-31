@@ -1287,7 +1287,7 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
 #modal [data-zoom-undo][hidden]{display:none}
 .zoom-sheet{position:fixed;z-index:4;left:0;right:0;bottom:0;padding:var(--s-1) var(--s-3) calc(var(--s-3) + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface)}
 .zoom-sheet-bar{display:flex;align-items:center}
-#modal .zoom-sheet-bar label{display:block;flex:1;margin:0!important;padding-left:var(--s-1);line-height:44px;font-size:var(--fs-14);color:var(--muted)}
+#zoomLabel{flex:1;margin:0;padding-left:var(--s-1);line-height:44px;font-size:var(--fs-14);font-weight:var(--fw-semibold);color:var(--muted)}
 #modal .zoom-sheet button{height:44px;min-height:0;padding:0 var(--s-3);border:0;background:transparent;color:var(--info);font-weight:var(--fw-semibold)}
 #modal .zoom-sheet textarea{display:block;width:100%;min-height:0;max-height:122px;margin:0;padding:var(--s-2) var(--s-3);border:1px solid var(--info);border-radius:var(--r-control);background:var(--paper);color:var(--ink);font-size:var(--fs-16);line-height:24px;resize:none;outline:0;box-shadow:none}
 @media(max-width:720px),(pointer:coarse){
@@ -2082,14 +2082,15 @@ let zoomEdit=null,zoomUndo=[];
 const zoomNode=kind=>$(`#modal [data-zoom-text="${kind}"]`),zoomSheet=()=>$('#modal .zoom-sheet');
 const zoomKey=kind=>state.lang+(kind==='title'?'':'p'),zoomLabel=kind=>kind==='title'?t('标题','Title'):t('正文','Text');
 const zoomClean=(kind,text)=>text.split(/\n+/).map(x=>x.trim()).filter(Boolean).join(kind==='title'?' ':'\n');
+function fitZoom(){const z=$('#modal .deck-zoom'),k=z.clientWidth/960,style=z.querySelector('.deck-zoom-scale').style;style.transform=`scale(${k})`;style.setProperty('--zoom',k)}
 function dressZoom(){
   const slide=$('#modal .deck-zoom .slide'),h2=slide?.querySelector('h2');
   if(!h2)return;
   const p=slide.querySelector('p')||slide.appendChild(document.createElement('p'));
   for(const [el,kind] of [[h2,'title'],[p,'body']]){
     el.dataset.zoomText=kind;el.dataset.ph=kind==='title'?t('加标题','Add title'):t('加正文','Add text');
-    if(zoomTouch.matches){el.tabIndex=0;el.setAttribute('role','button')}
-    else{el.contentEditable='plaintext-only';el.spellcheck=false;el.setAttribute('role','textbox');if(kind==='body')el.setAttribute('aria-multiline','true')}
+    if(zoomTouch.matches){el.contentEditable='inherit';el.removeAttribute('aria-multiline');el.tabIndex=0;el.setAttribute('role','button')}
+    else{el.removeAttribute('tabindex');el.contentEditable='plaintext-only';el.spellcheck=false;el.setAttribute('role','textbox');if(kind==='body')el.setAttribute('aria-multiline','true')}
   }
   paintZoomText();
 }
@@ -2148,13 +2149,13 @@ function openZoomSheet(kind){
   let sheet=zoomSheet();
   if(!sheet){
     sheet=document.createElement('div');sheet.className='zoom-sheet';
-    sheet.innerHTML=`<div class="zoom-sheet-bar"><label for="zoomInput"></label><button type="button" data-zoom-undo hidden>${t('撤销','Undo')}</button><button type="button" data-zoom-done>${t('完成','Done')}</button></div><textarea id="zoomInput" rows="1"></textarea>`;
+    sheet.innerHTML=`<div class="zoom-sheet-bar"><span id="zoomLabel"></span><button type="button" data-zoom-undo hidden>${t('撤销','Undo')}</button><button type="button" data-zoom-done>${t('完成','Done')}</button></div><textarea id="zoomInput" rows="1" aria-labelledby="zoomLabel"></textarea>`;
     $('#modal').append(sheet);
   }
   startZoomText(kind);
   $('#modal').querySelectorAll('[data-zoom-text]').forEach(el=>el.classList.toggle('is-editing',el.dataset.zoomText===kind));
   const input=sheet.querySelector('textarea');
-  sheet.querySelector('label').textContent=zoomLabel(kind);
+  sheet.querySelector('#zoomLabel').textContent=zoomLabel(kind);
   input.value=zoomEdit.text;input.enterKeyHint=kind==='title'?'next':'enter';
   input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);
   paintZoomText();placeZoomSheet();
@@ -2167,14 +2168,22 @@ function placeZoomSheet(){
   if(over>0)$('#modal').scrollTop+=over;
 }
 for(const type of ['resize','scroll'])window.visualViewport?.addEventListener(type,placeZoomSheet);
-zoomTouch.addEventListener('change',()=>{if($('#modal').open&&$('#modal .deck-zoom'))openZoom(state.selected)});
+// Crossing the phone width changes how text is edited, not the popup around it.
+zoomTouch.addEventListener('change',()=>{
+  if(!$('#modal').open||!$('#modal .deck-zoom'))return;
+  if(document.activeElement.closest('.zoom-sheet,[data-zoom-text]'))document.activeElement.blur();
+  zoomSheet()?.remove();fitZoom();dressZoom();
+});
 const zoomInput=el=>el.matches?.('#zoomInput,#modal [contenteditable][data-zoom-text]');
+const endZoomSheet=()=>{const kind=zoomEdit?.kind;document.activeElement.blur();zoomNode(kind)?.focus()};
 document.addEventListener('focusin',e=>{if(zoomInput(e.target)&&e.target.dataset.zoomText){startZoomText(e.target.dataset.zoomText);paintZoomText()}});
 document.addEventListener('focusout',e=>{
+  const el=e.target,sheet=el.closest?.('.zoom-sheet');
   // Switching windows also fires focusout, but the field stays active.
-  if(!zoomInput(e.target)||document.activeElement===e.target)return;
+  if(!sheet&&!zoomInput(el)||document.activeElement===el)return;
+  if(sheet?.contains(e.relatedTarget))return;
   commitZoomText();
-  if(e.target.id==='zoomInput'){$('#modal').querySelectorAll('.is-editing').forEach(el=>el.classList.remove('is-editing'));const sheet=zoomSheet();setTimeout(()=>sheet?.remove())}
+  if(sheet){$('#modal').querySelectorAll('.is-editing').forEach(x=>x.classList.remove('is-editing'));setTimeout(()=>sheet.remove())}
 });
 document.addEventListener('input',e=>{
   const el=e.target;if(!zoomInput(el)||!zoomEdit)return;
@@ -2186,7 +2195,7 @@ document.addEventListener('mousedown',e=>{if(zoomSheet()&&e.target.closest('.zoo
 document.addEventListener('click',e=>{
   const el=e.target;
   if(el.closest('[data-zoom-undo]')){undoZoomText();return}
-  if(el.closest('[data-zoom-done]')){const kind=zoomEdit?.kind;$('#zoomInput').blur();zoomNode(kind)?.focus();return}
+  if(el.closest('[data-zoom-done]')){endZoomSheet();return}
   const text=el.closest('#modal [data-zoom-text]'),stat=el.closest('#modal .deck-zoom .stat');
   // The big number is read from the title, so clicking it edits the title.
   if(!text&&!(stat&&zoomNode('title')))return;
@@ -2194,10 +2203,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   const el=e.target;if(imeKey(e)||!$('#modal').open)return;
+  // The popup is a dialog, so Esc must stop here or it would close the slide too.
+  if(e.key==='Escape'&&el.closest?.('.zoom-sheet')){e.preventDefault();endZoomSheet();return}
   if(zoomInput(el)){
     const kind=zoomEdit?.kind;
-    // The popup is a dialog, so Esc must stop here or it would close the slide too.
-    if(e.key==='Escape'){e.preventDefault();el.blur();if(el.id)zoomNode(kind)?.focus()}
+    if(e.key==='Escape'){e.preventDefault();el.blur()}
     else if(e.key==='Enter'&&kind==='title'){e.preventDefault();if(el.id)openZoomSheet('body');else caretToEnd(zoomNode('body'))}
     return;
   }
@@ -2296,7 +2306,7 @@ async function presentationExport(read=readPhoto){
   const blobs=await Promise.all([...reads].map(async ([key,read])=>[key,await read]));
   let n=shell.length;for(const [u,b] of blobs)n+=(shell.split(u).length-1)*(`data:${b.type||'application/octet-stream'};base64,`.length+4*Math.ceil(b.size/3)-u.length);if(n>EXPORT_MAX_CHARS)throw exportTooLarge();const urls=new Map();for(const [u,b] of blobs)urls.set(u,await readDataURL(b));try{let html=shell;for(const [key,data] of urls)html=html.split(key).join(data);return html}catch(e){throw e instanceof RangeError?exportTooLarge():e}}
 const exportErrorText=e=>e?.message===photoReadError()?photoReadError():e?.tooLarge?t('下载没成功：演示文件里的视频加起来太大，浏览器处理不了。回到「页面和讲稿」，移除几个视频或换成小一点的，再下载。','Download failed. The videos in the presentation add up to more than the browser can handle. In Slides & script, remove some videos or use smaller ones, then download again.'):t('下载没成功，再试一次。','Download failed. Try again.');
-function openZoom(i){commitZoomText();state.selected=i;const sc=getScenes(),s=sc[i];if(!s)return;const type=sceneType(s,i),vid=videoOf(s);modal(`<div class="dz-bar"><label class="dz-field"><span>${t('版式','Layout')}</span><select data-deck-type="${i}">${DECK_TYPES.map(k=>`<option value="${k}" ${k===type?'selected':''}>${sceneTypeLabel(k)}</option>`).join('')}</select></label><label class="dz-field"><span>${t('动效','Motion')}</span><select data-deck-anim="${i}">${ANIMS.map(([k,l])=>`<option value="${k}" ${k===(s.anim||'none')?'selected':''}>${t(...l)}</option>`).join('')}</select></label>${(s.anim||'none')!=='none'?`<button class="text-link" data-action="deckPlay">${t('播放','Play')}</button>`:''}<span class="dz-spacer"></span>${vid?`<button class="text-link" data-action="deckVideoOff:${i}">${t('移除视频','Remove video')}</button>`:`<label class="text-link dz-video">${t('换成视频','Use a video')}<input type="file" accept="video/mp4,video/webm,video/quicktime" data-deck-video="${i}" hidden></label>`}</div><div class="deck-zoom tpl-${deckSrc()}" ${styleVars()}><div class="deck-zoom-scale">${slideHTML(s,i)}</div><button type="button" class="zoom-undo" data-zoom-undo hidden>${t('撤销','Undo')}</button></div><div class="row between deck-zoom-nav"><button class="quiet" data-action="deckZoom:${Math.max(0,i-1)}" ${i===0?'disabled':''}>${icon('arrow-left-line')}${t('上一页','Previous')}</button><span class="small muted">${i+1} / ${sc.length}</span><button class="quiet" data-action="deckZoom:${Math.min(sc.length-1,i+1)}" ${i===sc.length-1?'disabled':''}>${t('下一页','Next')}${icon('arrow-right-line')}</button></div>${photoPanel(s,i)}${vpHTML(s,i)}`);$('#modal').classList.add('wide');const z=$('#modal .deck-zoom'),zs=$('#modal .deck-zoom-scale');if(z&&zs){const k=z.clientWidth/960;zs.style.transform=`scale(${k})`;zs.style.setProperty('--zoom',k)}dressZoom()}
+function openZoom(i){commitZoomText();state.selected=i;const sc=getScenes(),s=sc[i];if(!s)return;const type=sceneType(s,i),vid=videoOf(s);modal(`<div class="dz-bar"><label class="dz-field"><span>${t('版式','Layout')}</span><select data-deck-type="${i}">${DECK_TYPES.map(k=>`<option value="${k}" ${k===type?'selected':''}>${sceneTypeLabel(k)}</option>`).join('')}</select></label><label class="dz-field"><span>${t('动效','Motion')}</span><select data-deck-anim="${i}">${ANIMS.map(([k,l])=>`<option value="${k}" ${k===(s.anim||'none')?'selected':''}>${t(...l)}</option>`).join('')}</select></label>${(s.anim||'none')!=='none'?`<button class="text-link" data-action="deckPlay">${t('播放','Play')}</button>`:''}<span class="dz-spacer"></span>${vid?`<button class="text-link" data-action="deckVideoOff:${i}">${t('移除视频','Remove video')}</button>`:`<label class="text-link dz-video">${t('换成视频','Use a video')}<input type="file" accept="video/mp4,video/webm,video/quicktime" data-deck-video="${i}" hidden></label>`}</div><div class="deck-zoom tpl-${deckSrc()}" ${styleVars()}><div class="deck-zoom-scale">${slideHTML(s,i)}</div><button type="button" class="zoom-undo" data-zoom-undo hidden>${t('撤销','Undo')}</button></div><div class="row between deck-zoom-nav"><button class="quiet" data-action="deckZoom:${Math.max(0,i-1)}" ${i===0?'disabled':''}>${icon('arrow-left-line')}${t('上一页','Previous')}</button><span class="small muted">${i+1} / ${sc.length}</span><button class="quiet" data-action="deckZoom:${Math.min(sc.length-1,i+1)}" ${i===sc.length-1?'disabled':''}>${t('下一页','Next')}${icon('arrow-right-line')}</button></div>${photoPanel(s,i)}${vpHTML(s,i)}`);$('#modal').classList.add('wide');fitZoom();dressZoom()}
 function playAnim(i){const m=$('#modal .deck-zoom .slide');if(m&&$('#modal').open){m.classList.remove('play');void m.offsetWidth;m.classList.add('play')}const el=$(`#content .deck-row[data-deck="${i}"] .slide`);if(!el)return;el.classList.remove('play');void el.offsetWidth;el.classList.add('play')}
 function deckRow(s,i){const src=deckSrc(),type=sceneType(s,i),pts=deckPoints(s),ev=s.ev||'stated';return `<li class="deck-row ${ev==='missing'?'is-missing':''}" draggable="true" data-deck="${i}"><div class="deck-num">${String(i+1).padStart(2,'0')}</div><button class="deck-thumb tpl-${src}" ${styleVars()} data-action="deckZoom:${i}" aria-label="${t('放大预览第 ','Preview slide ')}${i+1}${t(' 页','')}"><div class="deck-scale">${slideHTML(s,i)}</div><span class="deck-edit">${icon('edit-line')}${t('编辑','Edit')}</span></button><div class="deck-body">${ev==='missing'||ev==='inferred'?`<div class="deck-meta">${evMark(ev)}</div>`:''}<h3 class="deck-title" data-deck-field="title" data-i="${i}" data-ph="${t('这一页要说的结论','The point of this slide')}">${esc(s[state.lang]||'')}</h3><ul class="deck-points">${pts.map((p,k)=>`<li data-deck-field="pt" data-i="${i}" data-k="${k}">${esc(p)}</li>`).join('')}<li class="deck-addpt ${pts.length?'':'is-empty'}" data-action="deckPt:${i}">${pts.length?t('加一条要点','Add a point'):t('添加要点','Add points')}</li></ul>${state.scriptMode==='full'?`<div class="deck-say-wrap"><p class="deck-say ${s[state.lang+'s']&&!s[state.lang+'sd']?'':'is-draft'}" title="${t('点击修改这一页要说的话','Click to edit what you say')}" data-deck-field="say" data-i="${i}" contenteditable="plaintext-only" spellcheck="false">${esc(sayText(s,i))}</p></div>`:''}</div><button class="icon quiet deck-del" data-action="deckDel:${i}" aria-label="${t('删除这一页','Delete slide')}" title="${t('删除这一页','Delete slide')}">${icon('delete-bin-line')}</button></li>`}
 function deckViewAll(){const sc=getScenes();return heading(t('页面和讲稿','Slides & script'),'')+`${talkCheckHTML()}${state.mapStale?`<div class="map-banner">${icon('refresh-line')}<span>${t('你更新了材料或回答，页面和讲稿还是旧的。','Your notes or answers changed since these slides were built.')}</span>${btn(t('按最新回答重建','Rebuild from answers'),'rebuildMap','quiet')}</div>`:''}${state.deckUndo?`<div class="map-banner warn deck-undo">${icon('delete-bin-line')}<span>${t('已删除第 ','Deleted slide ')}${state.deckUndo.i+1}${t(' 页。','.')}</span><button data-action="deckUndo">${t('撤销','Undo')}</button></div>`:''}<div class="section-head"><span class="setup-label">${t('页面','Slides')}</span><span class="section-count">${sc.length} ${t('页','slides')}${(()=>{const b=budget();return b?` · ${t('每页约 ','~')}${mmss(b.per)}${t('','/slide')}`:''})()}</span>${styleSelect()}<div class="seg script-seg" role="group" aria-label="${t('讲稿形式','Script format')}"><button type="button" class="${state.scriptMode==='full'?'':'on'}" data-action="scriptMode:outline">${t('要点','Outline')}</button><button type="button" class="${state.scriptMode==='full'?'on':''}" data-action="scriptMode:full">${t('逐字稿','Full script')}</button></div></div><ol class="deck">${sc.map((s,i)=>deckRow(s,i)).join('')}</ol><button class="deck-add" data-action="deckAdd">${t('添加一页','Add a slide')}</button>`}
@@ -2602,7 +2612,7 @@ function cleanReview(data){const obj=x=>x&&typeof x==='object'?x:{},str=realText
   slidesDrafted:key(data.slidesDrafted),threeAuto:Array.isArray(data.threeAuto)?data.threeAuto.map(str):[],audience:lists(data.audience,(x,p)=>x.startsWith('c:')||ROLES[p].some(r=>r[0]===x)),customRoles:lists(data.customRoles)}}
 function restoreReviewState(data){Object.assign(state,cleanReview(data));state.defIsDraft={};slidesTried=null;state.threeIsDraft=[0,1,2].map(i=>!!state.three[i]&&state.three[i]===state.threeAuto[i])}
 /* Unsent text, review passes, open rows, undo and a running AI request belong to the project being replaced. */
-function resetWorking(){if(aiTask){const task=aiTask;endAiTask(task);task.ctl.abort()}draftTried=defTried=slidesTried=null;resetReview();Object.assign(state,{drafts:{},draftFrom:null,draftMoved:false,focus:null,threeFocus:null,editing:null,undo:null,feedback:null,lastAnswer:null,defendOpen:null,deckUndo:null,aiError:null,aiNote:null,sample:false,preSample:null})}
+function resetWorking(){zoomEdit=null;zoomUndo=[];if(aiTask){const task=aiTask;endAiTask(task);task.ctl.abort()}draftTried=defTried=slidesTried=null;resetReview();Object.assign(state,{drafts:{},draftFrom:null,draftMoved:false,focus:null,threeFocus:null,editing:null,undo:null,feedback:null,lastAnswer:null,defendOpen:null,deckUndo:null,aiError:null,aiNote:null,sample:false,preSample:null})}
 /* Images go into src="…", so a quote or a space means it is not one of ours. A project file may only bring its own
    image data, never an address to load. */
 const cleanImage=(x,from=/^data:image\//)=>typeof x==='string'&&from.test(x)&&!/["'<>\s]/.test(x)?x:undefined;

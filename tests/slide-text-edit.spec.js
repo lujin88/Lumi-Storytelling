@@ -175,7 +175,7 @@ for(const lang of ['en','zh'])test(`on a 390 phone the text opens in a 16px fiel
   await expect(page.locator(FIELD)).toHaveValue(before.title);
   expect(await page.locator(FIELD).evaluate(el=>getComputedStyle(el).fontSize)).toBe('16px');
   // The label lines up with Undo and Done.
-  const [label,done]=await Promise.all(['.zoom-sheet label','[data-zoom-done]'].map(sel=>page.locator(sel).boundingBox()));
+  const [label,done]=await Promise.all(['#zoomLabel','[data-zoom-done]'].map(sel=>page.locator(sel).boundingBox()));
   expect([label.y,label.height]).toEqual([done.y,done.height]);
   const long=lang==='zh'?'手机上改的一个很长很长的标题，需要换行才能放得下，也不能把页面撑宽':'A much longer title typed on the phone that has to wrap and must not widen the page';
   await replace(page,long);
@@ -206,4 +206,50 @@ test('on a short phone screen the slide scrolls clear of the field',async({page}
   await openSlide(page,1,{width:390,height:400});
   await page.locator(BODY).click();
   expect(await page.evaluate(()=>document.querySelector('.zoom-sheet').getBoundingClientRect().top-document.querySelector('#modal .deck-zoom').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(-1);
+});
+
+test('keyboard focus can move from the phone field to Undo and Done without closing it',async({page})=>{
+  await openSlide(page,1,{width:390,height:844});
+  const before=await scene(page),sheet=page.locator('.zoom-sheet'),done=page.locator('[data-zoom-done]'),undo=sheet.locator('[data-zoom-undo]');
+  await page.locator(TITLE).click();await replace(page,'Changed');
+  await page.keyboard.press('Shift+Tab');await expect(done).toBeFocused();
+  await page.keyboard.press('Shift+Tab');await expect(undo).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator(FIELD)).toBeFocused();await expect(page.locator(FIELD)).toHaveValue(before.title);
+  // Done and Esc end editing from the buttons too, and the popup stays open.
+  for(const key of ['Enter','Escape']){
+    await replace(page,key);await page.keyboard.press('Shift+Tab');await expect(done).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(sheet).toHaveCount(0);await expect(page.locator(TITLE)).toBeFocused();
+    await expect(page.locator('#modal')).toHaveJSProperty('open',true);
+    expect((await scene(page)).title).toBe(key);
+    await page.keyboard.press('Enter');await expect(page.locator(FIELD)).toBeFocused();
+  }
+  // Leaving from a button to something outside the field closes it.
+  await page.keyboard.press('Shift+Tab');await expect(done).toBeFocused();
+  await page.locator('#modal .close').focus();
+  await expect(sheet).toHaveCount(0);expect(await page.evaluate(()=>zoomEdit)).toBe(null);
+});
+
+test('crossing the phone width switches how text is edited without rebuilding the popup',async({page})=>{
+  await openSlide(page);
+  await page.evaluate(()=>{window.__kept=[...document.querySelectorAll('#modal>*,#modal .slide,#modal .photo-add')]});
+  const state=()=>page.evaluate(()=>{const z=document.querySelector('#modal .deck-zoom');return {kept:__kept.every(el=>el.isConnected),fits:Math.abs(z.querySelector('.slide').getBoundingClientRect().width-z.clientWidth)<1,sheet:!!document.querySelector('.zoom-sheet'),roles:[...document.querySelectorAll('[data-zoom-text]')].map(el=>[el.getAttribute('role'),el.isContentEditable,el.getAttribute('tabindex')])}});
+  const wide={kept:true,fits:true,sheet:false,roles:Array(2).fill(['textbox',true,null])},phone={...wide,roles:Array(2).fill(['button',false,'0'])};
+  await page.locator(TITLE).click();await replace(page,'Typed wide');
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(state).toEqual(phone);
+  expect((await scene(page)).title).toBe('Typed wide');
+  await page.locator(TITLE).click();await replace(page,'Typed narrow');
+  await page.setViewportSize({width:1440,height:900});
+  await expect.poll(state).toEqual(wide);
+  expect((await scene(page)).title).toBe('Typed narrow');
+  await page.locator(TITLE).click();await expect(page.locator(TITLE)).toBeFocused();
+  await page.locator(UNDO).click();await expect(page.locator(TITLE)).toHaveText('Typed wide');
+});
+
+test('opening another project forgets slide text undo',async({page})=>{
+  await openSlide(page);
+  await page.locator(TITLE).click();await replace(page,'Old project');
+  expect(await page.evaluate(()=>{resetWorking();return [zoomEdit,zoomUndo]})).toEqual([null,[]]);
 });
