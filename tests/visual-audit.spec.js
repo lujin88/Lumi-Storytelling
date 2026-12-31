@@ -68,6 +68,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
   test(`${theme}: selected step 1 choices use the shared action fill`, async ({ page }) => {
     await page.clock.install({ time });
     const errors = await openApp(page);
+    await page.evaluate(() => { state.dumpBeat = 'purpose'; render(); });
     await page.click('[data-action="purpose:interview"]');
     const [fill, actionBg] = await page.evaluate(() => {
       const probe = document.createElement('div');
@@ -84,7 +85,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
   test(`${theme}: the score card focus ring uses the info token`, async ({ page }) => {
     await page.clock.install({ time });
     const errors = await openApp(page);
-    await page.click('[data-action="firstRunSample"]');
+    await clickSample(page);
     await page.click('#sidebar [data-page="story"]');
     await page.locator('.sc-head').focus();
     await page.keyboard.press('Shift+Tab');
@@ -107,8 +108,9 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
   test(`${theme}: pressed segments show by fill alone`, async ({ page }) => {
     await page.clock.install({ time });
     const errors = await openApp(page);
-    await page.click('[data-action="firstRunSample"]');
+    await clickSample(page);
     await page.click('#sidebar [data-page="build"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     const shadows = await page.evaluate(() => [
       ...document.querySelectorAll('.language-picker button[aria-pressed="true"], .seg button.on, #content .script-seg button.on'),
     ].map((b) => getComputedStyle(b).boxShadow));
@@ -126,7 +128,7 @@ for (const style of ['empty', 'guizang', 'zara']) {
       const page = await browser.newPage();
       await page.clock.install({ time });
       const errors = await openApp(page);
-      await page.click('[data-action="firstRunSample"]');
+      await clickSample(page);
       await page.click('#sidebar [data-page="build"]');
       if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
       await page.selectOption('[data-style-pick]', style);

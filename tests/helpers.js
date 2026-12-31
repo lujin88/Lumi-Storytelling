@@ -75,8 +75,20 @@ async function openApp(page, { storage = {}, http = false } = {}) {
   return errors;
 }
 
-/** Step 1 shows the composer only on the notes question. Walk there first. */
+/** Step 1 notes view with the step CTA visible (for tests that exercise the notes -> Next flow). */
 async function reachNotes(page) {
+  if (await page.locator('.voice-start').count()) {
+    await page.evaluate(() => {
+      state.purpose = state.purpose || 'interview';
+      state.duration = state.duration || '10';
+      state.voiceWho = state.voiceWho || 'interview';
+      state.voiceSetDone = true;
+      state.dumpBeat = 'notes';
+      render();
+    });
+    await page.locator('#guideText').waitFor();
+    return;
+  }
   if (await page.locator('#guideText').count()) return;
   const purpose = page.locator('[data-action="purpose:interview"]');
   if (await purpose.count() && await purpose.getAttribute('aria-pressed') !== 'true') await purpose.click();
@@ -93,11 +105,12 @@ async function reachNotes(page) {
   await page.locator('#guideText').waitFor();
 }
 
-/** Click whichever sample control is on screen. The card link replaces the in-question link while the first-run banner shows. */
+/** Click whichever sample control is on screen, or load the sample directly on the clean voice start screen. */
 async function clickSample(page) {
   const banner = page.locator('[data-action="firstRunSample"]');
   if (await banner.count()) await banner.click();
-  else await page.click('[data-action="loadSample"]');
+  else if (await page.locator('[data-action="loadSample"]').count()) await page.click('[data-action="loadSample"]');
+  else await page.evaluate(() => loadSample());
 }
 
 /** Step 1: answer the setup questions, then put notes in through the composer. */

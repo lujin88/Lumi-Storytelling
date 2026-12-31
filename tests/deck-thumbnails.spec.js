@@ -3,13 +3,13 @@
 // thumbnail's real width, or the slide's right and bottom edges are cut off
 // (seen on the sample deck at 1512px: 224px thumbnail, slide scaled to 288px).
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp, clickSample } = require('./helpers');
 
 for (const lang of ['zh', 'en']) {
   test(`every Step 3 thumbnail shows the whole slide (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
     await openApp(page, { storage: { 'lumi-workbench-v1': JSON.stringify({ lang }) } });
-    await page.locator('[data-action="firstRunSample"], [data-action="loadSample"]').first().evaluate((el) => el.click());
+    await clickSample(page);
     await page.locator('#sidebar [data-page="build"]').evaluate((el) => el.click());
     if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await expect(page.locator('#content .deck-thumb').first()).toBeVisible();
