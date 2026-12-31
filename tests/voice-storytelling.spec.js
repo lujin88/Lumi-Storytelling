@@ -179,6 +179,9 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     expect(new Set(rowTitles).size).toBe(rowTitles.length);
     const slideH2Px = await page.locator('.story-slide h2').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(slideH2Px).toBeGreaterThanOrEqual(28);
+    // "See all slides" link aligns left with the storyline list above it
+    const seeAllAlign = await page.locator('.story-line .lesson-all').evaluate((el) => getComputedStyle(el).textAlign);
+    expect(seeAllAlign).toBe('left');
     // No two rows of fixed toggle buttons or tutorial filler
     await expect(page.locator('#content [role="radiogroup"]')).toHaveCount(0);
     expect(await page.locator('#content').innerText()).not.toMatch(/点一页|点字就能改/);
@@ -228,7 +231,7 @@ test('bilingual EN parity and prefers-reduced-motion static fallback', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('listening motion: rounded soundwave bars + Lumi warm halo + reduced-motion static fallback', async ({ page }) => {
+test('listening motion: full-width fluid wave curve + quiet Lumi + reduced-motion static fallback', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = await openApp(page);
 
@@ -240,17 +243,24 @@ test('listening motion: rounded soundwave bars + Lumi warm halo + reduced-motion
     startRecClock();
   });
   await expect(page.locator('.voice-hero.is-listening')).toBeVisible();
-  await expect(page.locator('.voice-hero .voice-aura')).toBeVisible();
-  await expect(page.locator('#footer .voice-bars i')).toHaveCount(20);
+  await expect(page.locator('.voice-aura')).toHaveCount(0);
+  await expect(page.locator('#footer svg.voice-wave path')).toBeVisible();
   await expect(page.locator('#footer [data-action="stopMic"]')).toHaveText('说完了');
 
-  // Bars animate smoothly with non-uniform heights
-  await page.waitForTimeout(350);
-  const heights = await page.locator('#footer .voice-bars i').evaluateAll((els) =>
-    els.map((el) => parseFloat(getComputedStyle(el).height)));
-  expect(new Set(heights).size).toBeGreaterThan(2);
+  // Wave spans full width of the rec-live container and animates smoothly over time
+  await page.waitForTimeout(120);
+  const wave1 = await page.evaluate(() => {
+    const svg = document.querySelector('#footer svg.voice-wave');
+    const path = svg?.querySelector('path');
+    return { width: svg ? Math.round(svg.getBoundingClientRect().width) : 0, d: path?.getAttribute('d') || '' };
+  });
+  expect(wave1.width).toBeGreaterThan(400);
+  expect(wave1.d.startsWith('M0 ')).toBe(true);
+  await page.waitForTimeout(220);
+  const wave2 = await page.locator('#footer svg.voice-wave path').getAttribute('d');
+  expect(wave2).not.toBe(wave1.d);
 
-  // Transition to transcribing switches Lumi to thinking state and clears listening halo
+  // Transition to transcribing switches Lumi to thinking state and clears listening state
   await page.evaluate(() => {
     recording = false;
     transcribing = true;
@@ -262,7 +272,7 @@ test('listening motion: rounded soundwave bars + Lumi warm halo + reduced-motion
   await expect(page.locator('#footer .rec-live')).toContainText('正在转成文字');
   expect(await page.evaluate(() => lumiAnim.state)).toBe('think');
 
-  // Reduced motion keeps aura and bars static
+  // Reduced motion keeps Lumi and wave curve static
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => {
     transcribing = false;
@@ -270,8 +280,14 @@ test('listening motion: rounded soundwave bars + Lumi warm halo + reduced-motion
     render();
     startRecClock();
   });
-  const auraAnim = await page.locator('.voice-hero .voice-lumi').first().evaluate((el) => getComputedStyle(el).animationName);
-  expect(auraAnim).toBe('none');
+  await page.waitForTimeout(100);
+  const staticD1 = await page.locator('#footer svg.voice-wave path').getAttribute('d');
+  await page.waitForTimeout(200);
+  const staticD2 = await page.locator('#footer svg.voice-wave path').getAttribute('d');
+  expect(staticD1).toBeTruthy();
+  expect(staticD2).toBe(staticD1);
+  const lumiAnimName = await page.locator('.voice-hero .voice-lumi').first().evaluate((el) => getComputedStyle(el).animationName);
+  expect(lumiAnimName).toBe('none');
   await page.evaluate(() => { recording = false; stopRecClock(); render(); });
   expect(errors).toEqual([]);
 });
@@ -312,7 +328,7 @@ test('mic lifecycle: concurrent startMic/stopMic releases stale tracks, backgrou
   await page.evaluate(() => { startMic(); window.__resolvers.shift()(); });
   await expect(page.locator('.voice-bubble h1')).toContainText('我在听');
   await expect(page.locator('.voice-hero.is-listening')).toBeVisible();
-  await expect(page.locator('#footer .voice-bars i')).toHaveCount(20);
+  await expect(page.locator('#footer svg.voice-wave path')).toBeVisible();
 
   // 3. Page hide / background stops mic, releases track, and clears timer
   await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
