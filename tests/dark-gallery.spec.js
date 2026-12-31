@@ -176,3 +176,75 @@ test('white, see-through, wide and tall images stay whole and visible, and expor
   }));
   for(const slide of slides)expect(slide).toEqual({inside:true,fit:'contain',ratio:true,smallest:33,balance:true});
 });
+
+test('changing a layout or an image also turns the thumbnails after it',async({page})=>{
+  await openApp(page,{http:true});
+  await page.evaluate(()=>{
+    state.scenes=['cover','pair','pair','pair','pair','end'].map((galleryLayout,i)=>({zh:'第'+i+'页',zhp:'',type:'statement',galleryLayout}));
+    delete state.scenes[2].galleryLayout;
+    state.sample=true;state.lessonAll=true;go('build');openZoom(1);
+  });
+  const read=()=>page.evaluate(()=>({
+    shown:[...document.querySelectorAll('#content .deck-row .gallery-canvas')].map(el=>el.className),
+    wanted:getScenes().map((s,i)=>{const root=document.createElement('div');root.innerHTML=slideHTML(s,i);return root.querySelector('.gallery-canvas').className}),
+  }));
+  const start=await read();
+  expect(start.shown).toHaveLength(6);
+  await page.locator('[data-gallery-layout]').selectOption('big');
+  const changed=await read();
+  expect(changed.shown).toEqual(changed.wanted);
+  expect(changed.shown.slice(2)).not.toEqual(start.shown.slice(2));
+  // A second image turns page 3 into a comparison, which restarts the run after it.
+  await page.evaluate(()=>openZoom(2));
+  const image=await page.evaluate(()=>document.createElement('canvas').toDataURL());
+  for(const count of [1,2]){
+    await page.setInputFiles('input[data-photo-index="-1"]',{name:'a.png',mimeType:'image/png',buffer:Buffer.from(image.split(',')[1],'base64')});
+    await expect(page.locator('.photo-item')).toHaveCount(count);
+  }
+  const added=await read();
+  expect(added.shown).toEqual(added.wanted);
+  expect(added.shown.slice(3)).not.toEqual(changed.shown.slice(3));
+  await page.locator('[data-photo-op="remove"]').first().click();
+  await expect(page.locator('.photo-item')).toHaveCount(1);
+  const removed=await read();
+  expect(removed.shown).toEqual(removed.wanted);
+});
+
+test('the export fits beside a scrollbar and names its language and slides',async({page,context})=>{
+  await openApp(page);
+  const exported=await context.newPage();
+  await exported.setViewportSize({width:1000,height:900});
+  for(const [lang,want] of [['zh','zh-CN'],['en','en']]){
+    const html=await page.evaluate(lang=>{
+      state.lang=lang;render();
+      state.scenes=[{zh:'湖 "A" <b>',en:'Lake "A" <b>'},{zh:'完',en:'End'}];
+      return presentationHTML();
+    },lang);
+    await exported.setContent(html);
+    // Headless browsers hide scrollbars, so take the same 17px away from the page.
+    await exported.addStyleTag({content:'html{padding-right:17px}'});
+    const result=await exported.evaluate(()=>{
+      window.dispatchEvent(new Event('resize'));
+      const slide=document.querySelector('section'),box=slide.getBoundingClientRect(),canvas=slide.firstElementChild.getBoundingClientRect();
+      return {lang:document.documentElement.lang,right:box.right,canvas:Math.round(canvas.width),label:slide.getAttribute('aria-label')};
+    });
+    expect(result).toEqual({lang:want,right:983,canvas:983,label:lang==='zh'?'湖 "A" <b>':'Lake "A" <b>'});
+  }
+});
+
+test('an AI edit counts as an edit only when it changes the outcome slide',async({page})=>{
+  await openApp(page);
+  const result=await page.evaluate(()=>{
+    state.brief='我重新设计了预订流程。';
+    state.scenes=[{zh:'封面',zhp:''},{zh:'节省了 72%',zhp:'',job:'outcome',ev:'stated'}];
+    const title=()=>{const root=document.createElement('div');root.innerHTML=slideHTML(state.scenes[1],1);return root.querySelector('h2').textContent};
+    const blocked=applyStep3({slides:[{index:1,title:'节省了 85%',body:'省下 9 小时'}]},'zh','改得更有力');
+    const first={blocked,edited:!!state.scenes[1].userEdited,text:state.scenes[1].zh,title:title()};
+    const applied=applyStep3({slides:[{index:1,title:'预订更快了'}]},'zh','改得更有力');
+    return {first,second:{applied,edited:!!state.scenes[1].userEdited,title:title()}};
+  });
+  expect(result).toEqual({
+    first:{blocked:0,edited:false,text:'节省了 72%',title:'结果'},
+    second:{applied:1,edited:true,title:'预订更快了'},
+  });
+});
