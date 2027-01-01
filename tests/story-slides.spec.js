@@ -49,7 +49,8 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     for (const s of scenes) {
       // The problem slide keeps its whole sentence, so a qualifier cannot be cut off it.
       expect(s.titleLen, `title "${s.title}" is too long`).toBeLessThanOrEqual(s.job === 'reframe' ? 40 : 20);
-      expect(s.titleLen, `title "${s.title}" should not be a tiny fragment`).toBeGreaterThanOrEqual(6);
+      if (s.job === 'decision') expect(s.title).toBe('项目决定');
+      else expect(s.titleLen, `title "${s.title}" should not be a tiny fragment`).toBeGreaterThanOrEqual(6);
       expect(s.title, `title "${s.title}" in sample project should end cleanly at a clause boundary without ellipsis`).not.toContain('…');
       expect(s.points.length, `slide ${s.job} should have bullet points`).toBeGreaterThan(0);
     }
@@ -146,6 +147,12 @@ test.describe('with key: all three providers draft slides & script and guard num
       return { title: s.zh, points: deckPoints(s), say: sayText(s, 4) };
     });
     expect(outcome.title).toBe('四周试点从三天缩到四小时');
+    const decision = await page.evaluate(() => {
+      const scene = getScenes().find(s => s.job === 'decision');
+      return { title: scene.zh, body: scene.zhp, source: state.found.decision.text };
+    });
+    expect(decision.title).toBe('项目决定');
+    expect(decision.body.replace(/\s/g, '')).toBe(decision.source.replace(/\s/g, ''));
     expect(outcome.points).toEqual(ex.expect.outcomePoints);
     expect(outcome.say).toBe(ex.expect.outcomeSay);
     expect(logs.join('\n')).not.toContain(KEYS.claude);

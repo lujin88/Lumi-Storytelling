@@ -43,7 +43,7 @@ for (const id of ['C01', 'C04', 'C05', 'C08']) {
     const text = await downloadedScript(page, 'full');
     for (const fact of facts(project)) expect(text).toContain(fact.replace(/。$/, ''));
     const decision = await page.evaluate(() => state.three[1]);
-    expect(decision).toBe('做法：' + whole(project.found.decision.text));
+    expect(decision).toBe('项目决定：' + whole(project.found.decision.text));
   });
 }
 
@@ -119,7 +119,7 @@ test('sentences the narrow rules misread stay plain, and a quotation is not cut 
     }
   }
   const quoted = '王岚说：「先别急。我取消全文搜索。」';
-  expect(await page.evaluate((text) => { state.found = { decision: { text } }; return threeDraft()[1]; }, quoted)).toBe('做法：' + quoted);
+  expect(await page.evaluate((text) => { state.found = { decision: { text } }; return threeDraft()[1]; }, quoted)).toBe('项目决定：' + quoted);
 });
 
 for (const [id] of [['C01'], ['C07'], ['C08']]) {
@@ -129,7 +129,7 @@ for (const [id] of [['C01'], ['C07'], ['C08']]) {
       await page.evaluate(() => { state.page = 'story'; render(); });
       await showAll(page);
       const row = (await page.locator('.three-list .f-q').allTextContents())[1];
-      expect(row).toBe((lang === 'zh' ? '做法：' : 'What was done: ') + whole(PROJECTS[id].found.decision.text));
+      expect(row).toBe((lang === 'zh' ? '项目决定：' : 'Project decision: ') + whole(PROJECTS[id].found.decision.text));
       expect(await downloadedScript(page, 'notes')).toContain(row);
       const full = await downloadedScript(page, 'full');
       for (const fact of facts(PROJECTS[id])) expect(full).toContain(fact.replace(/。$/, ''));
@@ -149,13 +149,13 @@ test('a summary is the whole answer or nothing, and a quotation is not split', a
   await openApp(page);
   const quote = 'The committee’s note reads ‘I dropped search. I kept filters.’ I only copied it.';
   const quoted = await slides(page, 'en', { decision: quote });
-  expect(quoted.rows[1]).toBe('What was done: ' + quote.replace(/\.$/, ''));
-  expect(quoted.titles.decision).toBe('What was done');
+  expect(quoted.rows[1]).toBe('Project decision: ' + quote.replace(/\.$/, ''));
+  expect(quoted.titles.decision).toBe('Project decision');
   expect(quoted.script).toContain(quote);
   const long = await slides(page, 'zh', { decision: NOTE });
   expect(long.rows[1]).toBe('');
   expect(long.script).toContain('这是记录，不代表我决定取消全文搜索。');
-  expect((await slides(page, 'zh', { decision: '基于两轮回访，我决定取消默认代收。' })).rows[1]).toBe('做法：基于两轮回访，我决定取消默认代收');
+  expect((await slides(page, 'zh', { decision: '基于两轮回访，我决定取消默认代收。' })).rows[1]).toBe('项目决定：基于两轮回访，我决定取消默认代收');
 });
 
 test('the problem title keeps “not verified” and “hypothesis”', async ({ page }) => {
@@ -171,6 +171,8 @@ test('the problem title keeps “not verified” and “hypothesis”', async ({
 test('the big number is a measured one, or none', async ({ page }) => {
   await openApp(page);
   for (const [lang, outcome, number] of [
+    ['zh', '目标是 7%，现场实测破损率为 11%。两项采用同一口径。', '11%'],
+    ['en', 'We hoped for 7%, but the measured damage rate was 11%. Both use the same denominator.', '11%'],
     ['zh', '退款率实测为 19%。', '19%'], ['en', 'The measured refund rate was 19%.', '19%'],
     ['zh', '两周试用实测，平均时间从 12 分钟降到 3 分钟。', '12 → 3 分钟'], ['en', 'Measured over two weeks, average time went from 12 minutes to 3 minutes.', '12 → 3 minutes'],
     ['zh', '试点四周后，从三天缩短到四小时。', '三天 → 四小时'],
@@ -182,6 +184,10 @@ test('the big number is a measured one, or none', async ({ page }) => {
     const got = await slides(page, lang, { outcome });
     expect(got.number, outcome).toBe(number);
     if (number) expect(got.deck).toContain(number);
+    if (/口径不同|different definition|未建立因果/.test(outcome)) {
+      const result = got.deck.split('id="slide-4"')[1].split('</section>')[0];
+      expect(result).not.toContain('class="stat"');
+    }
     expect(got.script).toContain(outcome.replace(/[。.]$/, '').split(/。|\. /)[0]);
   }
 });

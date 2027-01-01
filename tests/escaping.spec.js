@@ -373,7 +373,7 @@ test('mock Claude: text in every reply field, and in an error, stays text', asyn
   await check(run, 'provider-error');
   finish(run);
   clean(run);
-  const want = [...IDS.flatMap((x) => ['ai-draft-' + x, 'ai-q-' + x, 'ai-p-' + x, 'ai-def-' + x, 'ai-s-' + x]), 'ai-edit-title', 'ai-edit-body', 'ai-reply', 'ai-video'];
+  const want = [...IDS.flatMap((x) => ['ai-draft-' + x, 'ai-q-' + x, 'ai-def-' + x, ...(x === 'decision' ? [] : ['ai-p-' + x, 'ai-s-' + x])]), 'ai-edit-title', 'ai-edit-body', 'ai-reply', 'ai-video'];
   expect(want.filter((f) => !run.seen[f]), 'fields never seen as literal text').toEqual([]);
   expect(run.errors).toEqual([]);
 });

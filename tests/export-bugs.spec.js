@@ -79,14 +79,14 @@ test.describe('takeaways', () => {
     await openApp(page);
     const bare = (x) => x.replace(/。$/, '');
     const d = await setAnswers(page, 'zh', { reframe: NOTES[2], decision: NOTES[3], outcome: NOTES[4] });
-    expect(d).toEqual(['问题理解：' + bare(NOTES[2]), '做法：' + bare(NOTES[3]), '结果：' + bare(NOTES[4])]);
+    expect(d).toEqual(['问题理解：' + bare(NOTES[2]), '项目决定：' + bare(NOTES[3]), '结果：' + bare(NOTES[4])]);
     expect((await setAnswers(page, 'zh', { outcome: '等待从 4.5 小时降到 2 小时。' }))[2]).toBe('结果：等待从 4.5 小时降到 2 小时');
   });
 
   test('English: a plain label over each whole sentence', async ({ page }) => {
     await openApp(page);
     const d = await setAnswers(page, 'en', { reframe: 'It was hand-offs.', decision: 'I dropped auto-summary.', outcome: 'In a two-week pilot, the same five people went from 12 minutes to 3 minutes per quote.' });
-    expect(d).toEqual(['The problem: It was hand-offs', 'What was done: I dropped auto-summary', 'Result: In a two-week pilot, the same five people went from 12 minutes to 3 minutes per quote']);
+    expect(d).toEqual(['The problem: It was hand-offs', 'Project decision: I dropped auto-summary', 'Result: In a two-week pilot, the same five people went from 12 minutes to 3 minutes per quote']);
   });
 
   test('without Claude, the result draft picks the change, not the first sentence with a number', async ({ page }) => {
