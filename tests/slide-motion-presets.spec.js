@@ -698,3 +698,50 @@ test('per-slide settings chosen from the dropdown survive a reload and reach the
   await page.goto('file://' + path.resolve(file));
   expect(await page.locator('section.slide').evaluateAll((els) => els.map((e) => e.getAttribute('data-anim')))).toEqual(want);
 });
+
+// Type into step 3 the way a person does, then open Compare from the motion bar.
+test('compare borrows bracketed user text in full with its page number, never a gap marker; slides, save and export keep both', async ({ page }, testInfo) => {
+  await openStep3Sample(page);
+  await page.evaluate(() => { state.lang = 'en'; loadSample(); state.lessonAll = true; go('build'); });
+  const REAL = '[Need-based pricing] increased adoption.';
+  const GAP = '[Needed] the result';
+  const points = page.locator('#content .deck-row[data-deck="1"] [data-deck-field="pt"]');
+  await points.first().fill(GAP);
+  await page.click('#content [data-action="deckPt:1"]');
+  await points.last().fill(REAL);
+  await points.last().blur();
+
+  await page.click('#content [data-action="motionCompare"]');
+  await expect(page.locator('#modal .mp-count')).toContainText('1 /');
+  for (const col of await page.locator('#modal .mp-col').all()) {
+    const borrowed = col.locator('li', { hasText: 'Need-based' });
+    await expect(borrowed).toHaveCount(1);
+    expect((await borrowed.innerText()).replace(/\s+/g, ' ')).toBe(`${REAL} Slide 2`);
+    await expect(col.locator('li', { hasText: '[Needed]' })).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
+
+  // The source slide, the saved project after a reload, and the download are untouched.
+  await expect(points).toHaveText([GAP, REAL]);
+  await page.reload();
+  expect(await page.evaluate(() => getScenes()[1].enp)).toBe(`${GAP}\n${REAL}`);
+  expect(await page.evaluate(() => projectData().scenes[1].enp)).toBe(`${GAP}\n${REAL}`);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportHTML())]);
+  const file = testInfo.outputPath('compare-source.html');
+  await download.saveAs(file);
+  await page.goto('file://' + path.resolve(file));
+  await expect(page.locator('section.slide[data-slide="1"] li')).toHaveText([GAP, REAL]);
+});
+
+test('every gap marker the app writes is kept out of borrowed lines; other bracketed text stays', async ({ page }) => {
+  await openStep3Sample(page);
+  const markers = ['[待补]', '[待补数字]', '[待补：结果]', '[Needed]', '[number needed]', '[请选择指标]', '[Choose a metric]'];
+  const kept = ['[Need-based pricing] increased adoption.', '[Choose-your-own onboarding] shipped.', '[待办看板] 上线后使用率提升。', '[Number one] complaint was speed.', '[请假系统] 改版完成。'];
+  for (const line of [...markers.map((m) => [m + ' the result', false]), ...kept.map((k) => [k, true])]) {
+    const borrowed = await page.evaluate((text) => {
+      getScenes()[1][state.lang + 'p'] = text;
+      return compareDeck()[0].points.includes(text);
+    }, line[0]);
+    expect(borrowed, line[0]).toBe(line[1]);
+  }
+});
