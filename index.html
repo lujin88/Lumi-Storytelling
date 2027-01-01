@@ -1789,30 +1789,57 @@ const QUALIFIED_COMPARISON=/(?:无法|不能|不宜|不应)(?:直接|相互|彼�
 const DIFFERENT_BASES=/分母|口径|样本范围|统计范围|denominators?|definitions?|populations?|cohorts?/i;
 const CONTRAST=/不(?:相同|一致|一样)|(?:各不|有|相)异|不同|无法|不能|不可|变化|差异|\b(?:differ\w*|changed|incompatible|inconsistent|unequal|cannot|can['’]t|not|unlike)\b/i;
 const SAME_BASE=/^(?:(?:两者|二者|两项|两批)?(?:均|都)?(?:采用|使用|按)?(?:相同|同一)(?:的)?(?:口径|分母)|(?:both |the two (?:rates|figures) )?(?:use|used|using|under|with) the same (?:denominator|definition|population))$/i;
-const DIRECT_RATE=/^(?:(?:我们|本项目|本次试点)?(?:现场|实际|可靠)?(?:抽检)?(?:实测|测得)(?:[\u4e00-\u9fff]{0,14})?|[\u4e00-\u9fff]{1,12}率(?:实测)?(?:为|是)?|(?:the |our )?(?:(?:measured|observed|actual) (?:[a-z-]+ ){0,4}(?:rate|share|proportion)|(?:rate|share)) (?:was|is|reached)|(?:we|our (?:team|pilot|trial)) (?:measured|observed|recorded)(?: (?:a|the)?(?: [a-z-]+){0,5} (?:of|at))?)\s*\d+(?:\.\d+)?\s*[%％]$/i;
+const DIRECT_RATE=/^(?:(?:我们的试点|我们的项目|本组|我们|本项目|本次试点)?(?:现场|实际|可靠)?(?:抽检)?(?:实测|测得)(?:[\u4e00-\u9fff]{0,14})?|[\u4e00-\u9fff]{1,12}率(?:实测)?(?:为|是)?|(?:the |our )?(?:(?:measured|observed|actual) (?:[a-z-]+ ){0,4}(?:rate|share|proportion)|(?:rate|share)) (?:was|is|reached)|(?:we|our (?:team|pilot|trial)) (?:measured|observed|recorded)(?: (?:a|the)?(?: [a-z-]+){0,5} (?:of|at))?)\s*\d+(?:\.\d+)?\s*[%％]$/i;
 // An explicit project subject can also own the metric or follow the reading.
-const LOCAL_RATE=/^(?:(?:our (?:pilot(?:['’]s)? |trial(?:['’]s)? )?(?:[a-z-]+ ){0,4}(?:rate|share|proportion) (?:was|reached)|(?:our (?:pilot|trial|team)|we) (?:logged|recorded|measured|observed) (?:an? )?)\s*\d+(?:\.\d+)?\s*%(?: [a-z-]+ rate)?|\d+(?:\.\d+)?\s*% was (?:measured|observed|recorded) (?:in our (?:pilot|trial)|by our team))$/i;
+const LOCAL_RATE=/^(?:(?:our (?:pilot(?:['’]s)? |trial(?:['’]s)? )?(?:[a-z-]+ ){0,4}(?:rate|share|proportion) (?:was|reached)|(?:our (?:pilot|trial|team)|we) (?:logged|recorded|measured|observed) (?:an? )?(?:(?:verified|confirmed|validated) )?)\s*\d+(?:\.\d+)?\s*%(?: [a-z-]+ rate)?|\d+(?:\.\d+)?\s*% was (?:measured|observed|recorded) (?:in our (?:pilot|trial)|by our team))$/i;
 const EVIDENCE_AMOUNT=/\d|[零一二两三四五六七八九十百千万半]\s*(?:天|周|月|小时|分钟|秒|次|份|人|倍)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:days?|hours?|minutes?|weeks?)\b/i;
 const WITHDRAWN=/撤销|作废|撤回|失效|未取得|未通过|尚待|未签|失灵|隔壁|历史|演习|\b(?:withdraw\w*|withdrew|retract\w*|invalid\w*|failed|pending|unsigned|historical|neighboring|rehearsal|tabletop)\b/i;
 function disputedReading(text){
  return INCOMPARABLE.test(text)||FOREIGN_READING.test(text)||DISPUTED_READING.test(text)||QUALIFIED_COMPARISON.test(text)||WITHDRAWN.test(text)||CAVEAT.test(text)||(DIFFERENT_BASES.test(text)&&CONTRAST.test(text));
 }
 const VERIFIED_CONTEXT=/^(?:(?:原始)?(?:抽检|签字|核验)?记录(?:已经?|经)(?:复核|签字|核对)(?:确认|通过)?|分母(?:为|是|包括)(?:本次|同批|本批)[^，。；]{1,35}|(?:the (?:figures?|readings?|results?) (?:were|was) |we )(?:verified|checked|confirmed|validated) (?:them |it )?(?:against|using|with) (?:the |our )?(?:signed|audited|original) [a-z -]{1,35})$/i;
+// Keep the owner distinct from the metric: a rehearsal and a pilot can both
+// report the same rate, even with the same numeric value.
+function readingOwner(clause){
+ if(/历史|此前|先前|早先|\b(?:historical|earlier|prior|previous)\b/i.test(clause))return 'prior';
+ if(/他组|对方|别组|另(?:一|个)|演练|模拟|\b(?:another|other team|vendor|simulation|simulated|neighboring)\b/i.test(clause))return 'external';
+ if(/本次|本项目|本组|我们|\b(?:we|our)\b/i.test(clause))return 'local';
+ return '';
+}
+function readingReferences(readings,clause){
+ const lower=clause.toLowerCase(),owner=readingOwner(clause);
+ const named=readings.filter(r=>r.metric&&lower.includes(r.metric));
+ // An owner in a comparison is its object, not the owner of the current claim.
+ if(!named.length&&/^(?:与|和|相较|相比|unlike |compared (?:to|with) |separate from )/i.test(clause))return [];
+ const pool=named.length?named:readings;
+ if(!owner)return named;
+ const owned=pool.filter(r=>r.owner===owner);
+ if(owned.length)return owned;
+ if(owner==='prior'&&named.length>1)return named.slice(0,1);
+ return named;
+}
+function verifiesReading(part,reading){
+ if(disputedReading(part))return false;
+ if(SAME_BASE.test(part)||VERIFIED_CONTEXT.test(part))return true;
+ const predicate=part.toLowerCase().replace(reading.metric||'\0','').replace(/^(?:本组|本次试点|我们的试点)(?:的)?/,'').replace(/\s+/g,' ').trim();
+ return /^(?:率?(?:读数|数值)?(?:仍|依然|继续)(?:然)?有效|(?:the |our )?(?:reading|rate|figure|result)?\s*(?:is still|remains) valid|(?:we |the audit )?confirmed (?:the |our )?(?:reading|rate|result))$/i.test(predicate)||
+ /^(?:(?:已经?|已)?(?:用|据|按)(?:经)?签字(?:的)?(?:原始)?记录(?:复核|核实|核对)(?:确认|通过)?|(?:verified|confirmed|checked|validated) (?:against|using|with) (?:the |our )?(?:signed|audited) (?:logs?|records?|inspection logs?))$/i.test(part);
+}
 // null delegates changes and target-only answers to the existing metric picker.
 // For a level (a single rate), keep each reading with the clauses qualifying it.
 function rateEvidence(text){
  if(!/[%％]/.test(text))return null;
- const clauses=sentences(text).flatMap(line=>line.split(/[，；;]|,(?!\d)|\b(?:but|whereas)\b|但是|但(?=实测)/i)).map(x=>x.trim().replace(/[。.!?]+$/,'')).filter(Boolean);
+ const clauses=sentences(text).flatMap(line=>line.split(/[，；;]|,(?!\d)|\b(?:but|whereas)\b|\band\s+(?=(?:confirmed|verified|withdrew|retracted)\b)|但是|但(?=实测)/i)).map(x=>x.trim().replace(/[。.!?]+$/,'')).filter(Boolean);
  const readings=[];
  let current=null,prefix=[];
  for(const clause of clauses){
   if(isTarget(clause))continue
   const amount=clause.match(/\d+(?:\.\d+)?\s*[%％]/);
   // A later correction can name an earlier metric or repeat its reading.
-  const referenced=readings.filter(r=>r.metric&&clause.toLowerCase().includes(r.metric));
+  const referenced=readingReferences(readings,clause);
   if(amount&&disputedReading(clause)){
-   const repeated=readings.filter(r=>r.value===amount[0]);
-   if(repeated.length&&(referenced.length||/这条|该读数|这笔|that reading|the reading|figure of/i.test(clause))){
+   const repeated=(referenced.length?referenced:readings).filter(r=>r.value===amount[0]);
+   if(repeated.length&&/撤回|撤销|作废|这条|该读数|这笔|withdr\w*|withdrew|retract\w*|that reading|the reading|figure of/i.test(clause)){
     for(const r of repeated)r.context.push(clause);
     continue;
    }
@@ -1820,16 +1847,17 @@ function rateEvidence(text){
   if(amount){
    if(changesIn(clause).length&&!disputedReading(clause))return null;
    if(readings.length>=MAX_CHANGES)return {value:'',mixed:true};
-   const metric=clause.toLowerCase().match(/[\u4e00-\u9fff]{2}率|[a-z-]+ (?:rate|share|proportion)\b/)?.[0];
-   current={clause,value:amount[0],metric,context:prefix};readings.push(current);prefix=[];
+   const metric=clause.toLowerCase().match(/([\u4e00-\u9fff]{2})率|([a-z-]+) (?:rate|share|proportion)\b/);
+   current={clause,value:amount[0],metric:metric?.[1]||metric?.[2],owner:readingOwner(clause)||(DIRECT_RATE.test(clause)?'local':''),context:prefix};readings.push(current);prefix=[];
   }else if(referenced.length){for(const r of referenced)r.context.push(clause)}
   else if(current)current.context.push(clause);
   else prefix.push(clause);
  }
  if(!readings.length)return null;
- const trusted=readings.filter(({clause,context})=>{
+ const trusted=readings.filter(reading=>{
+  const {clause,context}=reading;
   const rate=clause.replace(/\s+(?:under|using|with) the same (?:definition|denominator|population)$/i,'');
-  return (DIRECT_RATE.test(rate)||LOCAL_RATE.test(rate))&&!disputedReading(clause)&&context.every(part=>!disputedReading(part)&&(SAME_BASE.test(part)||VERIFIED_CONTEXT.test(part)));
+  return reading.owner!=='prior'&&reading.owner!=='external'&&(DIRECT_RATE.test(rate)||LOCAL_RATE.test(rate))&&!disputedReading(clause)&&context.every(part=>verifiesReading(part,reading));
  });
  return {value:trusted.length===1?trusted[0].value:'',mixed:readings.length>1};
 }

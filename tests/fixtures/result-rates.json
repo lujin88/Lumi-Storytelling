@@ -154,5 +154,161 @@
     "lang": "zh",
     "answer": "本次试点实测破损率为 21%。另一组模拟的漏扫率为 27%。复核后撤回了破损率。",
     "expected": null
+  },
+  {
+    "id": "new-all-zh",
+    "lang": "zh",
+    "answer": "目标是 4%。本次试点实测破损率为 22%。另一班组演练的漏扫率为 37%。本次试点的延误率初报为 31%，该延误率读数已被撤销。",
+    "expected": "22%"
+  },
+  {
+    "id": "new-all-en",
+    "lang": "en",
+    "answer": "Our target was 4%. Our pilot measured a 22% damage rate. Another crew simulated a 37% missed-scan rate. Our provisional delay rate was 31%, but that delay reading was withdrawn.",
+    "expected": "22%"
+  },
+  {
+    "id": "new-reverse-zh",
+    "lang": "zh",
+    "answer": "另一班组报告了 38% 的漏扫率，那是演练值。本次试点经复核的破损率实测为 23%。",
+    "expected": "23%"
+  },
+  {
+    "id": "new-reverse-en",
+    "lang": "en",
+    "answer": "The neighboring crew reported a 38% missed-scan rate in a simulation. Our pilot measured a verified 23% damage rate.",
+    "expected": "23%"
+  },
+  {
+    "id": "new-distant-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 24%。此前报告的延误率为 34%。所有包裹均已清点。复核时，只有此前的延误率读数被撤销，破损率读数仍有效。",
+    "expected": "24%"
+  },
+  {
+    "id": "new-distant-en",
+    "lang": "en",
+    "answer": "Our pilot measured a 24% damage rate. An earlier report gave a 34% delay rate. All parcels were counted. The audit withdrew only the earlier delay reading and confirmed the damage reading.",
+    "expected": "24%"
+  },
+  {
+    "id": "new-prior-limit-zh",
+    "lang": "zh",
+    "answer": "由于历史抽样范围不同，历史漏扫率 35% 不能用于跨期比较。我们的试点实测破损率为 25%，已用签字记录复核。",
+    "expected": "25%"
+  },
+  {
+    "id": "new-prior-limit-en",
+    "lang": "en",
+    "answer": "Because historical sampling covered a different population, the historical 35% missed-scan rate cannot be compared across periods. Our pilot measured a 25% damage rate, verified against signed logs.",
+    "expected": "25%"
+  },
+  {
+    "id": "new-later-owner-zh",
+    "lang": "zh",
+    "answer": "现场实测漏扫率为 39%。主管复核后才确认这条漏扫记录属于隔壁组演练，本试点没有有效实测。",
+    "expected": null
+  },
+  {
+    "id": "new-later-owner-en",
+    "lang": "en",
+    "answer": "The measured miss rate was 39%. The supervisor later confirmed that this miss reading belonged to a neighboring crew’s exercise. Our pilot had no valid measurements.",
+    "expected": null
+  },
+  {
+    "id": "foreign-first-zh",
+    "lang": "zh",
+    "answer": "另一班组模拟的破损率为 42%。本次试点实测破损率为 26%。",
+    "expected": "26%"
+  },
+  {
+    "id": "local-first-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 26%。另一班组模拟的破损率为 42%。",
+    "expected": "26%"
+  },
+  {
+    "id": "retract-local-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 26%。另一班组模拟的破损率为 42%。本组破损率读数已被撤销。",
+    "expected": null
+  },
+  {
+    "id": "retract-external-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 26%。另一班组模拟的破损率为 42%。演练的破损率读数被撤销。",
+    "expected": "26%"
+  },
+  {
+    "id": "confirm-local-zh",
+    "lang": "zh",
+    "answer": "此前报告的延误率为 41%。本次试点实测破损率为 26%。只有此前的延误率读数被撤销，破损率读数仍有效。",
+    "expected": "26%"
+  },
+  {
+    "id": "redirect-zh",
+    "lang": "zh",
+    "answer": "此前报告的延误率为 41%。本次试点实测破损率为 26%。破损率读数被撤销。",
+    "expected": null
+  },
+  {
+    "id": "foreign-first-en",
+    "lang": "en",
+    "answer": "Another crew simulated a 42% damage rate. Our pilot measured a verified 26% damage rate.",
+    "expected": "26%"
+  },
+  {
+    "id": "local-first-en",
+    "lang": "en",
+    "answer": "Our pilot measured a verified 26% damage rate. Another crew simulated a 42% damage rate.",
+    "expected": "26%"
+  },
+  {
+    "id": "retract-local-en",
+    "lang": "en",
+    "answer": "Our pilot measured a verified 26% damage rate. Another crew simulated a 42% damage rate. Our damage reading was withdrawn.",
+    "expected": null
+  },
+  {
+    "id": "retract-external-en",
+    "lang": "en",
+    "answer": "Our pilot measured a verified 26% damage rate. Another crew simulated a 42% damage rate. The simulated damage reading was withdrawn.",
+    "expected": "26%"
+  },
+  {
+    "id": "confirm-local-en",
+    "lang": "en",
+    "answer": "An earlier report gave a 41% delay rate. Our pilot measured a verified 26% damage rate. The audit withdrew the earlier delay reading and confirmed the damage reading.",
+    "expected": "26%"
+  },
+  {
+    "id": "redirect-en",
+    "lang": "en",
+    "answer": "An earlier report gave a 41% delay rate. Our pilot measured a verified 26% damage rate. The audit withdrew the damage reading.",
+    "expected": null
+  },
+  {
+    "id": "equal-retract-local-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 26%。另一班组模拟的破损率为 26%。本组26% 破损率读数已被撤销。",
+    "expected": null
+  },
+  {
+    "id": "equal-retract-external-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 26%。另一班组模拟的破损率为 26%。演练的26% 破损率读数被撤销。",
+    "expected": "26%"
+  },
+  {
+    "id": "equal-retract-local-en",
+    "lang": "en",
+    "answer": "Our pilot measured a verified 26% damage rate. Another crew simulated a 26% damage rate. Our 26% damage reading was withdrawn.",
+    "expected": null
+  },
+  {
+    "id": "equal-retract-external-en",
+    "lang": "en",
+    "answer": "Our pilot measured a verified 26% damage rate. Another crew simulated a 26% damage rate. The simulated 26% damage reading was withdrawn.",
+    "expected": "26%"
   }
 ]
