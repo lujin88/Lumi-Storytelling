@@ -213,3 +213,15 @@ test('a supplied value qualified by its source or denominator has no emphasis or
     expect(got.number).toBe('');
   }
 });
+
+test('result titles and emphasis use the same qualified reading', async ({ page }) => {
+  await openApp(page);
+  for (const { id, lang, answer, expected } of require('./fixtures/result-rates.json')) {
+    const got = await slides(page, lang, { outcome: answer });
+    const slide = got.deck.split('id="slide-4"')[1].split('</section>')[0];
+    expect(got.number, id).toBe(expected?.startsWith('[') ? '' : expected || '');
+    if (expected) expect(slide).toContain('class="stat">' + expected);
+    else expect(slide).not.toContain('class="stat"');
+    if (!expected || id.startsWith('mixed')) expect(got.titles.outcome).not.toMatch(/\d/);
+  }
+});

@@ -1,0 +1,158 @@
+[
+  {
+    "id": "prior-cannot-zh",
+    "lang": "zh",
+    "answer": "目标是 7%，但现场实测破损率为 11%。两批采用的计算口径根本不一样，无法直接比较。",
+    "expected": null
+  },
+  {
+    "id": "prior-cannot-en",
+    "lang": "en",
+    "answer": "Our goal was 7%, but the measured damage rate was 11%. The denominators cannot be compared because the pilot excluded oversized parcels.",
+    "expected": null
+  },
+  {
+    "id": "prior-simulated-zh",
+    "lang": "zh",
+    "answer": "目标是 7%，另一个团队所谓的实测值是 11%；这个数只是他们的模拟值。",
+    "expected": null
+  },
+  {
+    "id": "prior-simulated-en",
+    "lang": "en",
+    "answer": "Our goal was 7%, but the supposed measured rate was 11%. That number came from a vendor simulation. Our pilot collected no readings.",
+    "expected": null
+  },
+  {
+    "id": "incomparable-zh",
+    "lang": "zh",
+    "answer": "本次抽检实测退件率为 13%。两期覆盖的订单范围各异，本次仅计入夜班订单，故不宜放在一起对比。",
+    "expected": null
+  },
+  {
+    "id": "incomparable-en",
+    "lang": "en",
+    "answer": "Our pilot measured a 13% return rate. The populations were incompatible because only the pilot counted overnight orders.",
+    "expected": null
+  },
+  {
+    "id": "retracted-zh",
+    "lang": "zh",
+    "answer": "现场实测延误率为 14%。复核后撤销了这条读数，试点期间未取得任何有效记录。",
+    "expected": null
+  },
+  {
+    "id": "retracted-en",
+    "lang": "en",
+    "answer": "The measured delay rate was 14%. The audit later withdrew that reading after finding the sensor had failed.",
+    "expected": null
+  },
+  {
+    "id": "other-team-zh",
+    "lang": "zh",
+    "answer": "现场实测漏扫率为 19%。后来才确认这条读数源自隔壁班组的演练，我们的试点没有采集读数。",
+    "expected": null
+  },
+  {
+    "id": "other-team-en",
+    "lang": "en",
+    "answer": "The measured miss rate was 19%. We later traced that figure to a neighboring crew’s tabletop exercise. Our pilot did not collect readings.",
+    "expected": null
+  },
+  {
+    "id": "reliable-zh",
+    "lang": "zh",
+    "answer": "目标是 5%，但现场实测破损率为 12%，两者采用同一口径。",
+    "expected": "12%"
+  },
+  {
+    "id": "reliable-en",
+    "lang": "en",
+    "answer": "Our target was 5%, but the observed damage rate was 12% under the same definition.",
+    "expected": "12%"
+  },
+  {
+    "id": "reliable-context-zh",
+    "lang": "zh",
+    "answer": "本次试点现场实测破损率为 16%。原始记录经复核确认，分母为同批完成抽检的包裹。",
+    "expected": "16%"
+  },
+  {
+    "id": "reliable-context-en",
+    "lang": "en",
+    "answer": "Our pilot recorded a 16% damage rate. The figures were verified against the signed inspection log.",
+    "expected": "16%"
+  },
+  {
+    "id": "mixed-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 17%。另一个团队模拟的漏扫率为 29%，与我们的实测是两项事。",
+    "expected": "17%"
+  },
+  {
+    "id": "mixed-en",
+    "lang": "en",
+    "answer": "Our pilot measured a 17% damage rate. Another team simulated a 29% missed-scan rate.",
+    "expected": "17%"
+  },
+  {
+    "id": "mixed-noncomparable-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 18%。另有历史准点率 33%，该历史指标的统计范围变了，无法直接比较。",
+    "expected": "18%"
+  },
+  {
+    "id": "mixed-noncomparable-en",
+    "lang": "en",
+    "answer": "Our pilot measured an 18% damage rate. A historical on-time rate of 33% used a different definition and cannot be compared across periods.",
+    "expected": "18%"
+  },
+  {
+    "id": "target-zh",
+    "lang": "zh",
+    "answer": "目标是把破损率降到 6%。尚无实测。",
+    "expected": "[待补数字]"
+  },
+  {
+    "id": "target-en",
+    "lang": "en",
+    "answer": "Our target was 6%. We have no measurements yet.",
+    "expected": "[number needed]"
+  },
+  {
+    "id": "reverse-zh",
+    "lang": "zh",
+    "answer": "历史抽检破损率为 36%，统计范围不同。本次试点实测漏扫率为 21%。",
+    "expected": "21%"
+  },
+  {
+    "id": "reverse-en",
+    "lang": "en",
+    "answer": "A vendor simulated a 27% miss rate. Our trial recorded a 22% damage rate.",
+    "expected": "22%"
+  },
+  {
+    "id": "audit-negative-en",
+    "lang": "en",
+    "answer": "Our pilot recorded a 22% damage rate. The readings were not verified against the signed inspection log.",
+    "expected": null
+  },
+  {
+    "id": "audit-negative-zh",
+    "lang": "zh",
+    "answer": "本次试点实测漏扫率为 22%。原始记录未通过复核。",
+    "expected": null
+  },
+  {
+    "id": "named-retraction-en",
+    "lang": "en",
+    "answer": "Our pilot recorded a 21% damage rate. A vendor simulated a 27% miss rate. The audit withdrew the damage rate.",
+    "expected": null
+  },
+  {
+    "id": "named-retraction-zh",
+    "lang": "zh",
+    "answer": "本次试点实测破损率为 21%。另一组模拟的漏扫率为 27%。复核后撤回了破损率。",
+    "expected": null
+  }
+]
