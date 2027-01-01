@@ -196,3 +196,20 @@ test('a saved takeaway with no record of being drafted is left as it was', async
   await open(page, { ...PROJECTS.C07, three: ['', '我敢取舍：旧稿', ''], threeAuto: [] });
   expect(await page.evaluate(() => state.three[1])).toBe('我敢取舍：旧稿');
 });
+
+test('a supplied value qualified by its source or denominator has no emphasis or gap', async ({ page }) => {
+  await openApp(page);
+  for (const [lang, outcome] of [
+    ['zh', '现场实测破损率为 11%。两批的分母取法各异。'],
+    ['en', 'The observed damage rate was 11%. Only the first group included returned parcels.'],
+    ['zh', '备注摘录：「隔壁组实测破损率 11%。」我们只收集了访谈。'],
+    ['en', 'The measured damage rate was 11%. The figure describes a rehearsal, not our deployment.'],
+    ['zh', '供应商模拟的处理时间从 12 分钟降到 3 分钟。'],
+    ['en', 'In a vendor simulation, processing time fell from 12 minutes to 3 minutes.'],
+  ]) {
+    const got = await slides(page, lang, { outcome });
+    const slide = got.deck.split('id="slide-4"')[1].split('</section>')[0];
+    expect(slide, outcome).not.toContain('class="stat"');
+    expect(got.number).toBe('');
+  }
+});

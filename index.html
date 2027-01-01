@@ -1781,7 +1781,37 @@ function statFrom(...texts){const list=texts.map(readText);
 const SPAN=/(?<!(?:从|由|到|至|\bfrom|\bto)\s*)(?:[\d一二两三四五六七八九十半]+\s*(?:天|周|个星期|个月|年)(?:之后|以后|后|内|期间)|\b(?:after|over|during) (?:a |an |the )?(?:\w+)[- ](?:day|week|month|year)s?\b(?: (?:pilot|trial))?)/gi;
 /* The big number of a result slide comes from what was measured. It is left out, with the text kept, under a caveat or when only a target is stated. A title the user wrote is theirs. */
 const INCOMPARABLE=/口径(?:不同|不一|有变|变了)|不同口径|不可比|(?:不能|无法)比较|未建立因果|different (?:definitions?|denominators?)|not comparable|not verified a causal|no causal (?:link|connection)/i;
-function omitStat(s){return INCOMPARABLE.test(readText(s[state.lang+'p']))}
+/* Judge the evidence before reducing it to a number. A target on its own still
+   needs a measurement. A supplied but unattributable reading needs no placeholder. */
+const FOREIGN_READING=/模拟|仿真|推演|演练|预测值|示例值|外部报告|别组|别的团队|对照组|供应商|友商|其他(?:团队|项目)|另(?:一|外)(?:个|一个)?(?:组|团队|项目)|他(?:们|组)的|转述|援引|引用|所谓|\b(?:simulat\w*|modelled|modeled|synthetic|hypothetical|benchmark|vendor|supplier|competitor|third[- ]party|external study|someone else|supposed|alleged|quoted|attributed to|another (?:team|project)|their (?:trial|pilot|study))\b/i;
+const DISPUTED_READING=/更正|仅供参考|不(?:属于|代表)(?:本|我们)|不是.{0,12}(?:我们|本项目|本次|实测)|并非|(?:没有|尚未|未曾).{0,8}(?:采集|测得|核验)|\b(?:wasn['’]t|weren['’]t|not|never) (?:actually |directly )?(?:ours|our (?:data|reading|result)|from our|measured|observed|collected|verified)|\bno (?:actual |pilot )?(?:readings|measurements)\b/i;
+const QUALIFIED_COMPARISON=/(?:无法|不能|不宜|不应)(?:直接|相互|彼此|放在一起)?(?:比较|对比)|\b(?:cannot|can['’]t|should not|could not) (?:be |directly |meaningfully |reliably )*(?:compare|compared)\b/i;
+const DIFFERENT_BASES=/分母|口径|样本范围|统计范围|denominators?|definitions?|populations?|cohorts?/i;
+const CONTRAST=/不(?:相同|一致|一样)|(?:各不|有|相)异|不同|无法|不能|不可|变化|差异|\b(?:differ\w*|changed|incompatible|inconsistent|unequal|cannot|can['’]t|not|unlike)\b/i;
+const SAME_BASE=/^(?:(?:两者|二者|两项|两批)?(?:均|都)?(?:采用|使用|按)?(?:相同|同一)(?:的)?(?:口径|分母)|(?:both |the two (?:rates|figures) )?(?:use|used|using|under|with) the same (?:denominator|definition|population))$/i;
+const DIRECT_RATE=/^(?:(?:我们|本项目|本次试点)?(?:现场|实际|可靠)?(?:抽检)?(?:实测|测得)(?:[\u4e00-\u9fff]{0,14})?|[\u4e00-\u9fff]{1,12}率(?:实测)?(?:为|是)?|(?:the |our )?(?:(?:measured|observed|actual) (?:[a-z-]+ ){0,4}(?:rate|share|proportion)|(?:rate|share)) (?:was|is|reached)|(?:we|our (?:team|pilot|trial)) (?:measured|observed|recorded)(?: (?:a|the)?(?: [a-z-]+){0,5} (?:of|at))?)\s*\d+(?:\.\d+)?\s*[%％]$/i;
+// An explicit project subject can also own the metric or follow the reading.
+const LOCAL_RATE=/^(?:(?:our (?:pilot(?:['’]s)? |trial(?:['’]s)? )?(?:[a-z-]+ ){0,4}(?:rate|share|proportion) (?:was|reached)|(?:our (?:pilot|trial|team)|we) (?:logged|recorded|measured|observed) (?:an? )?)\s*\d+(?:\.\d+)?\s*%(?: [a-z-]+ rate)?|\d+(?:\.\d+)?\s*% was (?:measured|observed|recorded) (?:in our (?:pilot|trial)|by our team))$/i;
+const EVIDENCE_AMOUNT=/\d|[零一二两三四五六七八九十百千万半]+\s*(?:天|周|月|小时|分钟|秒|次|份|人|倍)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:days?|hours?|minutes?|weeks?)\b/i;
+function omitStat(s){
+ const body=readText(s[state.lang+'p']);
+ if(INCOMPARABLE.test(body))return true;
+ if(s.job!=='outcome')return false;
+ const clauses=sentences(body).flatMap(line=>line.split(/[，；;]|,(?!\d)|\b(?:but|whereas)\b|但是|但(?=实测)/i)).map(part=>part.trim().replace(/^(?:但(?:是)?|but\s+)\s*/i,'').replace(/[。.!?]+$/,'')).filter(Boolean);
+ const readings=clauses.filter(part=>!isTarget(part)&&EVIDENCE_AMOUNT.test(part));
+ const heading=readText(s[state.lang]);
+ if(EVIDENCE_AMOUNT.test(heading)&&(FOREIGN_READING.test(heading)||DISPUTED_READING.test(heading)))return true;
+ if(!readings.length)return false;
+ if(FOREIGN_READING.test(body)||DISPUTED_READING.test(body)||QUALIFIED_COMPARISON.test(body))return true;
+ if(DIFFERENT_BASES.test(body)&&CONTRAST.test(body))return true;
+ // For a standalone percentage, account for all its context. A further clause
+ // of unknown meaning may qualify the source or retract the apparent result.
+ const rates=readings.filter(part=>/[%％]/.test(part));
+ if(!rates.length||rates.some(part=>changesIn(part).length))return false;
+ if(rates.length>1)return true;
+ const rate=rates[0].replace(/\s+(?:under|using|with) the same (?:definition|denominator|population)$/i,'');
+ return !(DIRECT_RATE.test(rate)||LOCAL_RATE.test(rate))||clauses.some(part=>part!==rates[0]&&!isTarget(part)&&!SAME_BASE.test(part));
+}
 function sceneStat(s){if(omitStat(s))return '';const written=isPick(s[state.lang])?'':readText(s[state.lang]),raw=readText(s[state.lang+'p']),own=sentences(written).some(x=>changesIn(x).length)&&![turnTitle(s.job,sentences(raw)[0]),ruleTitle(s.job,raw),ruleSlideTitle(sentences(raw)[0])].includes(written);if(!own&&CAVEAT.test(raw))return '';const body=measuredPart(raw).replace(SPAN,''),title=own?written:measuredPart(written),r=pickResult(own||!body?title:body);if(own&&r.excluded)return showChange(r.excluded);return r.asked.length||r.crowded?'':r.best&&(r.shared||r.best.fit)?showChange(r.best):statFrom(!own&&title.endsWith('…')?'':title.replace(SPAN,''),body)}
 function ruleSlideTitle(first,lang=textLang(first)){const s=String(first||'').trim().replace(/[。．.!！？?；;，,]$/,'');if(!s)return '';if(lang==='zh'){if(s.length<=20)return s;const parts=s.split(/[，,；;：:]/);let acc='',best='';for(let i=0;i<parts.length;i++){const next=acc?acc+s[acc.length]+parts[i]:parts[i];if(next.length>20)break;acc=next;const tr=acc.trim();if(tr.length>=6)best=tr}return best||clip(s,20)}const words=s.split(/\s+/);if(words.length<=10)return s;const parts=s.split(/[,;:]/);let acc='',best='';for(let i=0;i<parts.length;i++){const next=acc?acc+s[acc.length]+parts[i]:parts[i],tr=next.trim(),nw=tr?tr.split(/\s+/).length:0;if(nw>10)break;acc=next;if(nw>=3)best=tr}return best||words.slice(0,10).join(' ')+'…'}
 /* A rule transition only names the next part. Cause, and who chose, come from the user's own words. */
@@ -1793,7 +1823,7 @@ const CAVEAT=/假设|如果|口径(?:不同|不一|有变|变了)|不同口径|�
 const TARGET=/目标|计划|预计|预期|期望|希望|力争|争取|估计|估算|\b(?:targets?|goals?|aim(?:ed|s)?|plan(?:ned|s)?|expect\w*|hop(?:e|ed|ing)|forecast\w*|projected|estimat\w*)\b/i,isTarget=x=>TARGET.test(x)&&new RegExp(`\\d|${Q_FROM}`,'i').test(x),measuredPart=x=>sentences(x).flatMap(sentence=>{
  if(!isTarget(sentence))return [sentence];
  const clauses=sentence.split(/[，；;]|,(?!\d)|\b(?:but|whereas|while|and)\b|但是|[但而与](?=(?:现场|可靠)?实测)/i);
- return clauses.filter(clause=>!TARGET.test(clause)&&/(?:实测|测得|\b(?:measured|observed)\b)/i.test(clause));
+ return clauses.filter(clause=>!TARGET.test(clause)&&/(?:实测|测得|\b(?:measured|observed|recorded|logged)\b)/i.test(clause));
 }).join('\n');
 /* The problem slide, and a result with doubts, are titled by the whole answer when it is one short sentence, else by a neutral name. A part of the sentence can drop “not verified” or “only a guess”. */
 const QUOTED=/[「」『』“”‘"]|(?<![A-Za-z])'/;
