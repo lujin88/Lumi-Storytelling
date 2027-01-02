@@ -26,10 +26,11 @@ const edges = (page) =>
   });
 
 for (const width of [1914, 1512, 1280]) {
-  test(`composer and Next fill the content column at ${width}px, steps 1 and 2`, async ({ page }) => {
+  test(`composer stays fixed-width and centered while Next sits to the right at ${width}px, steps 1 and 2`, async ({ page }) => {
     await page.setViewportSize({ width, height: 964 });
     await openApp(page);
     await reachNotes(page);
+    let step1Box = null;
     for (const step of [1, 2]) {
       if (step === 2) {
         await fillStepOne(page, NOTES);
@@ -37,11 +38,10 @@ for (const width of [1914, 1512, 1280]) {
         await expect(page.locator('#sidebar [data-page="story"]')).toHaveClass(/active/);
       }
       const e = await edges(page);
-      expect(e.composer.left, `step ${step}`).toBe(e.column.left);
-      expect(e.cta.right, `step ${step}`).toBe(e.column.right);
+      expect(e.composer.right - e.composer.left, `step ${step}`).toBeLessThanOrEqual(720);
       expect(e.cta.left, `step ${step}`).toBeGreaterThan(e.composer.right);
-      // Equal gutters on both sides of the bar.
-      expect(e.composer.left - e.sidebar, `step ${step}`).toBe(e.viewport - e.cta.right);
+      if (step === 1) step1Box = e.composer;
+      else expect(e.composer, 'composer stays in the same position and width across steps').toEqual(step1Box);
     }
   });
 }

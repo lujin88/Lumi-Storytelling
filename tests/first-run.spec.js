@@ -2,7 +2,14 @@
 // PRD 8.12 first-time use and the browser key check. Provider APIs are mocked with
 // page routes; every other request is blocked by openApp, so no real key or call is used.
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp: rawOpenApp } = require('./helpers');
+
+/** Open step 1 on the setup view where the first-run Claude connect card sits. */
+async function openApp(page, opts) {
+  const errors = await rawOpenApp(page, opts);
+  await page.evaluate(() => { state.dumpBeat = 'purpose'; render(); });
+  return errors;
+}
 
 const CLAUDE_KEY = 'FAKE-CLAUDE-KEY-FOR-TEST-ONLY';
 const CLAUDE_MODELS = 'https://api.anthropic.com/v1/models**';
@@ -330,7 +337,7 @@ test('both step 1 option rows use one ChoiceCard style: 14px/500 labels, 96px bu
   for (const [w, width] of [[1512, 96], [1001, 96], [390, null]]) {
     await page.setViewportSize({ width: w, height: 900 });
     await openApp(page);
-    await page.evaluate(() => { localStorage.clear(); state.purpose = ''; state.duration = ''; state.dumpBeat = null; state.brief = ''; state.audAsked = false; render(); });
+    await page.evaluate(() => { localStorage.clear(); state.purpose = ''; state.duration = ''; state.dumpBeat = 'purpose'; state.brief = ''; state.audAsked = false; render(); });
     await page.locator('[data-action="purpose:report"]').click();
     const purpose = await page.locator('.lesson-choices .choice').evaluateAll((els) => els.map((el) => {
       const s = getComputedStyle(el.querySelector('strong')), r = el.getBoundingClientRect();

@@ -217,6 +217,7 @@ test('typed: every field on steps 1-5 stays text', async ({ page }) => {
   const click = (s) => page.locator(s).first().click();
   const inline = async (action, text) => { await click(`#content [data-action="${action}"]`); const ta = page.locator('#content .inline-edit'); await ta.fill(text); await ta.press('Enter'); await expect(ta).toHaveCount(0); };
   // Step 1: audience names, uploaded file name, notes
+  await page.evaluate(() => { state.dumpBeat = 'purpose'; render(); });
   await click('[data-action="purpose:interview"]'); await click('[data-action="lessonNext"]');
   for (const s of SHORT) { await page.fill('#audNew', s); await page.press('#audNew', 'Enter'); }
   let r = await check(run, 'step1-audience');
@@ -240,7 +241,7 @@ test('typed: every field on steps 1-5 stays text', async ({ page }) => {
     await check(run, 'step2-composer-' + id);
   }
   // @ts-ignore
-  await page.evaluate(() => { state.lessonAll = true; state.focus = null; render(); });
+  await page.evaluate(() => { state.page = 'story'; state.lessonAll = true; state.focus = null; render(); });
   for (const i of [0, 1, 2]) await inline('three:' + i, m('key-' + 'abc'[i]));
   await click('#footer [data-action="next"]');
   // @ts-ignore

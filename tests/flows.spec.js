@@ -16,17 +16,17 @@ test('loads with five steps and no page errors', async ({ page }) => {
 
 test('language toggle switches the UI to English', async ({ page }) => {
   await openApp(page);
-  await expect(page.locator('#content h1')).toContainText('这次用在哪');
+  await expect(page.locator('#content h1')).toContainText('过耳不忘');
   await page.locator('#sidebar [data-action="lang:en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#content h1')).not.toContainText('这次用在哪');
+  await expect(page.locator('#content h1')).toHaveText('Hard to forget');
 });
 
 test('Cmd or Ctrl Enter leaves the last step 2 screen for slides', async ({ page }) => {
   await openApp(page);
   await clickSample(page);
   await page.locator('#sidebar [data-page="story"]').evaluate((el) => el.click());
-  await page.evaluate(() => { state.focus = null; state.threeFocus = 2; state.followups = []; render(); });
+  await page.evaluate(() => { state.lessonAll = false; state.focus = null; state.threeFocus = 2; state.followups = []; render(); });
   await expect(page.locator('#footer [data-action="next"]')).toHaveCount(0);
   await expect(page.locator('[data-action="lessonNext"]')).toHaveText('下一步：页面和讲稿');
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
@@ -41,6 +41,7 @@ test('step 1 needs notes and a purpose before Next', async ({ page }) => {
   await expect(next).toBeEnabled();
   await next.click();
   await expect(page.locator('#sidebar [data-page="story"]')).toHaveClass(/active/);
+  await showAll(page);
   await expect(page.locator('.sc-head')).toBeVisible();
 });
 
@@ -57,9 +58,9 @@ test('answering a story question raises the score', async ({ page }) => {
   await openApp(page);
   await fillStepOne(page, NOTES);
   await page.click('#footer [data-action="next"]');
+  await showAll(page);
   const before = await storyScore(page);
   // Question 02 (reframe) is empty in NOTES; an "以为…其实…" answer fills the turning point.
-  await showAll(page);
   await page.click('[data-action="focus:reframe"]');
   await page.fill('#guideText', '大家以为是效率问题，其实是团队不信任自动生成的结论。');
   await page.press('#guideText', 'Enter');
@@ -384,6 +385,7 @@ test('Enter or Esc that closes an input method stays in the slide field', async 
   await openApp(page);
   await clickSample(page);
   await page.click('#sidebar [data-page="build"]');
+  await showAll(page);
   const field = page.locator('#content [data-deck-field="title"]').first();
   await field.evaluate((el) => { el.contentEditable = 'true'; el.focus(); });
   for (const key of ['Enter', 'Escape']) {

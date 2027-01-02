@@ -38,6 +38,7 @@ for (const lang of ['zh', 'en']) {
     await openApp(page, { storage: { 'lumi-workbench-v1': JSON.stringify({ lang }) } });
     await fillStepOne(page, NOTES);
     await page.locator('#sidebar [data-page="story"]').evaluate((el) => el.click());
+    await page.locator('#content [data-action="lessonAll"]').click();
     for (const width of [320, 390, 721, 1280]) {
       await page.setViewportSize({ width, height: 850 });
       await page.locator('.info-tip .info-btn').focus();
@@ -54,6 +55,7 @@ for (const lang of ['zh', 'en']) {
     await openApp(page, { storage: { 'lumi-workbench-v1': JSON.stringify({ lang }) } });
     await fillStepOne(page, NOTES);
     await page.locator('#sidebar [data-page="defend"]').evaluate((el) => el.click());
+    await page.locator('#content [data-action="lessonAll"]').click();
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 850 });
       const mark = page.locator('#content .q-card summary .ev-mark').first();

@@ -115,12 +115,12 @@ test('saved styles: markup and CSS in any field stays out of the page', async ({
   const style = { id: 'abc', name: TAG, img: PNG, bg: 'dark', accent: '#7e8fae', font: 'serif', note: TAG };
   const bad = [null, 'x', { ...style, id: TAG }, { ...style, id: 7 }, { ...style, id: 'b1', accent: TAG }, { ...style, id: 'b2', accent: 'red;background:url(https://evil.test/a)' }, { ...style, id: 'b3', img: `${PNG});background:url(https://evil.test/b` }, { ...style, id: 'b4', img: TAG, bg: TAG, font: TAG, name: { a: 1 } }];
   await opensClean(page, { [STYLES]: JSON.stringify([style, ...bad]), [WORK]: JSON.stringify(GOOD) });
-  const html = await page.evaluate(() => { state.lang = 'zh'; state.page = 'build'; state.styleAsked = false; state.lessonAll = false; state.sample = false; render(); return document.querySelector('#content').innerHTML + presentationHTML(); });
+  const html = await page.evaluate(() => { state.lang = 'zh'; state.page = 'build'; state.styleAsked = false; state.lessonAll = true; state.sample = false; render(); return document.querySelector('#content').innerHTML + presentationHTML(); });
   expect(html).not.toContain('evil.test');
   expect(await page.evaluate(() => myStyles.map((s) => [s.id, s.img, s.bg, s.accent, s.font]))).toEqual([
     ['abc', PNG, 'dark', '#7e8fae', 'serif'], ['b1', PNG, 'dark', '#7e8fae', 'serif'], ['b2', PNG, 'dark', '#7e8fae', 'serif'], ['b3', '', 'dark', '#7e8fae', 'serif'], ['b4', '', 'light', '#7e8fae', 'sans']]);
   // The good style still shows its name as plain text.
-  await expect(page.locator('#content .template-chip', { hasText: TAG }).first()).toBeVisible();
+  await expect(page.locator('#content [data-style-pick] option', { hasText: TAG }).first()).toBeAttached();
 });
 
 test('saved models and keys: only plain text gets in, good ones stay', async ({ page }) => {

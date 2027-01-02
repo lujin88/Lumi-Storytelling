@@ -20,14 +20,14 @@ test('e: step 4 does not prefill an answer from step 2', async ({ page }) => {
   const out = await page.evaluate(() => { go('defend'); return { defend: state.defend || {}, drafts: state.defIsDraft || {} }; });
   expect(Object.values(out.defend).filter((x) => String(x).trim())).toEqual([]);
   await expect(page.locator('.def-ans')).toHaveCount(0);
+  await page.click('[data-action="lessonAll"]');
   await expect(page.locator('.def-empty').first()).toBeVisible();
 });
 
 test('a: step 5 does not say ready while gaps or unanswered follow-ups remain', async ({ page }) => {
   await sample(page);
   await page.evaluate(() => { go('publish'); });
-  await expect(page.locator('#content h1')).not.toContainText('准备好了');
-  await expect(page.locator('.dl-ready')).not.toHaveText('已准备');
+  await expect(page.locator('#content h1')).not.toContainText('可以下载了');
   await expect(page.locator('#content')).toContainText(/个追问没答|待补/);
 });
 
@@ -42,12 +42,12 @@ test('a: step 5 says ready once nothing is open', async ({ page }) => {
     state.defIsDraft = {};
     go('publish');
   });
-  await expect(page.locator('#content h1')).toContainText('准备好了');
+  await expect(page.locator('#content h1')).toContainText('可以下载了');
 });
 
 test('b: step 3 warns when the script is far shorter than the chosen duration', async ({ page }) => {
   await sample(page);
-  const info = await page.evaluate(() => { go('build'); return talkCheck(); });
+  const info = await page.evaluate(() => { state.lessonAll = true; go('build'); return talkCheck(); });
   expect(info.short).toBe(true);
   expect(info.minutes).toBeLessThan(info.target);
   await expect(page.locator('#content')).toContainText(/讲稿约/);
@@ -63,6 +63,7 @@ test('c: reframe and challenge titles carry the turn, not a label or half of it'
 
 test('first open explains how to get a key and that it stays in the browser', async ({ page }) => {
   await openApp(page);
+  await page.evaluate(() => { state.lessonAll = true; render(); });
   const help = page.locator('.first-run .key-help');
   await expect(help).toBeVisible();
   await help.locator('summary').click();
