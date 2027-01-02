@@ -685,7 +685,7 @@ for(const phase of ['classification','image edit']){
   });
   test('an edit is dropped when its image is removed during '+phase,async({page})=>{
     const {ids,before,sent,finish}=await heldImageEdit(page,phase);
-    await page.evaluate(()=>openZoom(0));await page.locator('[data-photo-op="remove"]').click();
+    await page.evaluate(()=>openZoom(0));await page.locator('.photo-more').click();await page.locator('[data-photo-op="remove"]').click();
     await page.evaluate(()=>openZoom(1));await finish();
     expect(sent).toHaveLength(phase==='classification'?0:1);
     const after=await ids();

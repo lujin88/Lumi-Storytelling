@@ -1267,16 +1267,48 @@ aside.usage-note .row .secondary{min-width:112px;justify-content:center}
 #content .deck-scale .slide .slide-index,.modal .deck-zoom-scale .slide .slide-index{font-size:12px}
 #content .deck-scale .slide.has-photo h2,.modal .deck-zoom-scale .slide.has-photo h2{font-size:32px}
 #content .deck-scale .slide.has-photo .stat,.modal .deck-zoom-scale .slide.has-photo .stat{font-size:48px}
-/* Slide image controls in the enlarged preview */
-.photo-panel{display:grid;gap:var(--s-3);margin-block:var(--s-4)}
-.photo-item{display:grid;grid-template-columns:var(--s-8) minmax(0,1fr);gap:var(--s-2);align-items:center}
-.photo-item img{width:var(--s-8);height:var(--s-7);object-fit:contain}
-.photo-item small,.photo-actions{grid-column:1/-1}
-.photo-actions{display:flex;flex-wrap:wrap;gap:var(--s-2)}
-.photo-panel input{width:100%;min-width:0}
-.photo-picker{width:fit-content}
-/* The shared modal secondary button resets min-height with !important. */
-#modal .photo-panel button{min-height:44px!important;min-width:44px}
+/* Slide image cards in the enlarged preview */
+.photo-panel{margin-block:var(--s-4)}
+.photo-panel [hidden]{display:none!important}
+.photo-panel h3{margin:0 0 var(--s-3);font-size:var(--fs-16);line-height:24px}
+.photo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s-4);align-items:start}
+.photo-item{min-width:0}
+.photo-frame{position:relative;aspect-ratio:16/9;border:1px solid var(--line);border-radius:var(--r-surface);background:var(--sunken)}
+.photo-frame:hover,.photo-frame:has([aria-expanded=true]){border-color:var(--info)}
+.photo-frame>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px}
+.photo-frame>img.is-contain{object-fit:contain}
+#modal .photo-note,#modal .photo-error{margin:var(--s-2) 0 0;font-size:var(--fs-12);line-height:1.5;color:var(--danger)}
+#modal .photo-error{margin:0 0 var(--s-2)}
+#modal .photo-more,#modal .photo-alt-chip{position:absolute;min-height:0;padding:0;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+#modal .photo-more{top:7px;right:7px;width:32px;height:32px;display:grid;place-items:center}
+#modal .photo-alt-chip{left:7px;bottom:7px;height:24px;padding:0 var(--s-2);border-radius:var(--r-chip);font-size:var(--fs-12);line-height:22px}
+/* Small controls keep a 44px target. */
+.photo-more::after,.photo-alt-chip::after{content:"";position:absolute;inset:-7px}
+.photo-alt-chip::after{inset:-11px -7px}
+#modal :is(.photo-more,.photo-alt-chip):is(:hover,[aria-expanded=true]){background:var(--selected);border-color:var(--info)}
+.photo-menu,.photo-alt{position:absolute;z-index:3;border:1px solid var(--line);border-radius:var(--r-surface);background:var(--surface);box-shadow:0 8px 24px #0002}
+.photo-menu{top:44px;right:7px;width:168px;padding:var(--s-1)}
+#modal .photo-menu button{display:block;width:100%;height:36px;min-height:0;padding:0 var(--s-3);border:0;border-radius:var(--r-chip);background:transparent;color:var(--ink);text-align:left;font-weight:400}
+#modal .photo-menu button:is(:hover,:focus-visible):enabled{background:var(--selected)}
+#modal .photo-menu .danger-link{color:var(--danger)}
+.photo-menu hr{height:1px;margin:var(--s-1) var(--s-3);border:0;background:var(--line)}
+.photo-alt{left:-1px;bottom:-1px;display:flex;gap:var(--s-2);width:320px;padding:var(--s-2)}
+.photo-alt input{flex:1;min-width:0}
+#modal .photo-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-1);width:100%;height:auto!important;min-height:0!important;aspect-ratio:16/9;padding:0!important;border-radius:var(--r-surface)}
+.photo-add .ms{font-size:20px}
+.photo-add small{font-size:var(--fs-12);font-weight:400;color:var(--muted)}
+.photo-grid.is-empty{grid-template-columns:minmax(0,1fr)}
+#modal .is-empty .photo-add{aspect-ratio:auto;height:120px!important}
+.photo-undo{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-2) 0 0;color:var(--muted);font-size:var(--fs-14)}
+#modal .photo-undo button{height:40px;min-height:0;padding:0 var(--s-1);border:0;background:transparent;color:var(--info);text-decoration:underline;text-underline-offset:4px}
+@media(min-width:721px){.photo-item:nth-child(4n) .photo-alt{left:auto;right:-1px}}
+@media(max-width:720px){
+  .photo-grid:not(.is-empty){grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-3)}
+  .photo-alt{width:calc(200% + var(--s-3) + 4px)}
+  .photo-item:nth-child(even) .photo-alt{left:auto;right:-1px}
+  .photo-item:nth-child(odd) .photo-menu{right:auto;left:-1px}
+  #modal .photo-menu button,#modal .photo-undo button,.photo-alt input,#modal .photo-alt button{height:44px!important}
+}
 </style><style id="gallery-style">
 .template-swatch.gallery{background:#202632}
 .slide.gallery-slide{position:relative;overflow:hidden;isolation:isolate;background:#202632}
@@ -1902,7 +1934,8 @@ async function rasterBlob(file,allowLegacyGif=false){
 function photoMat(img){
   const canvas=document.createElement('canvas'),scale=Math.min(1,96/Math.max(img.naturalWidth,img.naturalHeight));
   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-  const context=canvas.getContext('2d');context.drawImage(img,0,0,canvas.width,canvas.height);
+  const context=canvas.getContext('2d');if(!context)return '';
+  context.drawImage(img,0,0,canvas.width,canvas.height);
   const data=context.getImageData(0,0,canvas.width,canvas.height).data;
   let clear=0,weight=0,light=0;
   for(let i=0;i<data.length;i+=4){
@@ -1913,6 +1946,18 @@ function photoMat(img){
   if(clear/(data.length/4)<.02||!weight)return '';
   return light/weight<.55?'light':'dark';
 }
+/* How a slide shows the image. A photo fills the slide. One that would lose over 40% that way (portrait, square, banner) is
+   shown whole over a blurred copy of itself, and a cut-out with transparency is shown whole over a plain backdrop. */
+function photoFit(img){
+  const size=64,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');if(!ctx)return 'cover';
+  ctx.drawImage(img,0,0,size,size);
+  const data=ctx.getImageData(0,0,size,size).data;let clear=0;
+  for(let i=3;i<data.length;i+=4)if(data[i]<250)clear++;
+  if(clear>size*size*.01)return 'cutout';
+  const ratio=img.naturalWidth/img.naturalHeight/(16/9);
+  return Math.min(ratio,1/ratio)<.6?'whole':'cover';
+}
 async function savePhoto(file,alt='',allowLegacyGif=false){
   const blob=await rasterBlob(file,allowLegacyGif),img=new Image(),url=URL.createObjectURL(blob);
   try{
@@ -1922,7 +1967,7 @@ async function savePhoto(file,alt='',allowLegacyGif=false){
     await photoStore('readwrite',store=>store.put(blob,id)).catch(()=>{throw Error(t('无法保存图片，请检查浏览器存储空间后重试。','Could not save the image. Check browser storage and try again.'))});
     photoURLs.set(id,url);
     const mat=photoMat(img);
-    return {id,alt,width:img.naturalWidth,...(mat?{mat}:{})};
+    return {id,alt,width:img.naturalWidth,fit:photoFit(img),...(mat?{mat}:{})};
   }catch(error){URL.revokeObjectURL(url);throw error}
 }
 async function readPhoto(p){
@@ -1950,61 +1995,136 @@ document.addEventListener('focusin',event=>{
   const row=event.target.closest('.deck-row[data-deck]');
   if(row)state.selected=Number(row.dataset.deck);
 });
+/* The last removed image stays in memory, not in storage, until the popup closes or the images change again. */
+let removedPhoto=null;
 function photoPanel(s,i){
-  const items=photos(s);
-  const picker=(index,label)=>`<button type="button" class="secondary photo-picker" data-photo-pick>${label}</button><input type="file" accept="image/png,image/jpeg,image/webp" data-photo-slide="${i}" data-photo-index="${index}" hidden>`;
-  const rows=items.map((p,j)=>{
-    const alt=esc(p.alt||s[state.lang]);
-    const action=(op,label,disabled=false)=>`<button class="quiet${op==='remove'?' danger-link':''}" data-photo-op="${op}" data-slide="${i}" data-index="${j}" ${disabled?'disabled':''}>${label}</button>`;
-    return `<div class="photo-item">
-      <img src="${esc(photoURLs.get(p.id)||'')}" alt="${alt}">
-      <label>${t('替代文字','Alt text')}<input data-photo-alt="${j}" data-slide="${i}" value="${esc(p.alt)}" placeholder="${esc(s[state.lang])}"></label>
-      ${unreadablePhotos.has(p.id)?`<small role="alert">${photoReadError()}</small>`:''}
-      ${p.width<800?`<small>${t('这张图宽度不足 800 像素，建议换用较大的原图。','This image is under 800 pixels wide. A larger original may look clearer.')}</small>`:''}
-      <div class="photo-actions">
-        ${picker(j,t('更换','Replace'))}
-        ${action('up',t('前移','Earlier'),j===0)}
-        ${action('down',t('后移','Later'),j===items.length-1)}
-        ${action('remove',t('删除','Remove'))}
-      </div></div>`;
+  const items=photos(s),n=items.length;
+  const file=index=>`<input type="file" accept="image/png,image/jpeg,image/webp" data-photo-slide="${i}" data-photo-index="${index}" hidden>`;
+  const cards=items.map((p,j)=>{
+    const url=unreadablePhotos.has(p.id)?'':photoURLs.get(p.id),alt=p.alt||'',k=j+1;
+    const op=(name,label,disabled=false)=>`<button type="button" role="menuitem" tabindex="-1" data-photo-op="${name}" ${name==='remove'?'class="danger-link"':''} ${disabled?'disabled':''}>${label}</button>`;
+    const note=unreadablePhotos.has(p.id)?`<p class="photo-note" role="alert">${photoReadError()}</p>`:p.width<800?`<p class="photo-note">${t('这张图宽度不足 800 像素，建议换用较大的原图。','This image is under 800 pixels wide. A larger original may look clearer.')}</p>`:'';
+    return `<div class="photo-item" data-slide="${i}" data-index="${j}"><div class="photo-frame">
+      ${url?`<img src="${esc(url)}" alt="${esc(alt||s[state.lang])}" ${p.fit==='cutout'?'class="is-contain"':''}>`:''}
+      <button type="button" class="photo-more" data-photo-open="menu" aria-haspopup="menu" aria-expanded="false" aria-label="${t(`第 ${k} 张图的操作`,`Actions for image ${k}`)}"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg></button>
+      <button type="button" class="photo-alt-chip" data-photo-open="alt" aria-expanded="false" title="${esc(alt)}" aria-label="${alt?t(`第 ${k} 张图的替代文字（ALT）：`,`Alt text for image ${k}: `)+esc(alt):t(`+ 说明：给第 ${k} 张图写替代文字`,`+ ALT: add alt text to image ${k}`)}">${alt?'ALT':t('+ 说明','+ ALT')}</button>
+      <div class="photo-menu" role="menu" aria-label="${t(`第 ${k} 张图的操作`,`Actions for image ${k}`)}" hidden>
+        <button type="button" role="menuitem" tabindex="-1" data-photo-pick>${t('替换','Replace')}</button>${op('alt',t('替代文字…','Alt text…'))}
+        ${n>1?op('up',t('左移','Move left'),j===0)+op('down',t('右移','Move right'),k===n):''}<hr role="separator">${op('remove',t('删除','Remove'))}
+      </div>
+      <div class="photo-alt" hidden><input type="text" data-photo-alt="${j}" value="${esc(alt)}" placeholder="${t('描述这张图','Describe this image')}" aria-label="${t(`第 ${k} 张图的替代文字`,`Alt text for image ${k}`)}" enterkeyhint="done"><button type="button" class="secondary" data-photo-save>${t('保存','Save')}</button></div>
+      ${file(j)}</div>${note}</div>`;
   });
-  return `<section class="photo-panel"><h3>${t('本页图片','Slide images')}</h3><p role="alert" class="photo-error" hidden></p>${rows.join('')}${picker(-1,t('添加图片','Add image'))}</section>`;
+  const undo=removedPhoto?.s===s?`<p class="photo-undo"><span role="status">${t('图片已删除','Image removed')}</span><button type="button" data-photo-undo>${t('撤销','Undo')}</button></p>`:'';
+  return `<section class="photo-panel"><h3>${t('本页图片','Slide images')}</h3><p role="alert" class="photo-error" hidden></p><div class="photo-grid${n?'':' is-empty'}">${cards.join('')}<div><button type="button" class="secondary photo-add" data-photo-pick>${icon('add-line')}${t('添加图片','Add image')}${n?'':'<small>PNG, JPG, WebP</small>'}</button>${file(-1)}</div></div>${undo}</section>`;
 }
-function refreshPhotos(s){
-  const saved=persist(),i=getScenes().indexOf(s);
-  if(i>=0){deckRefresh(i);if($('#modal').open&&$('#modal [data-photo-slide]')?.dataset.photoSlide===String(i))openZoom(i)}
+function photoError(message){const box=$('#modal .photo-error');if(box){box.textContent=message;box.hidden=false}}
+const photoCard=j=>$('#modal').querySelectorAll('.photo-item')[j];
+function saveAlt(input){
+  const card=input.closest('.photo-item'),i=+card.dataset.slide,s=getScenes()[i],p=photos(s)[+card.dataset.index],alt=input.value.trim();
+  if(!p||alt===(p.alt||''))return;
+  p.alt=alt;
+  const chip=card.querySelector('.photo-alt-chip'),img=card.querySelector('img'),k=+card.dataset.index+1;
+  chip.textContent=alt?'ALT':t('+ 说明','+ ALT');chip.title=alt;
+  chip.setAttribute('aria-label',alt?t(`第 ${k} 张图的替代文字（ALT）：`,`Alt text for image ${k}: `)+alt:t(`+ 说明：给第 ${k} 张图写替代文字`,`+ ALT: add alt text to image ${k}`));
+  if(img)img.alt=alt||s[state.lang];
+  $('#modal .deck-zoom-scale').innerHTML=slideHTML(s,i);persist();deckRefresh(i);
+}
+/* Closes the open menu or alt text field. Anything typed is kept, except when Esc cancels it. */
+function closePhotoPops({save=true,focus=false}={}){
+  for(const pop of $('#modal').querySelectorAll('.photo-menu:not([hidden]),.photo-alt:not([hidden])')){
+    const input=pop.querySelector('[data-photo-alt]'),card=pop.closest('.photo-item');
+    if(input&&save)saveAlt(input);
+    pop.hidden=true;
+    card.querySelectorAll('[data-photo-open]').forEach(b=>b.setAttribute('aria-expanded','false'));
+    if(focus)card.querySelector(pop.dataset.from==='alt'?'.photo-alt-chip':'.photo-more').focus();
+  }
+}
+function openPhotoPop(card,kind,from=kind){
+  closePhotoPops();
+  const pop=card.querySelector(kind==='alt'?'.photo-alt':'.photo-menu'),input=pop.querySelector('[data-photo-alt]');
+  pop.hidden=false;pop.dataset.from=from;card.querySelector(`[data-photo-open="${kind}"]`).setAttribute('aria-expanded','true');
+  if(input){input.value=photos(getScenes()[+card.dataset.slide])[+card.dataset.index]?.alt||'';input.focus();input.select()}
+  else pop.querySelector('[role=menuitem]').focus();
+  pop.scrollIntoView({block:'nearest'});
+}
+function refreshPhotos(s,focus){
+  closePhotoPops();
+  const saved=persist(),i=getScenes().indexOf(s),box=$('#modal');
+  if(i>=0){
+    deckRefresh(i);
+    if(box.open&&$('#modal [data-photo-slide]')?.dataset.photoSlide===String(i)){const top=box.scrollTop;openZoom(i);box.scrollTop=top;focus?.()?.focus()}
+  }
   return saved;
 }
 document.addEventListener('change',async e=>{
   const el=e.target;
-  if(el.matches('[data-photo-alt]')){const i=+el.dataset.slide,s=getScenes()[i];photos(s)[+el.dataset.photoAlt].alt=el.value;el.closest('.photo-item').querySelector('img').alt=el.value||s[state.lang];$('#modal .deck-zoom-scale').innerHTML=slideHTML(s,i);persist();deckRefresh(i);return}
   if(!el.matches('[data-photo-slide]')||!el.files.length)return;
   const s=getScenes()[+el.dataset.photoSlide],old=photos(s)[+el.dataset.photoIndex];
   try{
     const p=await savePhoto(el.files[0],old?.alt||'');
     if(!getScenes().includes(s)){discardPhoto(p);return}
+    closePhotoPops();
     if(!s.photos)s.photos=[];
-    if(old){const j=s.photos.indexOf(old);if(j<0){discardPhoto(p);return}s.photos[j]=p}else s.photos.push(p);
-    if(refreshPhotos(s)&&old)discardPhoto(old);
-  }catch(error){el.value='';const errorBox=el.closest('.photo-panel').querySelector('.photo-error');errorBox.textContent=error.message;errorBox.hidden=false}
+    if(old){const j=s.photos.indexOf(old);if(j<0){discardPhoto(p);return}p.alt=old.alt;s.photos[j]=p}else s.photos.push(p);
+    removedPhoto=null;
+    if(refreshPhotos(s,()=>old?photoCard(s.photos.indexOf(p))?.querySelector('.photo-more'):$('#modal .photo-add'))&&old)discardPhoto(old);
+  }catch(error){el.value='';photoError(error.message)}
 });
-function discardPhoto(p){
+async function discardPhoto(p){
   if([state.scenes,state.preSample?.scenes].some(sc=>sc?.some(s=>photos(s).some(x=>x.id===p.id))))return;
   URL.revokeObjectURL(photoURLs.get(p.id));photoURLs.delete(p.id);
-  photoStore('readwrite',store=>store.delete(p.id)).catch(()=>notify(t('未能清理本机图片存储。','Could not clear local image storage.')));
+  await photoStore('readwrite',store=>store.delete(p.id)).catch(()=>notify(t('未能清理本机图片存储。','Could not clear local image storage.')));
+}
+function removePhoto(s,j){
+  const [p]=s.photos.splice(j,1),entry=removedPhoto={s,p,j};
+  // Read the file before its stored copy goes, so Undo can put the same bytes back.
+  const read=readPhoto(p).then(async blob=>new Blob([await blob.arrayBuffer()],{type:blob.type})).catch(()=>null);
+  const saved=refreshPhotos(s,()=>$('#modal [data-photo-undo]'));
+  entry.blob=read.then(async blob=>{if(saved)await discardPhoto(p);return blob});
+}
+async function undoRemovePhoto(){
+  const entry=removedPhoto;if(!entry)return;
+  removedPhoto=null;
+  const {s,p,j}=entry,blob=await entry.blob;
+  try{
+    if(blob){
+      await photoStore('readwrite',store=>store.put(blob,p.id)).catch(()=>{throw Error(t('无法保存图片，请检查浏览器存储空间后重试。','Could not save the image. Check browser storage and try again.'))});
+      if(!photoURLs.has(p.id))photoURLs.set(p.id,URL.createObjectURL(blob));
+    }
+    if(!getScenes().includes(s)){discardPhoto(p);return}
+    s.photos.splice(j,0,p);
+    refreshPhotos(s,()=>photoCard(s.photos.indexOf(p))?.querySelector('.photo-more'));
+  }catch(error){removedPhoto=entry;photoError(error.message)}
 }
 document.addEventListener('click',e=>{
-  const picker=e.target.closest('[data-photo-pick]');if(picker){picker.nextElementSibling.click();return}
-  const el=e.target.closest('[data-photo-op]');if(!el)return;
-  const s=getScenes()[+el.dataset.slide],list=photos(s),j=+el.dataset.index,p=list[j];
-  list.splice(j,1);if(el.dataset.photoOp!=='remove')list.splice(j+(el.dataset.photoOp==='up'?-1:1),0,p);
-  if(refreshPhotos(s)&&el.dataset.photoOp==='remove')discardPhoto(p);
-  if(el.dataset.photoOp!=='remove'){
-    const row=$('#modal').querySelectorAll('.photo-item')[list.indexOf(p)];
-    const control=row?.querySelector('[data-photo-op="'+el.dataset.photoOp+'"]:enabled')||row?.querySelector('[data-photo-op]:enabled');
-    control?.focus();
-  }
+  const el=e.target,card=el.closest('.photo-item'),opener=el.closest('[data-photo-open]');
+  if(opener){const open=opener.getAttribute('aria-expanded')==='true';if(open)closePhotoPops({focus:true});else openPhotoPop(card,opener.dataset.photoOpen);return}
+  if(el.closest('[data-photo-save]')){closePhotoPops({focus:true});return}
+  if(!el.closest('.photo-menu,.photo-alt'))closePhotoPops();
+  const picker=el.closest('[data-photo-pick]');
+  if(picker){if(card)closePhotoPops({focus:true});(card||picker.parentElement).querySelector('[data-photo-slide]').click();return}
+  if(el.closest('[data-photo-undo]')){undoRemovePhoto();return}
+  const op=el.closest('[data-photo-op]')?.dataset.photoOp;if(!op)return;
+  const s=getScenes()[+card.dataset.slide],j=+card.dataset.index;
+  if(op==='alt'){openPhotoPop(card,'alt','menu');return}
+  if(op==='remove'){removePhoto(s,j);return}
+  const [p]=s.photos.splice(j,1);s.photos.splice(j+(op==='up'?-1:1),0,p);removedPhoto=null;
+  refreshPhotos(s,()=>photoCard(s.photos.indexOf(p))?.querySelector('.photo-more'));
 });
+document.addEventListener('keydown',e=>{
+  const pop=e.target.closest?.('#modal .photo-frame')?.querySelector('.photo-menu:not([hidden]),.photo-alt:not([hidden])');if(!pop||imeKey(e))return;
+  // The popup is a dialog, so Esc must stop here or it would close the slide too.
+  if(e.key==='Escape'){e.preventDefault();closePhotoPops({save:false,focus:true});return}
+  if(e.key==='Enter'&&e.target.matches('[data-photo-alt]')){e.preventDefault();closePhotoPops({focus:true});return}
+  if(!pop.matches('.photo-menu'))return;
+  if(e.key==='Tab'){closePhotoPops({focus:true});return}
+  const items=[...pop.querySelectorAll('[role=menuitem]:enabled')],at=items.indexOf(document.activeElement);
+  const next={ArrowDown:(at+1)%items.length,ArrowUp:(at-1+items.length)%items.length,Home:0,End:items.length-1}[e.key];
+  if(next!==undefined){e.preventDefault();items[next].focus()}
+});
+// Leaving the slide keeps what was typed and ends Undo.
+$('#modal').addEventListener('close',()=>{closePhotoPops();removedPhoto=null});
 async function portableProject(read=readPhoto){
   if(state.generatedImage&&state.generatedImage===saved.generatedImage)throw Error(photoReadError());
   const data=structuredClone(projectData());
@@ -2317,34 +2437,45 @@ function foundationViewAll(){const open=openFoundations(),done=storyComplete(),c
 function scriptView(){const body=scriptText(),connected=state.providerStatus.claude==='connected',notes=state.answers.filter(x=>x.startsWith('[talk] ')).map(x=>x.slice(7)),thread=`<div class="script-message lumi"><small>Lumi</small><p>${t('要点已经按你确认的结构放在右边。想怎么改直接告诉我，或者点一个建议：','The points are on the right, following your approved map. Tell me what to change, or pick a suggestion:')}</p><div class="suggest-list">${SUGGEST().map((s,i)=>`<button class="suggest" data-action="suggest:${i}">${s}</button>`).join('')}</div></div>`+notes.map(n=>`<div class="script-message user"><small>${t('你','You')}</small><p>${esc(n)}</p></div><div class="script-message lumi"><small>Lumi</small><p>${connected?t('已按这条意见改写右侧要点。','I’ve rewritten the points on the right.'):t('已记下。连接 Claude 后，这类意见会直接改写右侧要点。','Noted. Connect Claude and notes like this will rewrite the points directly.')}</p></div>`).join('');return heading(t('最后，准备怎么讲。','Now, prepare how to say it.'),t('每页的要点是提示，不是背稿。点任何文字可以直接改。','Prompts, not lines to memorise. Click any text to edit it.'))+`<div class="script-layout single"><section class="script-document" aria-label="talk.md"><article class="paper">${talkHead()}<div class="prose md">${mdLite(body).replace(/^<h3 class="sr-sec">[^<]*<\/h3><ul>[\s\S]*?<\/ul>/,'')}</div></article></section></div>`}
 function mapView(){const sc=getScenes(),open=sc.filter(s=>s.ev==='missing').length,approved=state.storyState==='approved',editHint=t('点击编辑；拖动调整顺序','Click to edit; drag to reorder');return heading(t('把它排成结构。','Shape it into a story map.'),t('一张卡片一页，标题直接说结论。','One card per slide. The title states the point.')+`<span class="info-tip"><button type="button" class="info-btn" aria-label="${t('标签说明','What the labels mean')}"><i class="ms" aria-hidden="true">info</i></button><span class="tip" role="tooltip">${t('待确认：Lumi 推断的内容，请确认是否属实<br>缺材料：这一页还没有你的材料<br>没有标记的页不需要处理','Check this: Lumi inferred it, confirm it is true<br>Needs material: nothing from you yet<br>No mark: nothing to do')}</span></span>`)+`${threeSection()}<div class="section-head"><span class="setup-label">${t('故事分镜','Storyboard')}</span><span class="section-count">${sc.length} ${t('页','slides')}</span></div>${approved?`<div class="map-banner ok">${icon('checkbox-circle-line')}<span>${t('结构已确认。之后修改任何一页，都需要重新确认。','Map approved. Editing any slide will need re-approval.')}</span></div>`:open?`<div class="map-banner warn">${icon('error-warning-line')}<span>${t(`有 ${open} 页缺少你的材料，可以回「提炼故事」补上。`,`This story is not complete yet: ${open} slide(s) have no material from you. Fill them in Find the story, or approve with the gaps.`)}</span></div>`:''}${state.mapStale?`<div class="map-banner">${icon('refresh-line')}<span>${t('你更新了材料或回答，结构还是旧的。','Your notes or answers changed since this map was built.')}</span>${btn(t('按最新回答重建','Rebuild from answers'),'rebuildMap','quiet')}</div>`:''}<div class="story-card-grid">${sc.map((s,i)=>{const type=sceneType(s,i),ev=s.ev||'stated';return `<article class="scene-card ev-${ev}" draggable="true" tabindex="0" data-scene-index="${i}" aria-label="${esc(s[state.lang])}。${editHint}" title="${editHint}">${thumbHTML(type)}<div class="scene-body"><div class="scene-card-top"><div class="scene-num">${String(i+1).padStart(2,'0')}<span class="scene-kind">${sceneTypeLabel(type)}</span></div>${evMark(ev)}<i class="ms card-edit" aria-hidden="true">edit</i></div><h3>${esc(s[state.lang])}</h3>${Number.isInteger(s.remember)?`<span class="remember-tag">${t('证明第 '+(s.remember+1)+' 件','Proves #'+(s.remember+1))}</span>`:''}</div></article>`}).join('')}<button class="add-scene-card" data-action="addScene">${t('添加一页','Add a slide')}</button></div>`}
 function slideMarkup(imageURLs=photoURLs){return getScenes().map((s,i)=>slideHTML(s,i,imageURLs)).join('')}
-/* Slides with the user's own images: text sits on a solid dark column and images are shown whole beside it, so neither the
-   contrast nor the picture depends on what was uploaded. A built-in or style background stays full-bleed under a scrim.
+/* A slide's image fills the whole slide, with a dark gradient that fades out from the text side. The gradient is strong
+   enough behind the text for 4.5:1 on a pure white image, so text must stay in the left half.
    One string for the page and the exported file, so the preview and the download can't drift apart. */
 const SLIDE_IMAGE_CSS=`
 .slide h2{text-wrap:balance}.slide p{text-wrap:pretty}
 .slide:is(.has-photo,.has-scrim){color:#fff!important}
 .slide:is(.has-photo,.has-scrim) :is(.slide-index,.stat){color:#fff!important}
-.slide:is(.has-photo,.has-scrim) p{color:#e6e3dc!important;opacity:1!important}
-.slide.has-photo{background:#202632!important;padding-left:5%!important;padding-right:59%!important;justify-content:center!important}
+.slide:is(.has-photo,.has-scrim) p{color:#f3f1ec!important;opacity:1!important}
+.slide.has-photo{background:#202632!important;padding-left:5%!important;padding-right:52%!important;justify-content:center!important}
 .slide.has-photo h2{overflow-wrap:anywhere;max-width:none}
 .slide.has-photo .slide-index{left:5%}
-.slide.has-photo .slide-gallery{position:absolute;inset:0 0 0 44%;box-sizing:border-box;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:2%;padding:3%;background:#f7f5f0}
-.slide.has-photo.image-only .slide-gallery{inset:12% 0 0;padding:2%}
-.slide.has-photo .slide-gallery>*{position:static!important;min-width:0;min-height:0;width:100%!important;height:100%!important;object-fit:contain!important;filter:none!important}
+.slide.has-photo>:is(h2,p,.stat,.visual-split,.visual-diagram){position:relative}
+.slide.has-photo .slide-gallery{position:absolute;inset:0;overflow:hidden;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.slide.has-photo:not(.image-only) .slide-gallery.is-many{left:36%}
+.slide.has-photo .slide-gallery>*{position:static!important;min-width:0;min-height:0;width:100%!important;height:100%!important;object-fit:cover!important;filter:none!important}
+.slide.has-photo .slide-gallery.is-many>.is-whole{object-fit:contain!important}
 .slide-gallery>:last-child:nth-child(odd){grid-column:1/-1}
-.slide-scrim{position:absolute!important;inset:0;animation:none!important;background:linear-gradient(90deg,rgba(20,24,33,.76) 60%,rgba(20,24,33,.1))}
-.slide.has-scrim:not(.image-only)>:is(h2,p){position:relative;max-width:50%}
+.slide.has-photo .slide-gallery>.slide-blur{filter:blur(28px) brightness(.8)!important;transform:scale(1.12)}
+.slide.has-photo .slide-gallery.is-backdrop{background:linear-gradient(90deg,#202632 30%,#8b95a6)}
+.slide.has-photo>.slide-whole{position:absolute!important;inset:8% 4% 8% auto!important;width:44%!important;height:84%!important;object-fit:contain!important;filter:none!important}
+.slide.has-photo.image-only>.slide-whole{inset:14% 4% 5%!important;width:92%!important;height:81%!important}
+.slide-scrim{position:absolute!important;inset:0;animation:none!important;background:linear-gradient(90deg,rgba(20,24,33,0.86) 0%,rgba(20,24,33,0.83) 15%,rgba(20,24,33,0.78) 30%,rgba(20,24,33,0.72) 40%,rgba(20,24,33,0.65) 48%,rgba(20,24,33,0.54) 56%,rgba(20,24,33,0.41) 64%,rgba(20,24,33,0.27) 72%,rgba(20,24,33,0.15) 80%,rgba(20,24,33,0.05) 88%,rgba(20,24,33,0) 96%)}
+.slide:has(.is-many):not(.image-only) .slide-scrim{background:linear-gradient(90deg,#202632 36%,rgba(32,38,50,.8) 48%,rgba(32,38,50,.35) 60%,rgba(32,38,50,0) 74%)}
+.slide.has-scrim:not(.image-only)>:is(h2,p){position:relative;max-width:46%}
 .slide.image-only .slide-scrim{background:linear-gradient(rgba(20,24,33,.8) 14%,rgba(20,24,33,0) 34%)}
 `;
 document.head.append(Object.assign(document.createElement('style'),{textContent:SLIDE_IMAGE_CSS}));
 function slideMedia(s,i,imageOnly,fallback,imageURLs){
   const video=videoOf(s),items=photos(s);
+  const scrim='<div class="slide-scrim" aria-hidden="true"></div>';
   if(items.length){
-    const cols=items.length+(video?1:0)>2||imageOnly&&items.length+(video?1:0)>1?2:1;
-    return `<div class="slide-gallery" style="--cols:${cols}">${video?`<video src="${video}" autoplay muted loop playsinline></video>`:''}${items.map(p=>`<img src="${esc(imageURLs.get(p.id)||'')}" alt="${esc(p.alt||s[state.lang])}">`).join('')}</div>`;
+    const count=items.length+(video?1:0),many=count>1,fit=many?'':items[0].fit;
+    const img=(p,cls='')=>`<img${cls?` class="${cls}"`:''}${cls==='slide-blur'?' aria-hidden="true"':''} src="${esc(imageURLs.get(p.id)||'')}" alt="${cls==='slide-blur'?'':esc(p.alt||s[state.lang])}">`;
+    if(fit==='whole')return `<div class="slide-gallery" style="--cols:1">${img(items[0],'slide-blur')}</div>${scrim}${img(items[0],'slide-whole')}`;
+    if(fit==='cutout')return `<div class="slide-gallery is-backdrop" style="--cols:1"></div>${scrim}${img(items[0],'slide-whole')}`;
+    return `<div class="slide-gallery${many?' is-many is-backdrop':''}" style="--cols:${count>2||imageOnly&&many?2:1}">${video?`<video src="${video}" autoplay muted loop playsinline></video>`:''}${items.map(p=>img(p,many&&p.fit!=='cover'?'is-whole':'')).join('')}</div>${scrim}`;
   }
   if(video)return `<video class="slide-video" src="${video}" autoplay muted loop playsinline></video>`;
-  return i===0||imageOnly?`<img src="${esc(fallback)}" alt="${imageOnly?esc(s[state.lang+'v']):''}"><div class="slide-scrim" aria-hidden="true"></div>`:'';
+  return i===0||imageOnly?`<img src="${esc(fallback)}" alt="${imageOnly?esc(s[state.lang+'v']):''}">${scrim}`:'';
 }
 const slideMediaClass=(s,i,imageOnly)=>photos(s).length?'has-photo':!videoOf(s)&&(i===0||imageOnly)?'has-scrim':'';
 function galleryLayouts(){return {auto:t('自动','Auto'),cover:t('封面','Cover'),big:t('大图','Large image'),pair:t('图文并排','Side by side'),compare:t('前后对比','Before and after'),process:t('流程','Process'),end:t('结尾','Closing')}}
@@ -2537,7 +2668,7 @@ const cleanImage=(x,from=/^data:image\//)=>typeof x==='string'&&from.test(x)&&!/
 /* The story fields of a project file or of saved state, each with the type the views expect. One wrong type (a brief
    that is an object) used to be saved and leave the page blank on every later visit. */
 function cleanProject(data,image=cleanImage){const str=x=>realText(typeof x==='number'?String(x):x),obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{},list=x=>Array.isArray(x)?x:[],only=(o,type)=>Object.fromEntries(Object.entries(obj(o)).filter(([,v])=>typeof v===type)),oneOf=(x,all,other)=>all.includes(x)?x:other;
- const scenes=list(data.scenes).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>({...x,photos:Array.isArray(x.photos)?photos(x).filter(p=>typeof p?.id==='string'&&/^[a-f0-9]{32}$/.test(p.id)).map(p=>({id:p.id,alt:str(p.alt),width:Number(p.width)||0,mat:oneOf(p.mat,['light','dark'])})):undefined,...Object.fromEntries(Object.keys(x).filter(k=>/^(?:zh|en)[pvbs]$|^video$/.test(k)).map(k=>[k,str(x[k])])),zh:str(x.zh),en:str(x.en),job:str(x.job),remember:oneOf(x.remember,[0,1,2,null]),galleryLayout:oneOf(x.galleryLayout,Object.keys(galleryLayouts()).filter(k=>k!=='auto')),type:oneOf(x.type,['statement','comparison','diagram','number','image']),ev:oneOf(x.ev,Object.keys(EV),'stated'),anim:oneOf(x.anim,ANIMS.map(([k])=>k)),image:cleanImage(x.image),videoPrompt:typeof x.videoPrompt?.text==='string'&&typeof x.videoPrompt.from==='string'?{text:x.videoPrompt.text,from:x.videoPrompt.from}:undefined}));
+ const scenes=list(data.scenes).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>({...x,photos:Array.isArray(x.photos)?photos(x).filter(p=>typeof p?.id==='string'&&/^[a-f0-9]{32}$/.test(p.id)).map(p=>({id:p.id,alt:str(p.alt),width:Number(p.width)||0,fit:['whole','cutout'].includes(p.fit)?p.fit:'cover',...(oneOf(p.mat,['light','dark'])?{mat:p.mat}:{})})):undefined,...Object.fromEntries(Object.keys(x).filter(k=>/^(?:zh|en)[pvbs]$|^video$/.test(k)).map(k=>[k,str(x[k])])),zh:str(x.zh),en:str(x.en),job:str(x.job),remember:oneOf(x.remember,[0,1,2,null]),galleryLayout:oneOf(x.galleryLayout,Object.keys(galleryLayouts()).filter(k=>k!=='auto')),type:oneOf(x.type,['statement','comparison','diagram','number','image']),ev:oneOf(x.ev,Object.keys(EV),'stated'),anim:oneOf(x.anim,ANIMS.map(([k])=>k)),image:cleanImage(x.image),videoPrompt:typeof x.videoPrompt?.text==='string'&&typeof x.videoPrompt.from==='string'?{text:x.videoPrompt.text,from:x.videoPrompt.from}:undefined}));
  return {brief:str(data.brief),answers:list(data.answers).filter(realText),purpose:oneOf(data.purpose,['interview','report','portfolio'],''),duration:/^\d+$/.test(str(data.duration))?str(data.duration):'',found:Object.fromEntries(STORY_IDS.map(id=>[id,str(obj(obj(data.found)[id]).text)]).filter(([,text])=>text).map(([id,text])=>[id,{text}])),three:[0,1,2].map(i=>str(list(data.three)[i])),script:Object.fromEntries(Object.entries(obj(data.script)).filter(([,v])=>realText(v))),scriptEdited:only(data.scriptEdited,'boolean'),scenes:scenes.length?scenes:null,direction:only(data.direction,'string'),approved:only(data.approved,'boolean'),selected:Number.isInteger(data.selected)&&data.selected>=0&&data.selected<(scenes.length||SCENE_ORDER.length)?data.selected:0,visualSource:/^(gallery|empty|guizang|zara|style:[a-z0-9]+)$/.test(str(data.visualSource))?data.visualSource:'empty',generatedImage:image(data.generatedImage)||null}}
 const cleanFlags=data=>({gapsAccepted:!!data.gapsAccepted,storyState:data.storyState==='approved'?'approved':'draft',mapStale:!!data.mapStale});
 /* A saved style's image and colour go into style="…", so the image must be plain base64 and the colour a hex value. */
@@ -2605,7 +2736,7 @@ if(p==='defend'&&!state.defReviewPass){const sc=getScenes();let weak=-1;Object.k
 if(p==='story'&&!storyComplete()){const n=openFoundations().length;modal(`<h2>${t(`还有 ${n} 项没回答`,`${n} still unanswered`)}</h2><p>${t('可以先回答，也可以带着缺口继续。缺的地方会在页面里标为「缺材料」，不会被编造。','Answer them first, or continue with the gaps. They will be marked as needing material in the slides, never made up.')}</p><div class="row between">${btn(t('继续回答','Keep answering'),'close','quiet')}${btn(t(`带着 ${n} 个缺口继续`,`Continue with ${n} gap(s)`),'continueGaps','primary','arrow-right-line')}</div>`);return}if(p==='map'&&state.storyState!=='approved'){const open=getScenes().filter(s=>s.ev==='missing').length;if(open){modal(`<h2>${t('带着缺口确认结构？','Approve with gaps?')}</h2><p>${t(`还有 ${open} 页缺少你的材料。确认后，它们会在页面和讲稿里标为「待补」，不会被编造。`,`${open} slide(s) still have no material from you. They will stay marked as needed in the slides and talk, never made up.`)}</p><div class="row between">${btn(t('回去补','Go back'),'close','quiet')}${btn(t('确认结构','Approve map'),'approveMap','primary','check-line')}</div>`);return}return approveMap()}state.approved[p]=true;if(p==='story'){state.storyState='approved';state.approved.map=true}if(p==='defend'||(p==='build'&&state.purpose==='report'))return go('publish');go(pages[Math.min(pages.indexOf(p)+1,pages.length-1)])}
 function approveMap(){if($('#modal').open)$('#modal').close();state.storyState='approved';state.approved.map=true;notify(t('结构已确认，后面的步骤已解锁。','Map approved. The next steps are unlocked.'));go('build')}
 function editScene(i){const s=getScenes()[i],type=sceneType(s,i),ev=s.ev||'stated';modal(`<h2>${t('编辑第','Edit slide')} ${i+1} ${t('页','')}</h2><label for="sceneTitle">${t('标题（直接说结论）','Title (state the point)')}</label><input id="sceneTitle" value="${esc(s[state.lang])}"><label for="scenePurpose">${t('这一页要说的内容','What this slide says')}</label><textarea id="scenePurpose">${esc(s[state.lang+'p'])}</textarea><label for="sceneEv">${t('证据状态','Evidence')}</label><select id="sceneEv">${Object.keys(EV).map(k=>`<option value="${k}" ${ev===k?'selected':''}>${t(...EV[k])}</option>`).join('')}</select><label for="sceneRemember">${t('这一页证明哪一件','Which of the three it proves')}</label><select id="sceneRemember"><option value="">${t('都不是','None')}</option>${[0,1,2].map(k=>`<option value="${k}" ${s.remember===k?'selected':''}>${k+1}. ${esc(state.three[k]||t('（还没写）','(not written yet)'))}</option>`).join('')}</select><label for="sceneType">${t('画面形式','Visual format')}</label><select id="sceneType"><option value="statement" ${type==='statement'?'selected':''}>${t('文字','Statement')}</option><option value="comparison" ${type==='comparison'?'selected':''}>${t('对比','Comparison')}</option><option value="diagram" ${type==='diagram'?'selected':''}>${t('简图','Diagram')}</option><option value="number" ${type==='number'?'selected':''}>${t('数字','Number')}</option><option value="image" ${type==='image'?'selected':''}>${t('纯图片','Pure image')}</option></select><label for="sceneVisual">${t('画面描述','Image / visual description')}</label><input id="sceneVisual" value="${esc(s[state.lang+'v'])}"><div class="row between">${btn(t('取消','Cancel'),'close','quiet')}${btn(t('保存','Save'),'saveScene:'+i,'primary')}</div>`)}
-function presentationHTML(urls=new Map(),imageURLs=photoURLs){if(state.visualSource==='gallery')return galleryExport(urls,imageURLs);let h='<!doctype html><html lang="'+document.documentElement.lang+'"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(projectName())+'</title><style>'+SLIDE_IMAGE_CSS+'body{margin:0;background:#f7f5f0;color:#252a38;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}section{box-sizing:border-box;min-height:100vh;min-height:100svh;padding:10vw;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;border-bottom:1px solid #e3e1db}h2{font:72px/1.2 Georgia,"Songti SC",serif;max-width:900px;position:relative}p{font-size:24px;max-width:720px;position:relative;line-height:1.7}img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover{color:#fff}.cover img{filter:brightness(.6)}.image-only{padding:0}.image-only img{filter:brightness(.82) saturate(.75)}.slide-index{position:absolute;top:40px;left:10vw;font-size:22px;letter-spacing:3px;z-index:2}.diagram-arrow{font-size:32px}.has-photo h2{font-size:64px}.has-photo .stat{font-size:96px}.stat{font:112px Georgia,serif;color:#7e8fae}.visual-split{display:grid;grid-template-columns:1fr 1fr;gap:18px}.visual-split span{height:120px;background:#e1e5eb}.visual-diagram{display:flex;gap:20px;align-items:center}.visual-diagram span{width:90px;height:90px;border:1px solid #91a0b5;border-radius:50%}.tpl-guizang section{background:#202632;color:#f7f1e7}.tpl-guizang .slide-index,.tpl-guizang .stat{color:#f2c95d}.tpl-frontend section{background:#f4bda8;color:#243149}.tpl-frontend section:nth-child(even){background:#8ea4c6;color:#fff}.tpl-frontend h2{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:700}.tpl-frontend .stat{color:inherit}.tpl-guizang .cover,.tpl-frontend .cover{color:#fff}[data-anim]>*{transition:none}.play[data-anim=fade]>:not(img){animation:lmFade .7s ease both}.play[data-anim=rise]>:not(img){animation:lmRise .7s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=zoom]>:not(img){animation:lmZoom .7s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=stagger]>:not(img){animation:lmRise .6s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=stagger]>:nth-child(2){animation-delay:.12s}.play[data-anim=stagger]>:nth-child(3){animation-delay:.24s}.play[data-anim=stagger]>:nth-child(4){animation-delay:.36s}.play[data-anim=stagger]>:nth-child(5){animation-delay:.48s}.play[data-anim=stagger]>:nth-child(n+6){animation-delay:.6s}@keyframes lmFade{from{opacity:0}}@keyframes lmRise{from{opacity:0;transform:translateY(24px)}}@keyframes lmZoom{from{opacity:0;transform:scale(.92)}}@media(max-width:1279px){h2,.has-photo h2{font-size:56px}p{font-size:20px}.stat,.has-photo .stat{font-size:88px}.slide-index{font-size:18px}}@media(max-width:999px){h2,.has-photo h2{font-size:40px}p{font-size:16px}.stat,.has-photo .stat{font-size:64px}.slide-index{font-size:14px}}@media(max-width:720px){h2,.has-photo h2{font-size:32px}p{font-size:16px}.stat,.has-photo .stat{font-size:48px}.slide-index{font-size:12px}.slide.has-scrim:not(.image-only)>:is(h2,p){max-width:none}.slide-scrim{background:rgba(20,24,33,.76)}.slide.has-photo:not(.image-only){padding:calc(62vw + 72px) 24px 48px!important}.slide.has-photo:not(.image-only) .slide-gallery{inset:0 0 auto;height:62vw}.slide.has-photo .slide-index{left:24px}.slide.has-photo:not(.image-only) .slide-index{top:calc(62vw + 24px)}}@media(prefers-reduced-motion:reduce){.play[data-anim]>*{animation:none!important}}</style><body class="tpl-'+(state.visualSource==='zara'?'frontend':state.visualSource)+'">'+slideMarkup(imageURLs)+'<script>(function(){var o=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add("play")})},{threshold:.35});document.querySelectorAll("section[data-anim]").forEach(function(s){o.observe(s)})})()<\/script></body></html>';for(const [blob,data] of urls)h=h.split(blob).join(data);return h}
+function presentationHTML(urls=new Map(),imageURLs=photoURLs){if(state.visualSource==='gallery')return galleryExport(urls,imageURLs);let h='<!doctype html><html lang="'+document.documentElement.lang+'"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(projectName())+'</title><style>'+SLIDE_IMAGE_CSS+'body{margin:0;background:#f7f5f0;color:#252a38;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}section{box-sizing:border-box;min-height:100vh;min-height:100svh;padding:10vw;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;border-bottom:1px solid #e3e1db}h2{font:72px/1.2 Georgia,"Songti SC",serif;max-width:900px;position:relative}p{font-size:24px;max-width:720px;position:relative;line-height:1.7}img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cover{color:#fff}.cover img{filter:brightness(.6)}.image-only{padding:0}.image-only img{filter:brightness(.82) saturate(.75)}.slide-index{position:absolute;top:40px;left:10vw;font-size:22px;letter-spacing:3px;z-index:2}.diagram-arrow{font-size:32px}.has-photo h2{font-size:64px}.has-photo .stat{font-size:96px}.stat{font:112px Georgia,serif;color:#7e8fae}.visual-split{display:grid;grid-template-columns:1fr 1fr;gap:18px}.visual-split span{height:120px;background:#e1e5eb}.visual-diagram{display:flex;gap:20px;align-items:center}.visual-diagram span{width:90px;height:90px;border:1px solid #91a0b5;border-radius:50%}.tpl-guizang section{background:#202632;color:#f7f1e7}.tpl-guizang .slide-index,.tpl-guizang .stat{color:#f2c95d}.tpl-frontend section{background:#f4bda8;color:#243149}.tpl-frontend section:nth-child(even){background:#8ea4c6;color:#fff}.tpl-frontend h2{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:700}.tpl-frontend .stat{color:inherit}.tpl-guizang .cover,.tpl-frontend .cover{color:#fff}[data-anim]>*{transition:none}.play[data-anim=fade]>:not(img){animation:lmFade .7s ease both}.play[data-anim=rise]>:not(img){animation:lmRise .7s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=zoom]>:not(img){animation:lmZoom .7s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=stagger]>:not(img){animation:lmRise .6s cubic-bezier(.2,.7,.2,1) both}.play[data-anim=stagger]>:nth-child(2){animation-delay:.12s}.play[data-anim=stagger]>:nth-child(3){animation-delay:.24s}.play[data-anim=stagger]>:nth-child(4){animation-delay:.36s}.play[data-anim=stagger]>:nth-child(5){animation-delay:.48s}.play[data-anim=stagger]>:nth-child(n+6){animation-delay:.6s}@keyframes lmFade{from{opacity:0}}@keyframes lmRise{from{opacity:0;transform:translateY(24px)}}@keyframes lmZoom{from{opacity:0;transform:scale(.92)}}@media(max-width:1279px){h2,.has-photo h2{font-size:56px}p{font-size:20px}.stat,.has-photo .stat{font-size:88px}.slide-index{font-size:18px}}@media(max-width:999px){h2,.has-photo h2{font-size:40px}p{font-size:16px}.stat,.has-photo .stat{font-size:64px}.slide-index{font-size:14px}}@media(max-width:720px){h2,.has-photo h2{font-size:32px}p{font-size:16px}.stat,.has-photo .stat{font-size:48px}.slide-index{font-size:12px}.slide.has-scrim:not(.image-only)>:is(h2,p){max-width:none}.slide:not(.image-only) .slide-scrim,.slide:has(.is-many):not(.image-only) .slide-scrim{background:rgba(20,24,33,.76)}.slide.has-photo:not(.image-only){padding:96px 24px 48px!important}.slide.has-photo .slide-index{left:24px}.slide.has-photo:not(.image-only) .slide-gallery.is-many{left:0}.slide.has-photo:not(.image-only):has(>.slide-whole){padding-top:calc(62vw + 120px)!important}.slide.has-photo:not(.image-only)>.slide-whole{inset:88px 24px auto!important;width:calc(100% - 48px)!important;height:62vw!important}}@media(prefers-reduced-motion:reduce){.play[data-anim]>*{animation:none!important}}</style><body class="tpl-'+(state.visualSource==='zara'?'frontend':state.visualSource)+'">'+slideMarkup(imageURLs)+'<script>(function(){var o=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add("play")})},{threshold:.35});document.querySelectorAll("section[data-anim]").forEach(function(s){o.observe(s)})})()<\/script></body></html>';for(const [blob,data] of urls)h=h.split(blob).join(data);return h}
 function projectData(){return {version:3,brief:state.brief,answers:state.answers,purpose:state.purpose,duration:state.duration,found:state.found,three:state.three,gapsAccepted:state.gapsAccepted,storyState:state.storyState,script:state.script,scriptEdited:state.scriptEdited,scenes:getScenes(),selected:state.selected,direction:state.direction,visualSource:state.visualSource,generatedImage:null,approved:state.approved,followups:state.followups||[],skippedFollowups:state.skippedFollowups,defend:state.defend||{},drafted:state.drafted,claudeScore:state.claudeScore,slidesDrafted:state.slidesDrafted,threeAuto:state.threeAuto,mapStale:state.mapStale,audience:state.audience||{},customRoles:state.customRoles||{}}}
 function storyboardMarkdown(){return '# '+t('故事结构','Story map')+'\n\n'+getScenes().map((s,i)=>`## ${String(i+1).padStart(2,'0')} · ${s[state.lang]}\n\n- ${t('形式','Format')}: ${sceneTypeLabel(sceneType(s,i))}\n- ${t('证据','Evidence')}: ${t(...EV[s.ev||'stated'])}\n- ${t('内容','Content')}: ${s[state.lang+'p']}${s[state.lang+'v']?`\n- ${t('画面','Visual')}: ${s[state.lang+'v']}`:''}`).join('\n\n')+'\n'}
 function designSystemMarkdown(){if(state.visualSource==='gallery')return `# ${t('作品图','Your work')}

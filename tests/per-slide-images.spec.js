@@ -17,18 +17,26 @@ async function editor(page){
   await page.click('[data-action="deckZoom:1"]');
 }
 const add='[data-photo-index="-1"]';
+const card=(page,j)=>page.locator('.photo-item').nth(j);
+async function choose(page,j,op){await card(page,j).locator('.photo-more').click();await card(page,j).locator(`[data-photo-op="${op}"]`).click()}
+async function describe(page,j,text){await card(page,j).locator('.photo-alt-chip').click();await page.keyboard.type(text);await page.keyboard.press('Enter')}
+async function addImages(page,...colors){
+  const n=await page.locator('.photo-item').count();
+  for(const [k,color] of colors.entries()){await page.setInputFiles(add,await imageFile(page,color));await expect(page.locator('.photo-item')).toHaveCount(n+k+1)}
+}
+const alts=page=>page.evaluate(()=>photos(getScenes()[1]).map(p=>p.alt));
 test('manage, describe and restore slide images on another browser profile',async({page,browser})=>{
   await editor(page);
   const red=await imageFile(page,'tomato'),blue=await imageFile(page,'navy');
   await page.setInputFiles(add,red);await expect(page.locator('.photo-item')).toHaveCount(1);
   const title=await page.evaluate(()=>getScenes()[1][state.lang]);
   await expect(page.locator('.photo-item img')).toHaveAttribute('alt',title);
-  await expect(page.locator('.photo-item small')).toContainText('800');
+  await expect(page.locator('.photo-item .photo-note')).toContainText('800');
   await page.setInputFiles(add,red);await expect(page.locator('.photo-item')).toHaveCount(2);
   await page.setInputFiles('[data-photo-index="1"]',blue);
   await expect.poll(()=>page.evaluate(async()=> (await portableProject()).scenes[1].photos[1].data.split(',')[1])).toBe(blue.buffer.toString('base64'));
-  await page.locator('[data-photo-alt="1"]').fill('Blue slide');await page.locator('[data-photo-alt="1"]').blur();
-  await page.locator('[data-photo-op="up"]').last().click();
+  await describe(page,1,'Blue slide');
+  await choose(page,1,'up');
   await expect(page.locator('[data-photo-alt="0"]')).toHaveValue('Blue slide');
   expect(await page.evaluate(()=>localStorage.getItem('lumi-workbench-v1'))).not.toContain('base64');
   const pending=page.waitForEvent('download');
@@ -42,14 +50,14 @@ test('manage, describe and restore slide images on another browser profile',asyn
     expect(await fresh.evaluate(()=>photos(getScenes()[1]).map(p=>p.alt))).toEqual(['Blue slide','']);
     const html=await fresh.evaluate(()=>presentationExport());
     expect(html).toContain(blue.buffer.toString('base64'));expect(html).toContain(red.buffer.toString('base64'));expect(html).not.toContain('blob:');
-    await fresh.evaluate(()=>openZoom(1));await fresh.locator('[data-photo-op="remove"]').first().click();
+    await fresh.evaluate(()=>openZoom(1));await choose(fresh,0,'remove');
     await expect(fresh.locator('.photo-item')).toHaveCount(1);
   }finally{await fresh.close()}
 });
 test('invalid type and storage failure are visible and preserve the slide',async({page})=>{
   await editor(page);
   await page.setViewportSize({width:390,height:844});
-  const addButton=page.locator('[data-photo-pick]');
+  const addButton=page.locator('.photo-add');
   const box=await addButton.boundingBox();
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
@@ -84,8 +92,12 @@ test('keyboard reorder keeps focus with the moved image',async({page})=>{
     await page.setInputFiles(add,await imageFile(page,color));
     await expect(page.locator('.photo-item')).toHaveCount(color==='red'?1:2);
   }
-  await page.locator('[data-photo-op="up"]').last().press('Enter');
-  await expect(page.locator('.photo-item').first().locator('[data-photo-op="down"]')).toBeFocused();
+  await card(page,1).locator('.photo-more').focus();
+  const ids=await page.evaluate(()=>photos(getScenes()[1]).map(p=>p.id));
+  // Replace, Alt text, Move left. Move right is disabled on the last image, so it is skipped.
+  for(const key of ['Enter','ArrowDown','ArrowDown','Enter'])await page.keyboard.press(key);
+  expect(await page.evaluate(()=>photos(getScenes()[1]).map(p=>p.id))).toEqual([...ids].reverse());
+  await expect(card(page,0).locator('.photo-more')).toBeFocused();
 });
 
 test('a late import never replaces a newer one, and leaves no staged image behind',async({page})=>{
@@ -225,11 +237,13 @@ const solid=(page,fill,w=1600,h=900)=>page.evaluate(({fill,w,h})=>{
 },{fill,w,h});
 const asFile=data=>({name:'image.png',mimeType:'image/png',buffer:Buffer.from(data.split(',')[1],'base64')});
 
-for(const [name,fill] of [['pure white','#fff'],['transparent',null]])test('text stays readable on a slide with a '+name+' image',async({page})=>{
+for(const [name,fill,w,h,count=1] of [['pure white','#fff'],['transparent',null],['white portrait','#fff',600,1600],['second white','#fff',1600,900,2]])test('text stays readable on a slide with a '+name+' image',async({page})=>{
   await editor(page);
   await page.evaluate(()=>{myStyles=[{id:'light',name:'Light',accent:'#f7f5f0',bg:'light',font:'sans'}];openZoom(0)});
-  await page.setInputFiles(add,asFile(await solid(page,fill)));
-  await expect(page.locator('.photo-item')).toHaveCount(1);
+  for(let n=1;n<=count;n++){
+    await page.setInputFiles(add,asFile(await solid(page,fill,w,h)));
+    await expect(page.locator('.photo-item')).toHaveCount(n);
+  }
   const deck=await page.context().newPage();
   for(const source of ['empty','guizang','zara','style:light']){
     await page.evaluate(v=>{state.visualSource=v;openZoom(0);$('#modal').scrollTop=0},source);
@@ -267,23 +281,47 @@ for(const source of ['gallery','empty'])test(source+': no text on an exported sl
   expect(small).toEqual([]);
 });
 
-for(const source of ['gallery','empty'])test(source+': landscape, portrait and square images are shown whole beside the text',async({page})=>{
+test('gallery: landscape, portrait and square images are shown whole beside the text',async({page})=>{
   await editor(page);
-  await page.evaluate(v=>{state.visualSource=v},source);
+  await page.evaluate(()=>{state.visualSource='gallery'});
+  const deck=await page.context().newPage();await deck.setViewportSize({width:1920,height:1080});
   for(const [w,h] of [[1600,600],[600,1600],[500,500]]){
     await page.evaluate(()=>{getScenes()[1].photos=[];openZoom(1)});
     await page.setInputFiles(add,asFile(await solid(page,'#c33',w,h)));await expect(page.locator('.photo-item')).toHaveCount(1);
-    const html=await page.evaluate(()=>presentationExport()),deck=await page.context().newPage();
-    await deck.setViewportSize({width:1920,height:1080});await deck.setContent(html);
+    await deck.setContent(await page.evaluate(()=>presentationExport()));
     for(const [where,root] of [[page,'#modal .slide'],[deck,'#slide-1']]){
       const box=await where.locator(root).evaluate(el=>{
-        const img=el.querySelector(':is(.slide-gallery,.gallery-art) img'),r=img.getBoundingClientRect(),s=el.getBoundingClientRect(),text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
+        const img=el.querySelector('.gallery-art img'),r=img.getBoundingClientRect(),s=el.getBoundingClientRect(),text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
         return {fit:getComputedStyle(img).objectFit,inside:r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom,clear:text<=r.left,filter:getComputedStyle(img).filter};
       });
-      expect(box).toEqual({fit:'contain',inside:true,clear:true,filter:'none'});
+      expect(box,`${w}x${h} ${root}`).toEqual({fit:'contain',inside:true,clear:true,filter:'none'});
     }
-    await deck.close();
   }
+});
+
+test('empty: a photo fills the slide; portrait, square and cut-out images stay whole on a filled slide',async({page})=>{
+  await editor(page);
+  await page.evaluate(()=>{state.visualSource='empty'});
+  const deck=await page.context().newPage();await deck.setViewportSize({width:1920,height:1080});
+  for(const [w,h,fill,fit] of [[1600,900,'#c33','cover'],[1200,900,'#c33','cover'],[600,1600,'#c33','whole'],[500,500,'#c33','whole'],[1600,900,null,'cutout']]){
+    await page.evaluate(()=>{getScenes()[1].photos=[];openZoom(1)});
+    await page.setInputFiles(add,asFile(await solid(page,fill,w,h)));await expect(page.locator('.photo-item')).toHaveCount(1);
+    expect(await page.evaluate(()=>getScenes()[1].photos[0].fit)).toBe(fit);
+    await deck.setContent(await page.evaluate(()=>presentationExport()));
+    for(const [where,root] of [[page,'#modal .slide'],[deck,'#slide-1']]){
+      const got=await where.locator(root).evaluate(el=>{
+        const s=el.getBoundingClientRect(),near=(a,b)=>Math.abs(a-b)<2;
+        const fills=x=>{const r=x.getBoundingClientRect();return near(r.left,s.left)&&near(r.right,s.right)&&near(r.top,s.top)&&r.bottom>=s.bottom-2};
+        const back=el.querySelector('.slide-gallery'),photo=back.querySelector('img:not(.slide-blur)'),whole=el.querySelector('.slide-whole');
+        const text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
+        return {back:fills(back),photo:photo?fills(photo)&&getComputedStyle(photo).objectFit:null,whole:whole?getComputedStyle(whole).objectFit==='contain'&&whole.getBoundingClientRect().right<=s.right&&whole.getBoundingClientRect().left>=text:null};
+      });
+      expect(got,`${w}x${h} ${root}`).toEqual(fit==='cover'?{back:true,photo:'cover',whole:null}:{back:true,photo:null,whole:true});
+    }
+  }
+  // The choice survives a reload, which cleans the saved project.
+  await page.reload();
+  await expect.poll(()=>page.evaluate(()=>getScenes()[1].photos[0].fit)).toBe('cutout');
 });
 
 test('image actions look enabled, delete looks destructive, titles wrap evenly',async({page})=>{
@@ -295,10 +333,129 @@ test('image actions look enabled, delete looks destructive, titles wrap evenly',
       const probe=document.createElement('i');document.body.append(probe);
       const token=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
       const look=el=>{const c=getComputedStyle(el);return [c.backgroundColor,c.color,c.borderTopColor,c.opacity]};
-      const out={picks:[...document.querySelectorAll('[data-photo-pick]')].map(look),want:[token('--surface'),token('--ink'),token('--line'),'1'],remove:getComputedStyle(document.querySelector('[data-photo-op="remove"]')).color,danger:token('--danger')};
+      const out={picks:[...document.querySelectorAll('.photo-add')].map(look),want:[token('--surface'),token('--ink'),token('--line'),'1'],remove:getComputedStyle(document.querySelector('[data-photo-op="remove"]')).color,danger:token('--danger')};
       probe.remove();return out;
     });
     await expect.poll(async()=>{const r=await read();return r.picks.every(p=>String(p)===String(r.want))&&r.remove===r.danger}).toBe(true);
   }
   await expect(page.locator('#modal .slide h2')).toHaveCSS('text-wrap-style','balance');
+});
+
+test('cards show only the image; the add card matches their size, and one image has no move actions',async({page})=>{
+  await editor(page);
+  await expect(page.locator('.photo-item')).toHaveCount(0);
+  await expect(page.locator('.photo-add')).toHaveText(/添加图片PNG, JPG, WebP$/);
+  await addImages(page,'red');
+  await expect(card(page,0).locator('input[data-photo-alt]')).toBeHidden();
+  await expect(card(page,0).locator('[data-photo-op]').first()).toBeHidden();
+  await expect(page.locator('.photo-add small')).toHaveCount(0);
+  await card(page,0).locator('.photo-more').click();
+  await expect(card(page,0).locator('[role=menuitem]')).toHaveText(['替换','替代文字…','删除']);
+  await page.keyboard.press('Escape');
+  await addImages(page,'blue');
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:844});
+    const [a,b]=await page.evaluate(()=>['.photo-frame','.photo-add'].map(q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.width,r.height]}));
+    expect(Math.abs(a[0]-b[0])).toBeLessThan(1);expect(Math.abs(a[1]-b[1])).toBeLessThan(1);
+    expect(await page.locator('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    // Both small controls answer across a full 44px square.
+    for(const q of ['.photo-more','.photo-alt-chip'])expect(await card(page,1).locator(q).evaluate(el=>{
+      el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      return [[-21,-21],[21,-21],[-21,21],[21,21]].every(([dx,dy])=>document.elementFromPoint(x+dx,y+dy)===el);
+    }),width+q).toBe(true);
+  }
+  await page.evaluate(()=>{state.lang='en';getScenes()[1].en='Title';openZoom(1)});
+  await expect(card(page,1).locator('.photo-more')).toHaveAttribute('aria-label','Actions for image 2');
+  await card(page,1).locator('.photo-more').click();
+  await expect(card(page,1).locator('[role=menuitem]')).toHaveText(['Replace','Alt text…','Move left','Move right','Remove']);
+  await expect(card(page,1).locator('[data-photo-op="down"]')).toBeDisabled();
+});
+
+test('Esc closes the image menu, not the slide, and returns focus',async({page})=>{
+  await editor(page);await addImages(page,'red','blue');
+  const more=card(page,1).locator('.photo-more'),menu=card(page,1).locator('.photo-menu');
+  await more.focus();await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();await expect(more).toHaveAttribute('aria-expanded','true');
+  await page.keyboard.press('End');await expect(menu.locator('[data-photo-op="remove"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();await expect(more).toBeFocused();await expect(page.locator('#modal')).toBeVisible();
+  await more.click();await page.locator('#modal h3').first().click();await expect(menu).toBeHidden();
+  await page.keyboard.press('Escape');await expect(page.locator('#modal')).toBeHidden();
+});
+
+test('alt text is one click away: Enter saves, Esc cancels, clicking away keeps it',async({page})=>{
+  await editor(page);await addImages(page,'red');
+  const chip=card(page,0).locator('.photo-alt-chip'),field=card(page,0).locator('[data-photo-alt]');
+  await expect(chip).toHaveText('+ 说明');
+  await chip.click();await expect(field).toBeFocused();
+  await page.keyboard.type('红色页面');await page.keyboard.press('Enter');
+  await expect(field).toBeHidden();await expect(chip).toBeFocused();
+  await expect(chip).toHaveText('ALT');await expect(chip).toHaveAttribute('title','红色页面');
+  await expect(card(page,0).locator('img')).toHaveAttribute('alt','红色页面');
+  await expect(page.locator('#modal .gallery-art img,#modal .slide-whole,#modal .slide-gallery img:not(.slide-blur)').first()).toHaveAttribute('alt','红色页面');
+  await chip.click();await page.keyboard.type('不要');await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();await expect(page.locator('#modal')).toBeVisible();expect(await alts(page)).toEqual(['红色页面']);
+  await choose(page,0,'alt');await expect(field).toHaveValue('红色页面');await field.fill('第二版');
+  await page.locator('#modal h3').first().click();expect(await alts(page)).toEqual(['第二版']);
+  // Adding an image while the field is open keeps the text too.
+  await chip.click();await field.fill('');await addImages(page,'blue');
+  expect(await alts(page)).toEqual(['','']);await expect(chip).toHaveText('+ 说明');
+  await page.reload();expect(await alts(page)).toEqual(['','']);
+});
+
+test('a removed image can be put back in place, bytes and alt text included',async({page})=>{
+  await editor(page);await addImages(page,'red','blue','green');await describe(page,1,'蓝');
+  const before=await page.evaluate(async()=>(await portableProject()).scenes[1].photos);
+  const stored=()=>page.evaluate(()=>photoStore('readonly',store=>store.count()));
+  await choose(page,1,'remove');
+  const undo=page.locator('[data-photo-undo]');
+  await expect(undo).toBeFocused();await expect(page.locator('.photo-item')).toHaveCount(2);
+  await expect.poll(stored).toBe(2);
+  await undo.press('Enter');
+  await expect(page.locator('.photo-item')).toHaveCount(3);await expect(card(page,1).locator('.photo-more')).toBeFocused();
+  await expect(undo).toHaveCount(0);
+  expect(await page.evaluate(async()=>(await portableProject()).scenes[1].photos)).toEqual(before);
+  await page.reload();
+  expect(await page.evaluate(async()=>(await portableProject()).scenes[1].photos)).toEqual(before);
+  // Undo ends with the popup, and nothing stays in storage.
+  await page.evaluate(()=>openZoom(1));await choose(page,1,'remove');await expect(undo).toBeVisible();
+  await page.evaluate(()=>new Promise(done=>{$('#modal').addEventListener('close',done,{once:true});$('#modal .close').click()}));
+  await expect(page.locator('#modal')).toBeHidden();await page.evaluate(()=>openZoom(1));
+  await expect(undo).toHaveCount(0);await expect.poll(stored).toBe(2);
+});
+
+test('undo after a failed save keeps the offer, and never touches another project',async({page})=>{
+  await editor(page);await addImages(page,'red');await choose(page,0,'remove');
+  await expect.poll(()=>page.evaluate(()=>photoStore('readonly',store=>store.count()))).toBe(0);
+  await page.evaluate(()=>{window.realStore=photoStore;photoStore=async()=>{throw new DOMException('Full','QuotaExceededError')}});
+  await page.click('[data-photo-undo]');await expect(page.locator('.photo-error')).toContainText('存储');
+  await page.evaluate(()=>{photoStore=window.realStore});
+  await page.evaluate(()=>{const pending=undoRemovePhoto();restoreProjectData({brief:'other',scenes:[{zh:'一'},{zh:'二'}]},'other');return pending});
+  expect(await page.evaluate(()=>getScenes().map(s=>photos(s).length))).toEqual([0,0]);
+  await expect.poll(()=>page.evaluate(()=>photoStore('readonly',store=>store.count()))).toBe(0);
+});
+
+test('image problems are shown under their own card in the error style',async({page})=>{
+  await editor(page);await addImages(page,'red');
+  await page.setInputFiles(add,asFile(await solid(page,'#246')));await expect(page.locator('.photo-item')).toHaveCount(2);
+  await expect(card(page,0).locator('.photo-note')).toContainText('800');await expect(card(page,1).locator('.photo-note')).toHaveCount(0);
+  await page.evaluate(()=>photoStore('readwrite',store=>store.delete(photos(getScenes()[1])[1].id)));
+  await page.reload();await expect.poll(()=>page.evaluate(()=>unreadablePhotos.size)).toBe(1);await page.evaluate(()=>openZoom(1));
+  const note=card(page,1).locator('.photo-note');
+  await expect(note).toHaveAttribute('role','alert');await expect(note).toContainText('无法读取');
+  expect(await note.evaluate(el=>{const i=document.createElement('i');i.style.color='var(--danger)';document.body.append(i);const same=getComputedStyle(i).color===getComputedStyle(el).color;i.remove();return same&&el.getBoundingClientRect().top>=el.previousElementSibling.getBoundingClientRect().bottom})).toBe(true);
+  // Replacing it clears the message.
+  await page.setInputFiles('[data-photo-index="1"]',asFile(await solid(page,'#642')));
+  await expect(note).toHaveCount(0);await expect(card(page,1).locator('.photo-more')).toBeFocused();
+});
+
+test('images still fit when the browser gives no canvas, and the blurred copy is hidden from screen readers',async({page})=>{
+  await editor(page);
+  await page.evaluate(()=>{state.visualSource='empty';openZoom(1)});
+  const portrait=asFile(await solid(page,'#c33',600,1600));
+  await page.setInputFiles(add,portrait);await expect(page.locator('.photo-item')).toHaveCount(1);
+  await expect(page.locator('#modal .slide-blur')).toHaveAttribute('aria-hidden','true');
+  await page.evaluate(()=>{HTMLCanvasElement.prototype.getContext=()=>null});
+  await page.setInputFiles(add,portrait);await expect(page.locator('.photo-item')).toHaveCount(2);
+  expect(await page.evaluate(()=>getScenes()[1].photos.map(p=>p.fit))).toEqual(['whole','cover']);
 });

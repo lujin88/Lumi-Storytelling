@@ -204,6 +204,7 @@ test('changing a layout or an image also turns the thumbnails after it',async({p
   const added=await read();
   expect(added.shown).toEqual(added.wanted);
   expect(added.shown.slice(3)).not.toEqual(changed.shown.slice(3));
+  await page.locator('.photo-item .photo-more').first().click();
   await page.locator('[data-photo-op="remove"]').first().click();
   await expect(page.locator('.photo-item')).toHaveCount(1);
   const removed=await read();
