@@ -73,7 +73,7 @@ test('dark mode: buttons on every step and settings are readable', async ({ page
 });
 
 // Slides are light in both themes, so their thumbnails must look the same.
-for (const style of ['empty', 'guizang', 'zara']) {
+for (const style of ['gallery', 'empty', 'guizang', 'zara']) {
   test(`dark mode: ${style} slide thumbnails keep their light-mode text colours`, async ({ browser }) => {
     const colors = {};
     for (const [name, time] of [['light', DAY], ['dark', NIGHT]]) {

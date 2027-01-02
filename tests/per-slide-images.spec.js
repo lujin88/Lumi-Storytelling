@@ -271,17 +271,37 @@ test('text stays readable over a white style background',async({page})=>{
   }
 });
 
-test('no text on an exported slide is smaller than 22px at 1920',async({page})=>{
+for(const source of ['gallery','empty'])test(source+': no text on an exported slide is smaller than 22px at 1920',async({page})=>{
   await editor(page);
+  await page.evaluate(v=>{state.visualSource=v;openZoom(0)},source);
   await page.setInputFiles(add,await imageFile(page,'teal'));await expect(page.locator('.photo-item')).toHaveCount(1);
   const html=await page.evaluate(()=>presentationExport()),deck=await page.context().newPage();
   await deck.setViewportSize({width:1920,height:1080});await deck.setContent(html);
-  const small=await deck.evaluate(()=>[...document.querySelectorAll('section *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(el).fontSize)<22).map(el=>el.outerHTML.slice(0,80)));
+  const small=await deck.evaluate(()=>[...document.querySelectorAll('section *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(el).fontSize)*(el.closest('.gallery-canvas')?.getBoundingClientRect().width/1280||1)<22).map(el=>el.outerHTML.slice(0,80)));
   expect(small).toEqual([]);
 });
 
-test('a photo fills the slide; portrait, square and cut-out images stay whole on a filled slide',async({page})=>{
+test('gallery: landscape, portrait and square images are shown whole beside the text',async({page})=>{
   await editor(page);
+  await page.evaluate(()=>{state.visualSource='gallery'});
+  const deck=await page.context().newPage();await deck.setViewportSize({width:1920,height:1080});
+  for(const [w,h] of [[1600,600],[600,1600],[500,500]]){
+    await page.evaluate(()=>{getScenes()[1].photos=[];openZoom(1)});
+    await page.setInputFiles(add,asFile(await solid(page,'#c33',w,h)));await expect(page.locator('.photo-item')).toHaveCount(1);
+    await deck.setContent(await page.evaluate(()=>presentationExport()));
+    for(const [where,root] of [[page,'#modal .slide'],[deck,'#slide-1']]){
+      const box=await where.locator(root).evaluate(el=>{
+        const img=el.querySelector('.gallery-art img'),r=img.getBoundingClientRect(),s=el.getBoundingClientRect(),text=Math.max(...[...el.querySelectorAll('.slide-index,h2,p')].map(x=>x.getBoundingClientRect().right));
+        return {fit:getComputedStyle(img).objectFit,inside:r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom,clear:text<=r.left,filter:getComputedStyle(img).filter};
+      });
+      expect(box,`${w}x${h} ${root}`).toEqual({fit:'contain',inside:true,clear:true,filter:'none'});
+    }
+  }
+});
+
+test('empty: a photo fills the slide; portrait, square and cut-out images stay whole on a filled slide',async({page})=>{
+  await editor(page);
+  await page.evaluate(()=>{state.visualSource='empty'});
   const deck=await page.context().newPage();await deck.setViewportSize({width:1920,height:1080});
   for(const [w,h,fill,fit] of [[1600,900,'#c33','cover'],[1200,900,'#c33','cover'],[600,1600,'#c33','whole'],[500,500,'#c33','whole'],[1600,900,null,'cutout']]){
     await page.evaluate(()=>{getScenes()[1].photos=[];openZoom(1)});
@@ -372,7 +392,7 @@ test('alt text is one click away: Enter saves, Esc cancels, clicking away keeps 
   await expect(field).toBeHidden();await expect(chip).toBeFocused();
   await expect(chip).toHaveText('ALT');await expect(chip).toHaveAttribute('title','红色页面');
   await expect(card(page,0).locator('img')).toHaveAttribute('alt','红色页面');
-  await expect(page.locator('#modal .slide-whole,#modal .slide-gallery img:not(.slide-blur)').first()).toHaveAttribute('alt','红色页面');
+  await expect(page.locator('#modal .gallery-art img,#modal .slide-whole,#modal .slide-gallery img:not(.slide-blur)').first()).toHaveAttribute('alt','红色页面');
   await chip.click();await page.keyboard.type('不要');await page.keyboard.press('Escape');
   await expect(field).toBeHidden();await expect(page.locator('#modal')).toBeVisible();expect(await alts(page)).toEqual(['红色页面']);
   await choose(page,0,'alt');await expect(field).toHaveValue('红色页面');await field.fill('第二版');
@@ -431,6 +451,7 @@ test('image problems are shown under their own card in the error style',async({p
 
 test('images still fit when the browser gives no canvas, and the blurred copy is hidden from screen readers',async({page})=>{
   await editor(page);
+  await page.evaluate(()=>{state.visualSource='empty';openZoom(1)});
   const portrait=asFile(await solid(page,'#c33',600,1600));
   await page.setInputFiles(add,portrait);await expect(page.locator('.photo-item')).toHaveCount(1);
   await expect(page.locator('#modal .slide-blur')).toHaveAttribute('aria-hidden','true');

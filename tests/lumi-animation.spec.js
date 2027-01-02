@@ -962,6 +962,7 @@ test('the step 3 thumbnail, zoom modal and download preview show the first slide
     // Same slideHTML path, with a number layout and body text long enough to wrap.
     ['cover with body text and a number', () => {
       const s = getScenes()[0];
+      state.visualSource = 'empty'; // Exercise the Clean number layout.
       s.type = 'number';
       s.zhp = s.enp = '交付时间从两周降到三天，评审轮次从五轮减到两轮，产品经理和研究员第一次在同一份文档里对齐了优先级。';
     }],

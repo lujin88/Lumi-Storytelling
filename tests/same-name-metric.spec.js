@@ -2,7 +2,14 @@
 // Without an AI model, rules pick the result number. Two metrics can share a name (加载时间 and 审批时间 are both 时间):
 // they are never treated as one, the stated goal decides between them, and otherwise Lumi asks instead of guessing.
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp: openPrototype } = require('./helpers');
+
+// These assertions exercise the number layout in the retained Clean template.
+async function openApp(page, options) {
+  const errors = await openPrototype(page, options);
+  await page.evaluate(() => { state.visualSource = 'empty'; persist(); });
+  return errors;
+}
 
 const LOAD = '加载时间从 10 分钟降到 5 分钟。', APPROVE = '审批时间从 5 分钟降到 2 分钟。';
 /** The number on the result slide, the drafted takeaway and the follow-ups Lumi adds, for a project with only these notes. */
