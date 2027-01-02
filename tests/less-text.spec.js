@@ -466,3 +466,125 @@ test.describe('general stat extraction and shared presentationHTML() export', ()
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('GROK review P2 regressions (cross-slide undo, edited full script preservation, clear-then-undo)', () => {
+  test('P2-1 & P2-2 (with provider): clicking another thumbnail keeps one-step rewrite undo, and rewrite + undo never clear user-edited full script', async ({ page }) => {
+    const { errors } = await openWithKeys(page, ['claude']);
+    await page.route(CLAUDE, (route) =>
+      route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+        body: `data: ${JSON.stringify({
+          type: 'content_block_delta',
+          delta: { type: 'text_delta', text: JSON.stringify({ slides: [{ id: 'decision', title: 'AI重写标题', points: ['AI重写正文'], bridge: '', say: 'AI重写讲稿。' }] }) },
+        })}\n\ndata: ${JSON.stringify({ type: 'message_delta', delta: { stop_reason: 'end_turn' } })}\n\n`,
+      }),
+    );
+
+    const CUSTOM_SCRIPT = '## 01 · 我手改过的完整逐字讲稿\n\n绝对不能被单页重写或撤销清掉。';
+    await page.evaluate((custom) => {
+      loadSample();
+      const sc = getScenes();
+      sc.forEach((s) => { s.base = saidAnswer(s.job); delete s.stale; });
+      const dec = sc.find((s) => s.job === 'decision');
+      dec.zh = '手改取舍原稿';
+      dec.zhp = '手改正文';
+      dec.zhs = '手改单页讲稿';
+      dec.userEdited = true;
+      dec.stale = 'hand';
+      state.script = { zh: custom };
+      state.scriptEdited = { zh: true };
+      state.slidesDrafted = slidesKey();
+      state.selected = sc.indexOf(dec);
+      go('build');
+    }, CUSTOM_SCRIPT);
+
+    await page.click('.d-acts .d-re-danger');
+    await page.click('#modal [data-action="dReConfirm:decision"]');
+    await expect(page.locator('.d-slide .slide h2')).toHaveText('AI重写标题');
+    await expect(page.locator('[data-action="dReUndo"]')).toBeVisible();
+
+    // User-edited full script and scriptEdited flag stay intact after AI rewrite
+    expect(await page.evaluate(() => ({ s: state.script.zh, ed: state.scriptEdited.zh }))).toEqual({ s: CUSTOM_SCRIPT, ed: true });
+
+    // P2-1: Switch to another thumbnail (slide 0), then switch back to slide 3 -> Undo is STILL available!
+    await page.click('.d-strip [data-action="storyOpen:0"]');
+    await expect(page.locator('[data-action="dReUndo"]')).toHaveCount(0);
+    await page.click('.d-strip [data-action="storyOpen:3"]');
+    await expect(page.locator('[data-action="dReUndo"]')).toBeVisible();
+
+    // Undo restores hand-edited slide AND still keeps user-edited full script & scriptEdited!
+    await page.click('[data-action="dReUndo"]');
+    await expect(page.locator('.d-slide .slide h2')).toHaveText('手改取舍原稿');
+    expect(await page.evaluate(() => ({ s: state.script.zh, ed: state.scriptEdited.zh }))).toEqual({ s: CUSTOM_SCRIPT, ed: true });
+    expect(errors).toEqual([]);
+  });
+
+  test('P2-1 & P2-2 (no provider): rule-draft rewrite and undo preserve user-edited full script and keep undo across thumbnail switches', async ({ page }) => {
+    const errors = await openApp(page);
+    const CUSTOM_SCRIPT = '## 01 · 无服务商模式下我手改过的完整讲稿\n\n不能被规则重写或撤销清掉。';
+    await page.evaluate((custom) => {
+      loadSample();
+      const sc = getScenes();
+      sc.forEach((s) => { s.base = saidAnswer(s.job); delete s.stale; });
+      const dec = sc.find((s) => s.job === 'decision');
+      dec.zh = '无服务商手改标题';
+      dec.zhp = '无服务商手改正文';
+      dec.zhs = '无服务商手改讲稿';
+      dec.userEdited = true;
+      dec.stale = 'hand';
+      state.found.decision = { text: '我砍掉了自动发布，改为人工逐条审核。' };
+      state.script = { zh: custom };
+      state.scriptEdited = { zh: true };
+      state.selected = sc.indexOf(dec);
+      go('build');
+    }, CUSTOM_SCRIPT);
+
+    await page.click('.d-acts .d-re-danger');
+    await page.click('#modal [data-action="dReConfirm:decision"]');
+    await expect(page.locator('.d-slide .slide h2')).toContainText('我砍掉了自动发布');
+    await expect(page.locator('[data-action="dReUndo"]')).toBeVisible();
+    expect(await page.evaluate(() => ({ s: state.script.zh, ed: state.scriptEdited.zh }))).toEqual({ s: CUSTOM_SCRIPT, ed: true });
+
+    // Switch away via thumbnail and come back -> Undo persists
+    await page.click('.d-strip [data-action="storyOpen:0"]');
+    await page.click('.d-strip [data-action="storyOpen:3"]');
+    await expect(page.locator('[data-action="dReUndo"]')).toBeVisible();
+
+    // Undo restores slide AND preserves user-edited full script & scriptEdited
+    await page.click('[data-action="dReUndo"]');
+    await expect(page.locator('.d-slide .slide h2')).toHaveText('无服务商手改标题');
+    expect(await page.evaluate(() => ({ s: state.script.zh, ed: state.scriptEdited.zh }))).toEqual({ s: CUSTOM_SCRIPT, ed: true });
+    expect(errors).toEqual([]);
+  });
+
+  test('P2-3: clearing an answer then clicking Undo clears state.cleared and persists clean across reload', async ({ page }) => {
+    const errors = await openApp(page);
+    await page.evaluate(() => {
+      loadSample();
+      state.lessonAll = true;
+      go('story');
+    });
+
+    // Clear stake answer inline -> sets state.cleared.stake = true
+    await page.click('[data-action="focus:stake"]');
+    await page.fill('#content .inline-edit', '');
+    await page.press('#content .inline-edit', 'Enter');
+    expect(await page.evaluate(() => ({ cleared: !!state.cleared.stake, found: state.found.stake }))).toEqual({ cleared: true, found: undefined });
+
+    // Click Undo -> restores original answer AND clears state.cleared.stake
+    await page.click('[data-action="undoEdit"]');
+    const afterUndo = await page.evaluate(() => ({
+      cleared: !!state.cleared.stake,
+      text: state.found.stake?.text || '',
+    }));
+    expect(afterUndo.cleared).toBe(false);
+    expect(afterUndo.text).toContain('客户每周要等三天');
+
+    // Reload -> state.cleared.stake remains absent/false
+    await page.reload();
+    await expect(page.locator('#content h1')).toBeVisible();
+    expect(await page.evaluate(() => !!state.cleared.stake)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});
