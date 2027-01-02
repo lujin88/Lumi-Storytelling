@@ -1783,27 +1783,27 @@ const SPAN=/(?<!(?:从|由|到|至|\bfrom|\bto)\s*)(?:[\d一二两三四五六�
 const INCOMPARABLE=/口径(?:不同|不一|有变|变了)|不同口径|不可比|(?:不能|无法)比较|未建立因果|different (?:definitions?|denominators?)|not comparable|not verified a causal|no causal (?:link|connection)/i;
 /* Judge the evidence before reducing it to a number. A target on its own still
    needs a measurement. A supplied but unattributable reading needs no placeholder. */
-const FOREIGN_READING=/模拟|仿真|推演|演练|预测值|示例值|外部报告|别组|别的团队|对照组|供应商|友商|其他(?:团队|项目)|另(?:一|外)(?:个|一个)?(?:组|团队|项目)|他(?:们|组)的|转述|援引|引用|所谓|\b(?:simulat\w*|modelled|modeled|synthetic|hypothetical|benchmark|vendor|supplier|competitor|third[- ]party|external study|someone else|supposed|alleged|quoted|attributed to|another (?:team|project)|their (?:trial|pilot|study))\b/i;
+const FOREIGN_READING=/模拟|仿真|推演|演练|演习|预测值|示例值|外部报告|邻组|相邻(?:组|团队|班组)|隔壁|别组|别的(?:组|团队|班组)|外组|对照组|供应商|友商|其他(?:组|团队|项目|班组)|另(?:一|外)(?:个|一个)?(?:组|团队|项目|班组)|他组|他们的|转述|援引|引用|所谓|\b(?:simulat\w*|modelled|modeled|synthetic|hypothetical|benchmark|vendor|supplier|competitor|third[- ]party|external (?:study|report|team|crew|group)|someone else|supposed|alleged|quoted|attributed to|neighboring|neighbouring|rehearsal|tabletop|another (?:team|crew|group|project)|other (?:team|crew|group)|their (?:trial|pilot|study))\b/i;
 const DISPUTED_READING=/更正|仅供参考|不(?:属于|代表)(?:本|我们)|不是.{0,12}(?:我们|本项目|本次|实测)|并非|(?:没有|尚未|未曾).{0,8}(?:采集|测得|核验)|\b(?:wasn['’]t|weren['’]t|not|never) (?:actually |directly )?(?:ours|our (?:data|reading|result)|from our|measured|observed|collected|verified)|\bno (?:actual |pilot )?(?:readings|measurements)\b/i;
 const QUALIFIED_COMPARISON=/(?:无法|不能|不宜|不应)(?:直接|相互|彼此|放在一起)?(?:比较|对比)|\b(?:cannot|can['’]t|should not|could not) (?:be |directly |meaningfully |reliably )*(?:compare|compared)\b/i;
 const DIFFERENT_BASES=/分母|口径|样本范围|统计范围|denominators?|definitions?|populations?|cohorts?/i;
 const CONTRAST=/不(?:相同|一致|一样)|(?:各不|有|相)异|不同|无法|不能|不可|变化|差异|\b(?:differ\w*|changed|incompatible|inconsistent|unequal|cannot|can['’]t|not|unlike)\b/i;
 const SAME_BASE=/^(?:(?:两者|二者|两项|两批)?(?:均|都)?(?:采用|使用|按)?(?:相同|同一)(?:的)?(?:口径|分母)|(?:both |the two (?:rates|figures) )?(?:use|used|using|under|with) the same (?:denominator|definition|population))$/i;
-const DIRECT_RATE=/^(?:(?:我们的试点|我们的项目|本组|我们|本项目|本次试点)?(?:现场|实际|可靠)?(?:抽检)?(?:实测|测得)(?:[\u4e00-\u9fff]{0,14})?|[\u4e00-\u9fff]{1,12}率(?:实测)?(?:为|是)?|(?:the |our )?(?:(?:measured|observed|actual) (?:[a-z-]+ ){0,4}(?:rate|share|proportion)|(?:rate|share)) (?:was|is|reached)|(?:we|our (?:team|pilot|trial)) (?:measured|observed|recorded)(?: (?:a|the)?(?: [a-z-]+){0,5} (?:of|at))?)\s*\d+(?:\.\d+)?\s*[%％]$/i;
+const DIRECT_RATE=/^(?:(?:我们的试点|我们的项目|我们试点|我们项目|本试点|本团队|本组|我们|本项目|本次试点)?(?:现场|实际|可靠)?(?:抽检)?(?:实测|测得)(?:[\u4e00-\u9fff]{0,14})?|[\u4e00-\u9fff]{1,12}率(?:实测)?(?:为|是)?|(?:the |our )?(?:(?:measured|observed|actual) (?:[a-z-]+ ){0,4}(?:rate|share|proportion)|(?:rate|share)) (?:was|is|reached)|(?:we|our (?:team|pilot|trial)) (?:measured|observed|recorded)(?: (?:a|the)?(?: [a-z-]+){0,5} (?:of|at))?)\s*\d+(?:\.\d+)?\s*[%％]$/i;
 // An explicit project subject can also own the metric or follow the reading.
 const LOCAL_RATE=/^(?:(?:our (?:pilot(?:['’]s)? |trial(?:['’]s)? )?(?:[a-z-]+ ){0,4}(?:rate|share|proportion) (?:was|reached)|(?:our (?:pilot|trial|team)|we) (?:logged|recorded|measured|observed) (?:an? )?(?:(?:verified|confirmed|validated) )?)\s*\d+(?:\.\d+)?\s*%(?: [a-z-]+ rate)?|\d+(?:\.\d+)?\s*% was (?:measured|observed|recorded) (?:in our (?:pilot|trial)|by our team))$/i;
 const EVIDENCE_AMOUNT=/\d|[零一二两三四五六七八九十百千万半]\s*(?:天|周|月|小时|分钟|秒|次|份|人|倍)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:days?|hours?|minutes?|weeks?)\b/i;
-const WITHDRAWN=/撤销|作废|撤回|失效|未取得|未通过|尚待|未签|失灵|隔壁|历史|演习|\b(?:withdraw\w*|withdrew|retract\w*|invalid\w*|failed|pending|unsigned|historical|neighboring|rehearsal|tabletop)\b/i;
+const WITHDRAWN=/撤销|作废|撤回|失效|未取得|未通过|尚待|未签|失灵|隔壁|历史|演习|\b(?:withdraw\w*|withdrew|retract\w*|invalid\w*|failed|pending|unsigned|historical|neighboring|neighbouring|rehearsal|tabletop)\b/i;
 function disputedReading(text){
  return INCOMPARABLE.test(text)||FOREIGN_READING.test(text)||DISPUTED_READING.test(text)||QUALIFIED_COMPARISON.test(text)||WITHDRAWN.test(text)||CAVEAT.test(text)||(DIFFERENT_BASES.test(text)&&CONTRAST.test(text));
 }
-const VERIFIED_CONTEXT=/^(?:(?:原始)?(?:抽检|签字|核验)?记录(?:已经?|经)(?:复核|签字|核对)(?:确认|通过)?|分母(?:为|是|包括)(?:本次|同批|本批)[^，。；]{1,35}|(?:the (?:figures?|readings?|results?) (?:were|was) |we )(?:verified|checked|confirmed|validated) (?:them |it )?(?:against|using|with) (?:the |our )?(?:signed|audited|original) [a-z -]{1,35})$/i;
+const VERIFIED_CONTEXT=/^(?:(?:原始)?(?:抽检|签字|核验)?记录(?:已经?|经)(?:复核|签字|核对)(?:确认|通过)?|(?:两组|双方|各组|我们|本组)(?:分别|各自|均|都)?(?:在|对)(?:各自的?)?(?:原始)?(?:抽检|签字|核验)?记录上?签字(?:确认)?|分母(?:为|是|包括)(?:本次|同批|本批)[^，。；]{1,35}|(?:the (?:figures?|readings?|results?) (?:were|was) |we )(?:verified|checked|confirmed|validated) (?:them |it )?(?:against|using|with) (?:the |our )?(?:signed|audited|original) [a-z -]{1,35}|(?:both teams|each team|we|our (?:team|pilot)) signed (?:their |our )?(?:separate |own |original )?(?:inspection |audit )?(?:logs?|records?))$/i;
 // Keep the owner distinct from the metric: a rehearsal and a pilot can both
 // report the same rate, even with the same numeric value.
 function readingOwner(clause){
  if(/历史|此前|先前|早先|\b(?:historical|earlier|prior|previous)\b/i.test(clause))return 'prior';
- if(/他组|对方|别组|另(?:一|个)|演练|模拟|\b(?:another|other team|vendor|simulation|simulated|neighboring)\b/i.test(clause))return 'external';
- if(/本次|本项目|本组|我们|\b(?:we|our)\b/i.test(clause))return 'local';
+ if(/邻组|相邻(?:组|团队|班组)|隔壁|他组|对方|别组|别的(?:组|团队|班组)|外组|对照组|供应商|友商|其他(?:组|团队|项目|班组)|另(?:一|外)(?:个|一个)?(?:组|团队|项目|班组|批次)|演练|演习|模拟|仿真|推演|\b(?:another|other (?:team|crew|group|pilot|project)|control group|vendor|supplier|competitor|third[- ]party|external (?:team|crew|group|study|report)|simulation|simulated|neighboring|neighbouring|rehearsal|tabletop)\b/i.test(clause))return 'external';
+ if(/本次|本项目|本试点|本组|本团队|我们|我方|我组|\b(?:we|our)\b/i.test(clause))return 'local';
  return '';
 }
 function readingReferences(readings,clause){

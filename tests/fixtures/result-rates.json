@@ -310,5 +310,89 @@
     "lang": "en",
     "answer": "Our pilot measured a verified 26% damage rate. Another crew simulated a 26% damage rate. The simulated 26% damage reading was withdrawn.",
     "expected": "26%"
+  },
+  {
+    "id": "same-zh-ours",
+    "lang": "zh",
+    "answer": "我们试点实测破损率为 26%。邻组试点也实测破损率为 26%。两组分别在各自的抽检记录上签字。复核后撤销了本组的破损率读数。",
+    "expected": null
+  },
+  {
+    "id": "same-zh-theirs",
+    "lang": "zh",
+    "answer": "我们试点实测破损率为 26%。邻组试点也实测破损率为 26%。两组分别在各自的抽检记录上签字。复核后撤销了邻组的破损率读数。",
+    "expected": "26%"
+  },
+  {
+    "id": "same-en-ours",
+    "lang": "en",
+    "answer": "Our pilot measured a 26% damage rate. The neighboring team measured a 26% damage rate. Both teams signed their separate inspection logs. The audit withdrew the damage reading from our pilot.",
+    "expected": null
+  },
+  {
+    "id": "same-en-theirs",
+    "lang": "en",
+    "answer": "Our pilot measured a 26% damage rate. The neighboring team measured a 26% damage rate. Both teams signed their separate inspection logs. The audit withdrew the damage reading from the neighboring team.",
+    "expected": "26%"
+  },
+  {
+    "id": "different-zh-ours",
+    "lang": "zh",
+    "answer": "我们试点实测漏扫率为 28%。邻组试点实测漏扫率为 41%。两组分别在各自的抽检记录上签字。复核后撤销了本组的漏扫率读数。",
+    "expected": null
+  },
+  {
+    "id": "different-zh-theirs",
+    "lang": "zh",
+    "answer": "我们试点实测漏扫率为 28%。邻组试点实测漏扫率为 41%。两组分别在各自的抽检记录上签字。复核后撤销了邻组的漏扫率读数。",
+    "expected": "28%"
+  },
+  {
+    "id": "different-en-ours",
+    "lang": "en",
+    "answer": "Our pilot measured a 28% missed-scan rate. The neighboring team measured a 41% missed-scan rate. Both teams signed their separate inspection logs. The audit withdrew the missed-scan reading from our pilot.",
+    "expected": null
+  },
+  {
+    "id": "different-en-theirs",
+    "lang": "en",
+    "answer": "Our pilot measured a 28% missed-scan rate. The neighboring team measured a 41% missed-scan rate. Both teams signed their separate inspection logs. The audit withdrew the missed-scan reading from the neighboring team.",
+    "expected": "28%"
+  },
+  {
+    "id": "same-zh-theirs-reverse",
+    "lang": "zh",
+    "answer": "邻组试点也实测破损率为 26%。我们试点实测破损率为 26%。两组分别在各自的抽检记录上签字。复核后撤销了邻组的破损率读数。",
+    "expected": "26%"
+  },
+  {
+    "id": "different-zh-theirs-reverse",
+    "lang": "zh",
+    "answer": "邻组试点实测漏扫率为 41%。我们试点实测漏扫率为 28%。两组分别在各自的抽检记录上签字。复核后撤销了邻组的漏扫率读数。",
+    "expected": "28%"
+  },
+  {
+    "id": "different-en-theirs-reverse",
+    "lang": "en",
+    "answer": "The neighboring team measured a 41% missed-scan rate. Our pilot measured a 28% missed-scan rate. Both teams signed their separate inspection logs. The audit withdrew the missed-scan reading from the neighboring team.",
+    "expected": "28%"
+  },
+  {
+    "id": "neighbor-only-zh",
+    "lang": "zh",
+    "answer": "邻组试点实测破损率为 26%。",
+    "expected": null
+  },
+  {
+    "id": "neighbor-retract-no-metric-zh",
+    "lang": "zh",
+    "answer": "我们试点实测漏扫率为 28%。邻组试点实测漏扫率为 41%。复核后撤销了邻组的读数。",
+    "expected": "28%"
+  },
+  {
+    "id": "adjacent-team-zh-theirs",
+    "lang": "zh",
+    "answer": "我们试点实测破损率为 26%。隔壁组实测破损率为 26%。复核后撤销了隔壁组的破损率读数。",
+    "expected": "26%"
   }
 ]

@@ -222,6 +222,6 @@ test('result titles and emphasis use the same qualified reading', async ({ page 
     expect(got.number, id).toBe(expected?.startsWith('[') ? '' : expected || '');
     if (expected) expect(slide).toContain('class="stat">' + expected);
     else expect(slide).not.toContain('class="stat"');
-    if (!expected || id.startsWith('mixed')) expect(got.titles.outcome).not.toMatch(/\d/);
+    if (!expected || /^(?:mixed|same-|different-|neighbor-|adjacent-)/.test(id)) expect(got.titles.outcome).not.toMatch(/\d/);
   }
 });
