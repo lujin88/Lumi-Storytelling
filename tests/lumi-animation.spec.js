@@ -823,8 +823,7 @@ test('the download page shows the preview card and Lumi in the guide row, same b
         await expect(page.locator('.guide-lumi img[data-lumi]')).toBeHidden();
       }
       const title = await page.evaluate(() => getScenes()[0][state.lang]);
-      await expect(page.locator('.dl-preview .dl-slide .slide.cover h2')).toHaveText(title);
-      await expect(page.locator('.dl-preview .dl-score strong')).toContainText('/6');
+      await expect(page.locator('.dl1 .dl-slide .slide.cover h2')).toHaveText(title);
       // Measure after the page's arrive slide-in (translateY 5px to 0) has ended. Mid-slide both rects carry a
       // fractional translate, and the media top is a fraction of a px from the stage, so the float noise left
       // after subtracting them rounded to -13 one run and -14 the next. Settled values are exact, so no rounding.
@@ -1072,33 +1071,23 @@ test('the download page Lumi takes the same box whether the clip plays or the st
   }
 });
 
-// Lu #27100: on step 5, top-align the preview card with the file checklist and let the bottom copy span the full card width.
-test('step 5 aligns the preview card to the top of the file list and spans bottom text across the full card width', async ({ page }) => {
+// Step 5 less-text download layout: preview slide top-aligns with the 5-file checklist, no score or web-hosting clutter.
+test('step 5 aligns the preview card to the top of the file list and keeps all 5 files without overflow', async ({ page }) => {
   for (const w of [1905, 1512, 1280]) {
     await page.setViewportSize({ width: w, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openApp(page);
     await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
-    const list = await page.locator('.dl-card .pkg-list').boundingBox();
-    const body = await page.locator('.dl-card .pub-body').boundingBox();
-    const preview = await page.locator('.dl-card .dl-preview').boundingBox();
-    const gh = await page.locator('.dl-card .gh-link').boundingBox();
-    const card = await page.locator('.dl-card').boundingBox();
+    const list = await page.locator('.dl1 .pkg-list').boundingBox();
+    const preview = await page.locator('.dl1 .dl-slide').boundingBox();
     const stage = await page.locator('.guide-lumi').boundingBox();
+    await expect(page.locator('.dl1 .pkg-item')).toHaveCount(5);
+    await expect(page.locator('.dl-score')).toHaveCount(0);
+    await expect(page.locator('.gh-link')).toHaveCount(0);
     expect(Math.abs(preview.y - list.y), `${w}px preview top aligns with checklist top`).toBeLessThanOrEqual(1);
-    expect(gh.width, `${w}px gh-link wider than left column`).toBeGreaterThan(body.width + 100);
-    expect(Math.abs((gh.x + gh.width) - (preview.x + preview.width)), `${w}px gh-link right aligns with preview right`).toBeLessThanOrEqual(1);
-    const inner = await page.locator('.dl-card').evaluate((el) => {
-      const s = getComputedStyle(el);
-      return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-    });
-    expect(Math.abs(gh.width - inner), `${w}px bottom copy spans the card`).toBeLessThanOrEqual(1);
-    expect(stage.y + stage.height, `${w}px Lumi sits above the download card`).toBeLessThanOrEqual(card.y + 1);
-    const sizes = await page.evaluate(() => [
-      parseFloat(getComputedStyle(document.querySelector('.dl-card .gh-link')).fontSize),
-      parseFloat(getComputedStyle(document.querySelector('.dl-card .pkg-note')).fontSize),
-    ]);
-    for (const s of sizes) expect(s % 2, `${w}px even font-size (${s}px)`).toBe(0);
+    expect(stage.y + stage.height, `${w}px Lumi sits above the download grid`).toBeLessThanOrEqual(preview.y + 1);
+    const noteSize = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.dl1 .pkg-note')).fontSize));
+    expect(noteSize % 2, `${w}px even font-size (${noteSize}px)`).toBe(0);
     expect(await sidewaysScroll(page), `${w}px sideways scroll`).toBe(0);
   }
   for (const w of [1000, 900, 721, 390]) {
@@ -1106,10 +1095,7 @@ test('step 5 aligns the preview card to the top of the file list and spans botto
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openApp(page);
     await page.evaluate(() => { if (!state.sample) loadSample(); go('publish'); });
-    const gh = await page.locator('.dl-card .gh-link').boundingBox();
-    const card = await page.locator('.dl-card').boundingBox();
-    expect(gh.x, `${w}px gh-link inside card left`).toBeGreaterThanOrEqual(card.x);
-    expect(gh.x + gh.width, `${w}px gh-link inside card right`).toBeLessThanOrEqual(card.x + card.width + 1);
+    await expect(page.locator('.dl1 .pkg-item')).toHaveCount(5);
     expect(await sidewaysScroll(page), `${w}px sideways scroll`).toBe(0);
   }
 });
@@ -1145,10 +1131,11 @@ for (const [view, all] of VIEWS) {
         await expect(page.locator('#content .lumi-guide'), at).toHaveCount(1);
         await expect(page.locator('#content h1'), `${at} one title`).toHaveCount(1);
         expect(await visibleLumis(page).count(), `${at} one Lumi`).toBe(1);
-        await expect(page.locator('.guide-bubble .guide-label'), at).toHaveText(/\S/);
-        await expect(page.locator('.guide-bubble .lesson-bar'), at).toBeVisible();
+        const askStyle = step === 'publish' || (!all && (step === 'story' || step === 'defend'));
+        if (!askStyle) await expect(page.locator('.guide-bubble .guide-label'), at).toHaveText(/\S/);
+        if (step !== 'publish') await expect(page.locator('.guide-bubble .lesson-bar'), at).toBeVisible();
         const list = all && step !== 'publish';
-        await expect(page.locator('.guide-bubble h1'), `${at} title in the bubble only in the list view`).toHaveCount(list ? 1 : 0);
+        await expect(page.locator('.guide-bubble h1'), `${at} title in bubble`).toHaveCount(list || askStyle ? 1 : 0);
         if (await page.locator('#content .lesson').count()) expect((await page.locator('#content .lesson').boundingBox()).width, `${at} column`).toBeLessThanOrEqual(720);
         const m = await page.evaluate(() => {
           const r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y + scrollY, w: b.width, h: b.height, r: b.right, b: b.bottom + scrollY }; };
@@ -1235,10 +1222,10 @@ for (const [view, all] of VIEWS) {
         await page.setViewportSize({ width: w, height: 900 });
         await openApp(page);
         await page.evaluate((l) => { state.lang = l; state.sample = false; loadSample(); }, lang);
-        for (const step of (all ? STEPS : ['dump', 'story', 'defend', 'publish'])) {
+        for (const step of (all ? STEPS.filter((s) => s !== 'publish') : ['dump', 'story', 'defend'])) {
           await openStep(page, step, all);
           const rows = await page.evaluate((keys) => {
-            const g = document.querySelector('#content .lumi-guide'), b = g.querySelector('.guide-bubble'), next = document.querySelector('.lesson-coach') || g.parentElement.nextElementSibling;
+            const g = document.querySelector('#content .lumi-guide'), b = g.querySelector('.guide-bubble'), next = document.querySelector('.lesson-coach') || g.nextElementSibling || g.parentElement.nextElementSibling;
             const at = () => [b.getBoundingClientRect().height, g.getBoundingClientRect().height, next.getBoundingClientRect().top + scrollY];
             state.say = null; paintGuide();
             const rest = at();
@@ -1289,9 +1276,13 @@ test('one-question view: answers sent one after another each go to the question 
   await openApp(page);
   await page.evaluate(() => { loadSample(); window.threeDraft = () => ['', '', '']; state.three = ['', '', '']; state.followups = [{ q: '谁反对？', text: '' }]; delete state.found.wisdom; state.brief = ''; state.focus = 'wisdom'; });
   await openStep(page, 'story', false);
-  for (const [label, text] of [['故事问题 6/6', '学到的事'], ['要记住的事 1/3', '甲'], ['要记住的事 2/3', '乙'], ['要记住的事 3/3', '丙'], ['Lumi 想再问 1/1', '研究负责人']]) {
-    // The label is hidden while Lumi speaks, but it is always the question on screen.
-    await expect(page.locator('.guide-label')).toHaveText(label);
+  await expect(page.locator('.guide-bubble .lesson-bar')).toHaveAttribute('aria-label', '故事问题 6/6');
+  await answerBelow(page, '学到的事');
+  // Per PM decision #1, answering the 6th story question advances straight to slides.
+  await expect(page.locator('#sidebar [data-page="build"]')).toHaveClass(/active/);
+  await page.evaluate(() => { state.page = 'story'; state.lessonAll = false; state.focus = null; state.threeFocus = 0; render(); });
+  for (const [label, text] of [['要记住的事 1/3', '甲'], ['要记住的事 2/3', '乙'], ['要记住的事 3/3', '丙'], ['Lumi 想再问 1/1', '研究负责人']]) {
+    await expect(page.locator('.guide-bubble .lesson-bar')).toHaveAttribute('aria-label', label);
     await answerBelow(page, text);
   }
   expect(await page.evaluate(() => [state.found.wisdom.text, state.three, state.followups[0].text])).toEqual(['学到的事', ['甲', '乙', '丙'], '研究负责人']);

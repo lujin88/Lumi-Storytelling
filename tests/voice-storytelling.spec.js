@@ -104,45 +104,20 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     await expect(page.locator('#footer .send-button')).toBeEnabled();
     await page.click('#footer .send-button');
 
-    // 2. Question 1: Audience card + inline expandable 5th item "其他（自己写）"
-    await expect(page.locator('.voice-ask h1')).toHaveText('这次要讲给谁听？');
-    await expect(page.locator('.voice-picks > button')).toHaveCount(5);
+    // 2. Question 1: Audience card (4 choices; custom audience typed directly in composer per less-text spec)
+    await expect(page.locator('.lumi-guide.ask h1')).toHaveText('这次要讲给谁听？');
+    await expect(page.locator('.voice-picks > button')).toHaveCount(4);
+    await expect(page.locator('#guideText')).toHaveAttribute('placeholder', '讲给别人？直接说');
     expect(await overflow(page)).toBe(0);
     const whoBox = await composerBox(page);
     expect([whoBox.x, whoBox.y, whoBox.w, whoBox.h]).toEqual([startBox.x, startBox.y, startBox.w, startBox.h]);
 
-    // Click 5th item -> expands inline inside card
-    await page.click('[data-action="voiceOther"]');
-    await expect(page.locator('#voiceOtherInput')).toBeFocused();
-    await expect(page.locator('[data-action="voiceOkWho"]')).toBeDisabled();
-
-    // Empty Enter does not advance
-    await page.press('#voiceOtherInput', 'Enter');
-    await expect(page.locator('.voice-ask h1')).toHaveText('这次要讲给谁听？');
-
-    // IME composing Enter does not submit; typing does not re-render input
-    await page.evaluate(() => { window.__keepOther = document.querySelector('#voiceOtherInput'); });
-    await page.locator('#voiceOtherInput').pressSequentially('跨部门评审');
-    expect(await page.evaluate(() => window.__keepOther === document.querySelector('#voiceOtherInput'))).toBe(true);
-    await page.evaluate(() => {
-      const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true });
-      document.querySelector('#voiceOtherInput').dispatchEvent(ev);
-    });
-    await expect(page.locator('.voice-ask h1')).toHaveText('这次要讲给谁听？');
-
-    // Esc collapses back to button 5
-    await page.press('#voiceOtherInput', 'Escape');
-    await expect(page.locator('[data-action="voiceOther"]')).toBeVisible();
-    await expect(page.locator('#voiceOtherInput')).toHaveCount(0);
-
-    // Re-open, enter custom audience, and submit with Enter
-    await page.click('[data-action="voiceOther"]');
-    await page.fill('#voiceOtherInput', '跨部门评审');
-    await page.press('#voiceOtherInput', 'Enter');
+    // Enter custom audience directly in composer
+    await page.fill('#guideText', '跨部门评审');
+    await page.click('#footer .send-button');
 
     // 3. Question 2: Duration slider (1-30) + ticks (3/10/20) + numeric input (1-60)
-    await expect(page.locator('.voice-ask h1')).toHaveText('大概讲几分钟？');
-    await expect(page.locator('.guide-bubble')).toContainText('好，讲给跨部门评审。');
+    await expect(page.locator('.lumi-guide.ask h1')).toHaveText('大概讲几分钟？');
     expect(await overflow(page)).toBe(0);
     const minBox = await composerBox(page);
     expect([minBox.x, minBox.y, minBox.w, minBox.h]).toEqual([startBox.x, startBox.y, startBox.w, startBox.h]);
@@ -170,7 +145,7 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     await expect(page.locator('#voiceNum')).toHaveValue('60');
     await page.fill('#voiceNum', 'abc');
     await page.click('[data-action="voiceOkMin"]');
-    await expect(page.locator('.voice-ask h1')).toHaveText('大概讲几分钟？');
+    await expect(page.locator('.lumi-guide.ask h1')).toHaveText('大概讲几分钟？');
     await page.fill('#voiceNum', '10');
     await page.click('[data-action="voiceOkMin"]');
 
@@ -178,21 +153,13 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     await expect(page.locator('#sidebar [data-page="story"]')).toHaveClass(/active/);
     expect(await overflow(page)).toBe(0);
 
-    // 5. Clean storyline page (Step 3)
+    // 5. Less-text slides page (Step 3: current slide first, script on demand, thumbnails below)
     await page.locator('#sidebar [data-page="build"]').evaluate((el) => el.click());
-    await expect(page.locator('.story-line')).toBeVisible();
-    await expect(page.locator('.story-set')).toContainText('给跨部门评审 · 10 分钟 · 调整');
-    await expect(page.locator('.story-rows')).toContainText('转折点');
-    await expect(page.locator('.story-rows')).toContainText('数字待核对');
-    // No duplicate slide titles and commanding headline size in right preview card
-    const rowTitles = await page.locator('.story-rowb .ti').allInnerTexts();
-    expect(new Set(rowTitles).size).toBe(rowTitles.length);
-    const slideH2Px = await page.locator('.story-slide h2').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    await expect(page.locator('.deck1')).toBeVisible();
+    if (width > 720) await expect(page.locator('.d-set')).toContainText('跨部门评审 · 10 分钟');
+    await expect(page.locator('.d-strip')).toContainText('转折点');
+    const slideH2Px = await page.locator('.d-slide .slide h2').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(slideH2Px).toBeGreaterThanOrEqual(28);
-    // "See all slides" link aligns left with the storyline list above it
-    const seeAllAlign = await page.locator('.story-line .lesson-all').evaluate((el) => getComputedStyle(el).textAlign);
-    expect(seeAllAlign).toBe('left');
-    // No two rows of fixed toggle buttons or tutorial filler
     await expect(page.locator('#content [role="radiogroup"]')).toHaveCount(0);
     expect(await page.locator('#content').innerText()).not.toMatch(/点一页|点字就能改/);
     expect(await overflow(page)).toBe(0);
@@ -200,23 +167,24 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     const buildBox = await composerBox(page);
     expect([buildBox.x, buildBox.w, buildBox.h]).toEqual([startBox.x, startBox.w, startBox.h]);
 
-    // Click Adjust -> preserves custom audience in row 5 -> switch to Executives 5 min
-    await page.click('[data-action="voiceAdjust"]');
+    // Adjust via voiceAdjust -> preserves custom audience -> switch to Executives 5 min
+    await page.evaluate(() => { document.querySelector('[data-action="voiceAdjust"]').click(); });
+    await expect(page.locator('.lumi-guide.ask h1')).toHaveText('这次要讲给谁听？');
     await expect(page.locator('#voiceOtherInput')).toHaveValue('跨部门评审');
     await page.click('[data-action="voicePick:exec"]');
-    await expect(page.locator('.voice-ask h1')).toHaveText('大概讲几分钟？');
+    await expect(page.locator('.lumi-guide.ask h1')).toHaveText('大概讲几分钟？');
     await page.fill('#voiceNum', '5');
     await page.click('[data-action="voiceOkMin"]');
 
-    await expect(page.locator('.story-line')).toBeVisible();
-    await expect(page.locator('.story-set')).toContainText('给高管与 C-level · 5 分钟 · 调整');
-    await expect(page.locator('.story-rows > li')).toHaveCount(5);
+    await expect(page.locator('.deck1')).toBeVisible();
+    if (width > 720) await expect(page.locator('.d-set')).toContainText('高管与 C-level · 5 分钟');
+    await expect(page.locator('.d-strip > li')).toHaveCount(5);
 
-    // Voice/text adjustment directly in bottom composer on storyline
+    // Voice/text adjustment directly in bottom composer on Step 3
     await page.fill('#guideText', '改成给客户讲 4 分钟');
     await page.click('#footer .send-button');
-    await expect(page.locator('.story-set')).toContainText('给客户与合作方 · 4 分钟 · 调整');
-    await expect(page.locator('.story-rows > li')).toHaveCount(4);
+    if (width > 720) await expect(page.locator('.d-set')).toContainText('客户与合作方 · 4 分钟');
+    await expect(page.locator('.d-strip > li')).toHaveCount(4);
 
     expect(errors).toEqual([]);
   });
@@ -234,12 +202,12 @@ test('bilingual EN parity and prefers-reduced-motion static fallback', async ({ 
 
   await page.fill('#guideText', 'We redesigned our workflow from three days to four hours.');
   await page.click('#footer .send-button');
-  await expect(page.locator('.voice-ask h1')).toHaveText('Who is this for?');
+  await expect(page.locator('.lumi-guide.ask h1')).toHaveText('Who is this for?');
   await page.click('[data-action="voicePick:exec"]');
-  await expect(page.locator('.voice-ask h1')).toHaveText('About how many minutes?');
+  await expect(page.locator('.lumi-guide.ask h1')).toHaveText('About how many minutes?');
   await page.click('[data-action="voiceOkMin"]');
   await page.locator('#sidebar [data-page="build"]').evaluate((el) => el.click());
-  await expect(page.locator('.story-set')).toContainText('For Executives & C-level · 10 min · Adjust');
+  await expect(page.locator('.d-set')).toContainText('Executives & C-level · 10 min');
   expect(errors).toEqual([]);
 });
 
@@ -361,7 +329,7 @@ test('phone English keeps the third card clear of the inscription and the bubble
   await expect(page.locator('.voice-peek.c i').first()).toHaveCSS('display','inline');
   await expect(page.locator('.voice-peek.c i').first()).toHaveCSS('font-size','14px');
   await expect(page.locator('.voice-peek.c b')).toHaveCSS('text-wrap','balance');
-  await expect(page.locator('#guideText')).toHaveAttribute('placeholder','Describe a project');
+  await expect(page.locator('#guideText')).toHaveAttribute('placeholder','Speak or type');
   const card=await page.locator('.voice-peek.c').boundingBox();
   const pod=await page.locator('.voice-pod').boundingBox();
   expect(card.y+card.height).toBeLessThan(pod.y+pod.height/2);
@@ -374,5 +342,5 @@ test('step 3 hides only exact duplicates of the original words', async ({page}) 
     return ['原话。','原话！'].map(say=>storySource({job:'stake'},say));
   });
   expect(same).toBe('');
-  expect(different).toContain('class="story-src">原话。');
+  expect(different).toContain('class="story-src"><b>你的原话</b>原话。');
 });

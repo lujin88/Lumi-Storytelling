@@ -166,21 +166,20 @@ const detail = (page) => page.locator('#content .lesson-detail');
 test.describe('download readiness', () => {
   test('ready only when nothing is open', async ({ page }) => {
     const errors = await finished(page);
-    await expect(h1(page)).toHaveText('你的故事，准备好了。');
+    await expect(h1(page)).toHaveText('可以下载了。');
     expect(errors).toEqual([]);
   });
 
   for (const [lang, want] of Object.entries({
-    zh: { fu: ['还有 1 个追问没答。', '第 2 步还有 1 个追问没答。现在就能下载，补完再下载一次。', '1 个追问'], gap: ['还有 2 个回答待补。', '第 4 步有 2 个回答标了 [待补]。现在就能下载，补完再下载一次。', '2 个回答待补'], both: '还有 1 个追问没答，2 个回答待补。' },
-    en: { fu: ['Still to do: 1 follow-up.', 'Step 2 has 1 open follow-up. Download now, and again when you’re done.', '1 follow-up'], gap: ['Still to do: 2 answers with gaps.', 'Step 4 has 2 answers marked [Needed]. Download now, and again when you’re done.', '2 answers with gaps'], both: 'Still to do: 1 follow-up, 2 answers with gaps.' },
+    zh: { fu: ['还有 1 个追问没答。', '第 2 步还有 1 个追问没答。现在就能下载，补完再下载一次。'], gap: ['还有 2 个回答待补。', '第 4 步有 2 个回答标了 [待补]。现在就能下载，补完再下载一次。'], both: '还有 1 个追问没答，2 个回答待补。' },
+    en: { fu: ['Still to do: 1 follow-up.', 'Step 2 has 1 open follow-up. Download now, and again when you’re done.'], gap: ['Still to do: 2 answers with gaps.', 'Step 4 has 2 answers marked [Needed]. Download now, and again when you’re done.'], both: 'Still to do: 1 follow-up, 2 answers with gaps.' },
   })) {
     const gap = lang === 'zh' ? '[待补]' : '[Needed]';
     const open = (page) => page.evaluate(() => { state.followups = [{ parent: 'outcome', q: '从哪个动作开始计时？', text: '' }]; render(); });
     const gaps = (page) => page.evaluate((gap) => { state.defend[4] += gap; state.defend[5] += gap; render(); }, gap);
-    const check = async (page, [title, text, badge]) => {
+    const check = async (page, [title, text]) => {
       await expect(h1(page)).toHaveText(title);
       await expect(detail(page)).toHaveText(text);
-      await expect(page.locator('.dl-ready')).toHaveText(badge);
       await expect(page.locator('.pkg-download')).toBeEnabled();
     };
     test(`an unanswered step 2 follow-up is named (${lang})`, async ({ page }) => { await finished(page, lang); await open(page); await check(page, want.fu); });
@@ -213,7 +212,6 @@ test.describe('download readiness', () => {
     await page.evaluate(() => { state.found = {}; state.brief = ''; state.drafted = null; render(); });
     await expect(h1(page)).toHaveText('还有 6 个故事问题没答。');
     await expect(detail(page)).toHaveText('六个故事问题答了 0/6。现在就能下载，补完再下载一次。');
-    await expect(page.locator('.dl-ready')).toHaveText('6 个问题没答');
     const toast = await page.evaluate(() => { state.gapsAccepted = true; state.storyReviewPass = false; state.three = ['a', 'b', 'c']; document.querySelector('#toast').textContent = ''; go('story'); next(); return document.querySelector('#toast').textContent; });
     expect(toast).not.toContain('站得住');
   });
@@ -226,14 +224,13 @@ test.describe('download readiness', () => {
     await expect(detail(page)).toContainText('Step 4 has 2 answers marked [待补] / [Needed].');
   });
 
-  for (const width of [390, 1512, 1905]) test(`the badge has its own row and the score stays on one line at ${width} (en)`, async ({ page }) => {
+  for (const width of [390, 1512, 1905]) test(`step 5 keeps all 5 files and fits without overflow at ${width} (en)`, async ({ page }) => {
     await finished(page, 'en');
     await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(() => { state.followups = [{ parent: 'outcome', q: 'When?', text: '' }]; state.defend[4] += '[Needed]'; state.defend[5] += '[Needed]'; state.claudeScore = { key: storyKey(), dims: Object.fromEntries(SCORE_IDS.map((k) => [k, 2])) }; render(); });
-    await expect(page.locator('.dl-score strong')).toHaveText('Story score 10/10');
-    const [score, badge, line] = await page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(); return [box('.dl-score > div').bottom, box('.dl-ready').top, box('.dl-score strong').height]; });
-    expect(badge).toBeGreaterThanOrEqual(score);
-    expect(line).toBeLessThan(30);
+    await page.evaluate(() => { state.followups = [{ parent: 'outcome', q: 'When?', text: '' }]; state.defend[4] += '[Needed]'; state.defend[5] += '[Needed]'; render(); });
+    await expect(page.locator('.dl1 .pkg-item')).toHaveCount(5);
+    await expect(page.locator('.dl-score')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 
   for (const [lang, mark] of [['zh', '[待补 <b>数量</b>]'], ['en', '[待补 <img src=x onerror="window.hit=1">]'], ['zh', '[待补]'], ['en', '[Needed]']]) test(`the marker is shown as text: ${mark} (${lang})`, async ({ page }) => {
@@ -360,8 +357,8 @@ test.describe('skipping a step 2 follow-up', () => {
   });
 
   for (const [lang, want] of Object.entries({
-    zh: { ready: ['你的故事，准备好了。', '已跳过 1 个追问。可以下载了。'], open: ['还有 1 个追问没答。', '第 2 步还有 1 个追问没答。已跳过 1 个追问。现在就能下载，补完再下载一次。'], undone: '还有 2 个追问没答。', skip: '跳过这题' },
-    en: { ready: ['Your story is ready.', '1 follow-up skipped. Ready to download.'], open: ['Still to do: 1 follow-up.', 'Step 2 has 1 open follow-up. 1 follow-up skipped. Download now, and again when you’re done.'], undone: 'Still to do: 2 follow-ups.', skip: 'Skip this one' },
+    zh: { ready: ['可以下载了。', '已跳过 1 个追问。可以下载了。'], open: ['还有 1 个追问没答。', '第 2 步还有 1 个追问没答。已跳过 1 个追问。现在就能下载，补完再下载一次。'], undone: '还有 2 个追问没答。', skip: '跳过这题' },
+    en: { ready: ['Ready to download.', '1 follow-up skipped. Ready to download.'], open: ['Still to do: 1 follow-up.', 'Step 2 has 1 open follow-up. 1 follow-up skipped. Download now, and again when you’re done.'], undone: 'Still to do: 2 follow-ups.', skip: 'Skip this one' },
   })) test(`download page names it once and no longer counts it as missing (${lang})`, async ({ page }) => {
     await story(page, { lang });
     await expect(page.locator('[data-action="fuSkip:0"]')).toHaveText(want.skip);

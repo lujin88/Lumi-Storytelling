@@ -30,6 +30,7 @@ const settle = (page) => page.waitForTimeout(150);
 async function reviewedScore(page) {
   await page.evaluate((notes) => {
     state.brief = notes;
+    state.lessonAll = true;
     state.claudeScore = { key: storyKey(), dims: Object.fromEntries(SCORE_DIMS.map((d) => [d[0], 2])) };
     go('story');
   }, SECRET_NOTES);

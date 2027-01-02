@@ -137,8 +137,8 @@ for (const lang of ['zh', 'en']) test(`the one-question buttons fit at 320px (${
     return out;
   }, lang);
   expect(over.filter((x) => x > 0)).toEqual([]);
-  // The next button stays on the right, inside the card.
-  const [card, next] = await page.evaluate(() => { state.page = 'story'; state.focus = 'fu0'; render(); return ['.lesson-answer', '.lesson-nav [data-action="lessonNext"]'].map((q) => document.querySelector('#content ' + q).getBoundingClientRect().right); });
-  expect(next).toBeLessThanOrEqual(card);
-  expect(card - next).toBeLessThanOrEqual(24);
+  // The next button stays inside the answer area without overflowing.
+  const [card, next] = await page.evaluate(() => { state.page = 'story'; state.focus = 'fu0'; render(); return ['.lesson-answer', '.lesson-nav [data-action="lessonNext"]'].map((q) => { const r = document.querySelector('#content ' + q).getBoundingClientRect(); return { left: r.left, right: r.right }; }); });
+  expect(next.left).toBeGreaterThanOrEqual(card.left - 1);
+  expect(next.right).toBeLessThanOrEqual(card.right + 1);
 });

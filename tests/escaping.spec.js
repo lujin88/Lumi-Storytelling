@@ -241,7 +241,7 @@ test('typed: every field on steps 1-5 stays text', async ({ page }) => {
     await check(run, 'step2-composer-' + id);
   }
   // @ts-ignore
-  await page.evaluate(() => { state.lessonAll = true; state.focus = null; render(); });
+  await page.evaluate(() => { state.page = 'story'; state.lessonAll = true; state.focus = null; render(); });
   for (const i of [0, 1, 2]) await inline('three:' + i, m('key-' + 'abc'[i]));
   await click('#footer [data-action="next"]');
   // @ts-ignore

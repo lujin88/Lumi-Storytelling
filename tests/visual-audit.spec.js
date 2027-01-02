@@ -22,7 +22,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     await page.clock.install({ time });
     const errors = await openApp(page);
     await page.click('#sidebar [data-page="story"]');
-    await page.click('[data-action="lessonAll"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await page.click('[data-action="three:1"]');
     await page.keyboard.press('Escape');
     const current = page.locator('#content .foundation-item.current');
@@ -45,7 +45,7 @@ for (const [theme, time] of [['light', DAY], ['dark', NIGHT]]) {
     const errors = await openApp(page);
     await clickSample(page);
     await page.click('#sidebar [data-page="story"]');
-    await page.click('[data-action="lessonAll"]');
+    if (await page.locator('[data-action="lessonAll"]').count()) await page.click('[data-action="lessonAll"]');
     await page.click('[data-action="three:1"]');
     await page.keyboard.press('Escape');
     const kept = await page.evaluate(() => {
