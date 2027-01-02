@@ -6,7 +6,7 @@
 // 2. Without key: every answered slide in the sample project has bullet points and a title <= 20 chars
 //    (<= 10 English words); comma-split fallback avoids fragments (< 6 Chinese chars or < 3 English words
 //    falls back to clipping the full sentence).
-// 3. Without key: neutral causal transitions ("但是难的地方在于：" / "所以我当时的判断是：" / ...) without
+// 3. Without key: neutral causal transitions ("但是难的地方在于：" / "当时对问题的理解：" / ...) without
 //    jumping to conclusions for the user; missing adjacent material marks the transition [待补] / [Needed].
 // 4. With key: Claude, OpenAI and Gemini all draft step 3 slides & script via story-slides; numbers not in
 //    step 2 answers are replaced with [待补] / [Needed] by guardNumbers.
@@ -47,8 +47,10 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     // Slide 05 (outcome, index 4) has a 5-char first clause ("试点四周后"), so accumulating clauses up to <=20 chars yields the full two-clause prefix without mid-word clipping ("…研究团…")
     expect(scenes[4].title).toBe('试点四周后，从三天缩短到四小时');
     for (const s of scenes) {
-      expect(s.titleLen, `title "${s.title}" should be <= 20 chars`).toBeLessThanOrEqual(20);
-      expect(s.titleLen, `title "${s.title}" should not be a tiny fragment`).toBeGreaterThanOrEqual(6);
+      // The problem slide keeps its whole sentence, so a qualifier cannot be cut off it.
+      expect(s.titleLen, `title "${s.title}" is too long`).toBeLessThanOrEqual(s.job === 'reframe' ? 40 : 20);
+      if (s.job === 'decision') expect(s.title).toBe('项目决定');
+      else expect(s.titleLen, `title "${s.title}" should not be a tiny fragment`).toBeGreaterThanOrEqual(6);
       expect(s.title, `title "${s.title}" in sample project should end cleanly at a clause boundary without ellipsis`).not.toContain('…');
       expect(s.points.length, `slide ${s.job} should have bullet points`).toBeGreaterThan(0);
     }
@@ -56,10 +58,10 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     // Neutral transitions on slides 2..6 (index 1..5), never presumptuous phrases
     const script = await page.evaluate(() => scriptText());
     expect(script).toContain('但是难的地方在于：');
-    expect(script).toContain('所以我当时的判断是：');
-    expect(script).toContain('因此我的做法是：');
-    expect(script).toContain('所以最后的结果是：');
-    expect(script).toContain('所以回头看，我记住的一点是：');
+    expect(script).toContain('当时对问题的理解：');
+    expect(script).toContain('接下来是做法：');
+    expect(script).toContain('再看结果：');
+    expect(script).toContain('回头看，我记住的一点是：');
     expect(script).not.toContain('遇到了阻力');
     expect(script).not.toContain('真正的问题是');
 
@@ -68,10 +70,10 @@ test.describe('without key: causal order, <=20-char titles, points, and neutral 
     const says = await page.locator('#content .deck-say').allInnerTexts();
     expect(says).toHaveLength(6);
     expect(says[1]).toMatch(/^但是难的地方在于：/);
-    expect(says[2]).toMatch(/^所以我当时的判断是：/);
-    expect(says[3]).toMatch(/^因此我的做法是：/);
-    expect(says[4]).toMatch(/^所以最后的结果是：/);
-    expect(says[5]).toMatch(/^所以回头看，我记住的一点是：/);
+    expect(says[2]).toMatch(/^当时对问题的理解：/);
+    expect(says[3]).toMatch(/^接下来是做法：/);
+    expect(says[4]).toMatch(/^再看结果：/);
+    expect(says[5]).toMatch(/^回头看，我记住的一点是：/);
 
     // Challenge question on step 2 asks what the lowest point looked like
     const challengeQ = await page.evaluate(() => FOUNDATION.find((f) => f.id === 'challenge').q);
@@ -145,6 +147,12 @@ test.describe('with key: all three providers draft slides & script and guard num
       return { title: s.zh, points: deckPoints(s), say: sayText(s, 4) };
     });
     expect(outcome.title).toBe('四周试点从三天缩到四小时');
+    const decision = await page.evaluate(() => {
+      const scene = getScenes().find(s => s.job === 'decision');
+      return { title: scene.zh, body: scene.zhp, source: state.found.decision.text };
+    });
+    expect(decision.title).toBe('项目决定');
+    expect(decision.body.replace(/\s/g, '')).toBe(decision.source.replace(/\s/g, ''));
     expect(outcome.points).toEqual(ex.expect.outcomePoints);
     expect(outcome.say).toBe(ex.expect.outcomeSay);
     expect(logs.join('\n')).not.toContain(KEYS.claude);
